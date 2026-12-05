@@ -29,8 +29,8 @@ Versión Navidad. Los tipos viven en C# (`src/Domain/Comandos.cs`, `src/Domain/V
 
 | Método | Argumentos | Devuelve |
 |---|---|---|
-| `Unirse` | `partidaId: string, rol: "Tablero" \| "Staff" \| "Presentador"` | La vista actual de ese rol. El rol se valida contra la cookie (el tablero no la necesita) |
-| `Enviar` | `SobreComando` | `ResultadoComando` |
+| `Unirse` | `partidaId: string, rol: "Tablero" \| "Staff" \| "Presentador"` | El sobre `Vista` actual de ese rol. El rol se valida contra la cookie (el tablero no la necesita). Sin cookie solo se puede abrir la partida actual: la última creada o una activa |
+| `Enviar` | `SobreComando` | `ResultadoComando`. Solo lo acepta una conexión unida como `Staff`; el tablero y el presentador reciben `NoPermitido` con `version: 0` sin que el comando llegue a la partida |
 
 ```ts
 interface SobreComando {
@@ -50,11 +50,14 @@ interface ResultadoComando {
 
 | Evento | Payload |
 |---|---|
-| `Vista` | `{ tipo: "Tablero" \| "Staff" \| "Presentador", seq: number, payload: VistaTablero \| VistaStaff \| VistaPresentador }` |
+| `Vista` | `{ tipo: "Tablero" \| "Staff" \| "Presentador", epoca: string, seq: number, payload: VistaTablero \| VistaStaff \| VistaPresentador }` |
 | `Aviso` | `{ tipo: "Deshacer" \| "Rechazado", texto: string }` (dura 3 s en pantalla, R-DSH-04) |
 
-- `seq` es propio de cada rol y crece de uno en uno. La pantalla ignora una vista con `seq` menor o igual al último.
+- `epoca` es un uuid que el servidor genera cada vez que arranca. `seq` es propio de cada rol y crece de uno en uno **dentro de una época**.
+- La pantalla guarda `(epoca, seq)` de la última vista. Una vista del evento `Vista` se aplica si su `epoca` es distinta (el servidor se reinició: se reinicia el contador) o si su `seq` es mayor; si no, se ignora.
+- La respuesta de `Unirse` **siempre reemplaza** la vista y el contador `(epoca, seq)`, aunque su `seq` sea menor o igual.
 - Al reconectar, la pantalla vuelve a llamar `Unirse` y recibe la vista completa.
+- Una partida terminada (`Terminada` o `Abandonada`) ya no se guarda en memoria: `Unirse` la reconstruye desde el log y responde con `seq: 0`. Después ya no llegan más eventos `Vista` de esa partida.
 
 ## Comandos (versión Navidad)
 

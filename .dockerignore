@@ -1,0 +1,29 @@
+# Solo entra lo que necesita el Dockerfile
+.git
+.github
+.vs
+.vscode
+.idea
+**/bin
+**/obj
+**/TestResults
+**/*.user
+tests
+docs
+coverage
+
+web/node_modules
+web/dist
+web/.angular
+web/coverage
+
+# Datos y secretos: nunca en la imagen
+data
+deploy/data
+**/data
+*.db
+*.db-shm
+*.db-wal
+.env
+**/.env
+*.pfx

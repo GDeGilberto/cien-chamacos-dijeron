@@ -1,0 +1,146 @@
+using CienChamacos.Application;
+using CienChamacos.Domain;
+using Microsoft.AspNetCore.SignalR;
+
+namespace CienChamacos.Api.TiempoReal;
+
+/// <summary>
+/// Hub <c>/hub/juego</c> (docs/06-contratos.md). Cada conexión se une a una partida con un rol;
+/// staff y presentador necesitan la cookie de sesión de ese rol, el tablero no.
+/// El rol con el que se mandan comandos es el de <see cref="Unirse"/>, que ya se validó contra la sesión.
+/// </summary>
+internal sealed partial class HubDeJuego(
+    IServicioDePartidas servicio,
+    ILogDeEventos log,
+    PublicadorSignalR publicador,
+    CatalogoDeComandos catalogo,
+    VigilanteDeConexiones vigilante,
+    ILogger<HubDeJuego> logger) : Hub
+{
+    public const string Ruta = "/hub/juego";
+
+    private const string ClavePartida = "partida";
+    private const string ClaveRol = "rol";
+
+    public async Task<SobreVista> Unirse(string partidaId, Rol rol)
+    {
+        if (rol is not (Rol.Tablero or Rol.Staff or Rol.Presentador))
+        {
+            throw new HubException("NoPermitido: rol desconocido");
+        }
+
+        if (rol != Rol.Tablero && Context.User?.IsInRole(rol.ToString()) != true)
+        {
+            throw new HubException($"NoPermitido: inicia sesión como {rol} con tu PIN");
+        }
+
+        if (!TieneSesion() && !await EsPartidaActualAsync(partidaId))
+        {
+            // M6: sin cookie solo se puede abrir la partida actual; así nadie obliga al servidor a
+            // reconstruir partidas viejas desde el log.
+            throw new HubException("NoPermitido: sin sesión solo puedes ver la partida actual");
+        }
+
+        var estado = await servicio.EstadoAsync(partidaId, Context.ConnectionAborted)
+            ?? throw new HubException($"NoEncontrada: no existe la partida {partidaId}");
+
+        await SalirAsync();
+        await Groups.AddToGroupAsync(Context.ConnectionId, PublicadorSignalR.Grupo(partidaId, rol), Context.ConnectionAborted);
+        Context.Items[ClavePartida] = partidaId;
+        Context.Items[ClaveRol] = rol;
+        if (rol == Rol.Staff)
+        {
+            vigilante.StaffConectado(partidaId, Context.ConnectionId);
+        }
+
+        // Después de entrar al grupo: si se publica algo más nuevo, también llega por el evento Vista.
+        return publicador.VistaActual(partidaId, rol, estado);
+    }
+
+    public async Task<ResultadoComando> Enviar(SobreComando sobre)
+    {
+        ArgumentNullException.ThrowIfNull(sobre);
+        if (Leer(ClavePartida) is not string partidaId || Leer(ClaveRol) is not Rol rol)
+        {
+            throw new HubException("Primero llama a Unirse");
+        }
+
+        if (rol is not Rol.Staff)
+        {
+            // A2: el tablero y el presentador no mandan comandos en Navidad. Se corta aquí, sin llegar al actor
+            // ni al log (versión 0: este rechazo no consulta la partida).
+            var sinPermiso = ResultadoComando.No(new Rechazo(CodigoRechazo.NoPermitido, "Esta pantalla no manda comandos"), 0);
+            await Clients.Caller.SendAsync(PublicadorSignalR.EventoAviso, new Aviso("Rechazado", sinPermiso.Rechazo!.Mensaje));
+            return sinPermiso;
+        }
+
+        var comando = catalogo.Crear(sobre, rol, out var invalido);
+        ResultadoComando resultado;
+        if (comando is null)
+        {
+            var version = (await servicio.EstadoAsync(partidaId, Context.ConnectionAborted))?.Version ?? 0;
+            resultado = ResultadoComando.No(invalido!, version);
+        }
+        else
+        {
+            try
+            {
+                resultado = await servicio.EnviarAsync(partidaId, comando, Context.ConnectionAborted);
+            }
+            catch (PartidaNoEncontradaException ex)
+            {
+                throw new HubException($"NoEncontrada: {ex.Message}");
+            }
+            catch (Exception ex) when (ex is not (OperationCanceledException or HubException))
+            {
+                LogFallaAlGuardar(logger, ex, sobre.Tipo, partidaId);
+                throw new HubException("No se pudo guardar. Intenta otra vez con el mismo commandId.");
+            }
+        }
+
+        if (!resultado.Aceptado)
+        {
+            await Clients.Caller.SendAsync(PublicadorSignalR.EventoAviso, new Aviso("Rechazado", resultado.Rechazo!.Mensaje));
+        }
+        else if (comando is Deshacer)
+        {
+            await publicador.AvisarATodosAsync(partidaId, new Aviso("Deshacer", "Se deshizo la última acción"), Context.ConnectionAborted);
+        }
+
+        return resultado;
+    }
+
+    public override Task OnDisconnectedAsync(Exception? exception)
+    {
+        vigilante.ConexionCerrada(Context.ConnectionId);
+        return base.OnDisconnectedAsync(exception);
+    }
+
+    private async Task SalirAsync()
+    {
+        vigilante.ConexionCerrada(Context.ConnectionId);
+        if (Leer(ClavePartida) is string anterior && Leer(ClaveRol) is Rol rolAnterior)
+        {
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, PublicadorSignalR.Grupo(anterior, rolAnterior));
+        }
+    }
+
+    private object? Leer(string clave) => Context.Items.TryGetValue(clave, out var valor) ? valor : null;
+
+    private bool TieneSesion() =>
+        Context.User?.IsInRole(nameof(Rol.Staff)) == true || Context.User?.IsInRole(nameof(Rol.Presentador)) == true;
+
+    /// <summary>La última partida creada o cualquiera que siga activa.</summary>
+    private async Task<bool> EsPartidaActualAsync(string partidaId)
+    {
+        if (await log.UltimaPartidaAsync(Context.ConnectionAborted) == partidaId)
+        {
+            return true;
+        }
+
+        return (await log.PartidasActivasAsync(Context.ConnectionAborted)).Contains(partidaId);
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Falló el comando {Tipo} en la partida {PartidaId}")]
+    private static partial void LogFallaAlGuardar(ILogger logger, Exception ex, string tipo, string partidaId);
+}

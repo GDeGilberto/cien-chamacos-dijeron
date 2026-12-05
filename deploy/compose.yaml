@@ -1,0 +1,56 @@
+# Cien Chamacos Dijeron en el homelab. Uso y actualización: docs/11-operacion.md
+# Variables en deploy/.env (copia deploy/.env.example). Una sola réplica, sin backplane (ADR 0002).
+name: cien-chamacos
+
+x-imagen: &construccion
+  context: ..
+  dockerfile: Dockerfile
+
+services:
+  juego:
+    image: ${JUEGO_IMAGEN:-cien-chamacos-dijeron:local}
+    build:
+      <<: *construccion
+      target: final
+    platform: linux/amd64
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      ConnectionStrings__Juego: Data Source=/data/juego.db
+      Juego__PreguntasCsv: /data/preguntas.csv
+      Juego__CarpetaRespaldos: /data/respaldos
+      Juego__CarpetaLlaves: /data/llaves
+      Juego__MigrarAlArrancar: "false"
+    ports:
+      - "${JUEGO_PUERTO:-80}:8080"
+    volumes:
+      # Disco local del homelab; nunca NFS ni una carpeta de Syncthing (ADR 0006).
+      - ${JUEGO_DATOS:-./data}:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          memory: 512m
+
+  # Una sola ejecución: docker compose run --rm migrate (lo hace deploy/update.sh).
+  migrate:
+    image: ${MIGRATE_IMAGEN:-cien-chamacos-dijeron-migrate:local}
+    build:
+      <<: *construccion
+      target: migrate
+    platform: linux/amd64
+    profiles: [migrate]
+    restart: "no"
+    command: ["--connection", "Data Source=/data/juego.db"]
+    volumes:
+      - ${JUEGO_DATOS:-./data}:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true

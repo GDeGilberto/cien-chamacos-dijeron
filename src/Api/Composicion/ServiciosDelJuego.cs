@@ -1,0 +1,129 @@
+using System.Net;
+using CienChamacos.Api.Operacion;
+using CienChamacos.Api.Partidas;
+using CienChamacos.Api.Seguridad;
+using CienChamacos.Api.Sesion;
+using CienChamacos.Api.TiempoReal;
+using CienChamacos.Application;
+using CienChamacos.Domain;
+using CienChamacos.Infrastructure;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.Options;
+
+namespace CienChamacos.Api.Composicion;
+
+internal static class ServiciosDelJuego
+{
+    public static IServiceCollection AddJuego(this IServiceCollection services, IConfiguration configuracion)
+    {
+        services.AddInfraestructura(configuracion);
+        // Los nombres del .env (docs/06-contratos.md) valen si no está la clave Juego:*.
+        services.PostConfigure<OpcionesDelJuego>(o =>
+        {
+            o.PinStaff = Primero(o.PinStaff, configuracion["PIN_STAFF"]);
+            o.PinPresentador = Primero(o.PinPresentador, configuracion["PIN_PRESENTADOR"]);
+            o.OpsClave = Primero(o.OpsClave, configuracion["OPS_CLAVE"]);
+        });
+
+        services.AddMotorDelJuego();
+        services.AddSingleton<ServicioDePartidas>();
+        services.AddSingleton<IServicioDePartidas>(sp => sp.GetRequiredService<ServicioDePartidas>());
+        services.AddSingleton(sp => new VigilanteDeConexiones(
+            sp.GetRequiredService<IServicioDePartidas>(),
+            sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<ILogger<VigilanteDeConexiones>>())
+        {
+            Gracia = TimeSpan.FromSeconds(sp.GetRequiredService<IOptions<OpcionesDelJuego>>().Value.GraciaStaffSegundos),
+        });
+        services.AddSingleton<PublicadorSignalR>();
+        services.AddSingleton<IPublicadorDeVistas>(sp => sp.GetRequiredService<PublicadorSignalR>());
+        services.AddSingleton<CatalogoDeComandos>();
+        services.AddSingleton<LimitadorDePin>();
+        services.AddHostedService<ArranqueDelJuego>();
+
+        services.AddSignalR().AddJsonProtocol(o => JsonJuego.Configurar(o.PayloadSerializerOptions));
+        services.ConfigureHttpJsonOptions(o => JsonJuego.Configurar(o.SerializerOptions));
+        services.AddProblemDetails();
+
+        var juego = configuracion.GetSection(OpcionesDelJuego.Seccion);
+        services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+            .AddCookie(o =>
+            {
+                o.Cookie.Name = EndpointsDeSesion.Cookie;
+                o.Cookie.HttpOnly = true;
+                o.Cookie.SameSite = SameSiteMode.Strict;
+                // HTTP en la LAN del evento (D13); con HTTPS se activa Juego:CookieSegura (08-seguridad.md).
+                o.Cookie.SecurePolicy = juego.GetValue<bool>(nameof(OpcionesDelJuego.CookieSegura))
+                    ? CookieSecurePolicy.Always
+                    : CookieSecurePolicy.SameAsRequest;
+                o.ExpireTimeSpan = TimeSpan.FromHours(12);
+                o.SlidingExpiration = true;
+                o.Events.OnRedirectToLogin = c => Estado(c.Response, StatusCodes.Status401Unauthorized);
+                o.Events.OnRedirectToAccessDenied = c => Estado(c.Response, StatusCodes.Status403Forbidden);
+            });
+        services.AddAuthorizationBuilder()
+            .AddPolicy(EndpointsDePartidas.PoliticaStaff, p => p.RequireRole(nameof(Rol.Staff)));
+
+        // Las llaves firman la cookie: en el volumen, para que la sesión del staff sobreviva a un reinicio.
+        var llaves = juego[nameof(OpcionesDelJuego.CarpetaLlaves)];
+        var proteccion = services.AddDataProtection().SetApplicationName("CienChamacos");
+        if (!string.IsNullOrEmpty(llaves))
+        {
+            proteccion.PersistKeysToFileSystem(new DirectoryInfo(llaves));
+        }
+
+        // A6: X-Forwarded-For solo desde los proxies conocidos (Caddy).
+        services.Configure<ForwardedHeadersOptions>(o =>
+        {
+            o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            foreach (var ip in juego.GetSection(nameof(OpcionesDelJuego.ProxiesConocidos)).Get<string[]>() ?? [])
+            {
+                o.KnownProxies.Add(IPAddress.Parse(ip));
+            }
+
+            // M3: también la subred del proxy (Caddy en otro contenedor cambia de IP al recrearse).
+            var redes = juego[nameof(OpcionesDelJuego.RedesDeProxy)] ?? OpcionesDelJuego.RedesDeDocker;
+            foreach (var red in redes.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                o.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(red));
+            }
+        });
+        return services;
+    }
+
+    public static WebApplication UseJuego(this WebApplication app)
+    {
+        // Solo cuenta X-Forwarded-For de los proxies y subredes conocidos (A6); de cualquier otro se ignora.
+        app.UseForwardedHeaders();
+
+        app.UseExceptionHandler();
+        app.UseMiddleware<ValidacionDeOrigen>();
+        app.UseDefaultFiles();
+        app.UseStaticFiles();
+        app.UseAuthentication();
+        app.UseAuthorization();
+
+        app.MapOperacion();
+        app.MapSesion();
+        app.MapPartidas();
+        app.MapHub<HubDeJuego>(HubDeJuego.Ruta);
+
+        // La app Angular (wwwroot) maneja sus rutas; lo que no existe en /api, /ops y /hub es 404.
+        app.MapFallback("/api/{**resto}", () => Results.NotFound());
+        app.MapFallback("/ops/{**resto}", () => Results.NotFound());
+        app.MapFallback("/hub/{**resto}", () => Results.NotFound());
+        app.MapFallbackToFile("index.html");
+        return app;
+    }
+
+    private static string Primero(string valor, string? alterno) =>
+        string.IsNullOrEmpty(valor) ? alterno ?? "" : valor;
+
+    private static Task Estado(HttpResponse respuesta, int codigo)
+    {
+        respuesta.StatusCode = codigo;
+        return Task.CompletedTask;
+    }
+}
