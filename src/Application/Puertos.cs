@@ -7,13 +7,14 @@ public interface ILogDeEventos
 {
     Task CrearPartidaAsync(string partidaId, ConfigPartida config, IReadOnlyList<Pregunta> preguntas, CancellationToken ct);
 
-    /// <summary>Agrega eventos en una transacción. <paramref name="versionEsperada"/> protege contra escrituras dobles.</summary>
-    Task AgregarAsync(string partidaId, long versionEsperada, IReadOnlyList<EventoJuego> eventos, CancellationToken ct);
+    /// <summary>Agrega eventos en una transacción. <paramref name="versionEsperada"/> (eventos ya guardados) protege contra escrituras dobles.
+    /// En la misma transacción guarda la <paramref name="fase"/> resultante, para saber qué partidas siguen activas.</summary>
+    Task AgregarAsync(string partidaId, long versionEsperada, IReadOnlyList<EventoJuego> eventos, Fase fase, CancellationToken ct);
 
     /// <summary>Configuración, preguntas y todos los eventos, en orden.</summary>
     Task<PartidaGuardada?> LeerAsync(string partidaId, CancellationToken ct);
 
-    /// <summary>Partidas no terminales (para recuperar tras reiniciar y para /ops/estado).</summary>
+    /// <summary>Partidas no terminales, la más reciente primero (para recuperar tras reiniciar y para /ops/estado).</summary>
     Task<IReadOnlyList<string>> PartidasActivasAsync(CancellationToken ct);
 
     /// <summary>Si este commandId ya se procesó en la partida (idempotencia, ADR 0010).</summary>
@@ -30,7 +31,8 @@ public interface IProgramadorDeRelojes
     void CancelarTodos(string partidaId);
 }
 
-/// <summary>Manda la vista nueva a cada rol conectado (lo implementa el hub de SignalR).</summary>
+/// <summary>Manda la vista nueva a cada rol conectado (lo implementa el hub de SignalR).
+/// Lo llama el actor de la partida, nunca en paralelo para la misma partida.</summary>
 public interface IPublicadorDeVistas
 {
     Task PublicarAsync(string partidaId, EstadoPartida estado, CancellationToken ct);
