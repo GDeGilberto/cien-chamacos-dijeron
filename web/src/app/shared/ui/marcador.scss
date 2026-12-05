@@ -1,0 +1,91 @@
+:host {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-neutral-0);
+}
+:host(.equipo-A) {
+  background: var(--efecto-equipo-a);
+}
+:host(.equipo-B) {
+  background: var(--efecto-equipo-b);
+}
+.info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.nombre {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.puntos {
+  flex: none;
+  font-family: var(--fuente-titulo);
+  line-height: 1.1;
+}
+
+:host(.v-tablero) {
+  padding: 14px 32px;
+  border: 2px solid var(--color-neutral-0);
+  border-radius: var(--radius-2xl);
+  box-shadow: 0 6px 0 var(--efecto-casilla-sombra);
+  opacity: 0.9;
+}
+:host(.v-tablero.en-control) {
+  border: 8px solid var(--color-green-500);
+  box-shadow: 0 6px 0 var(--efecto-casilla-sombra), 0 0 16px rgb(46 229 157 / 50%);
+  opacity: 1;
+}
+:host(.v-tablero) .nombre {
+  font: 400 44px/1.15 var(--fuente-titulo);
+}
+:host(.v-tablero) .estado {
+  padding: 2px 18px;
+  border-radius: var(--radius-pill);
+  font: 700 28px/1.3 var(--fuente-texto);
+  color: var(--color-neutral-0);
+  background: var(--color-neutral-1000);
+}
+:host(.v-tablero.en-control) .estado {
+  color: var(--color-indigo-900);
+  background: var(--color-green-500);
+}
+:host(.v-tablero) .puntos {
+  font-size: 128px;
+}
+
+:host(.v-celular),
+:host(.v-presentador) {
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: var(--radius-lg);
+}
+:host(.v-celular.en-control) {
+  border: 4px solid var(--color-green-500);
+  box-shadow: 0 0 14px rgb(46 229 157 / 80%);
+}
+:host(.v-celular) .nombre,
+:host(.v-presentador) .nombre {
+  font: 800 14px/1.2 var(--fuente-texto);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+:host(.v-presentador) .nombre {
+  font: 400 18px/1.2 var(--fuente-titulo);
+  letter-spacing: 0;
+}
+:host(.v-celular) .puntos,
+:host(.v-presentador) .puntos {
+  font-size: 44px;
+}
+:host(.apagado) {
+  opacity: 0.45;
+}

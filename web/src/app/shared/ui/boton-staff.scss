@@ -1,0 +1,102 @@
+:host {
+  display: block;
+}
+
+button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-xl);
+  font: 400 22px/1.15 var(--fuente-titulo);
+  color: var(--color-neutral-0);
+  text-align: center;
+  background: var(--color-blue-700);
+  box-shadow: 0 4px 0 var(--efecto-casilla-sombra);
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  transition: transform var(--motion-fast) ease-out;
+}
+
+.contenido {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+
+.icono {
+  flex: none;
+}
+
+:host(.grande) button {
+  min-height: 140px;
+  font-size: 40px;
+  border-radius: var(--radius-xl);
+}
+:host(.chico) button {
+  min-height: 48px;
+  font-size: 18px;
+}
+
+:host(.t-secundario) button {
+  border-color: var(--color-navy-600);
+  background: var(--color-navy-800);
+}
+:host(.t-siguiente) button {
+  color: var(--color-indigo-900);
+  background: var(--efecto-oro);
+  box-shadow: 0 4px 0 var(--efecto-oro-sombra);
+}
+:host(.t-peligro) button {
+  background: var(--efecto-x);
+}
+:host(.t-exito) button {
+  color: var(--color-indigo-900);
+  background: linear-gradient(180deg, #4cf0b0, var(--color-green-500));
+}
+:host(.t-equipo-a) button {
+  background: var(--efecto-equipo-a);
+}
+:host(.t-equipo-b) button {
+  background: var(--efecto-equipo-b);
+}
+:host(.t-fantasma) button {
+  border-color: var(--color-gold-500);
+  background: var(--color-indigo-950);
+  box-shadow: none;
+}
+
+:host(.e-presionado) button {
+  transform: translateY(3px);
+  box-shadow: none;
+  filter: brightness(0.85);
+}
+:host(.e-deshabilitado) button {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+:host(.e-esperando) button {
+  cursor: progress;
+  filter: saturate(0.8);
+}
+
+.giro {
+  width: 20px;
+  height: 20px;
+  border: 3px solid currentcolor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: giro 0.8s linear infinite;
+}
+
+@keyframes giro {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -1,0 +1,206 @@
+:host {
+  display: block;
+  perspective: 1200px;
+}
+
+.cara {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  overflow: hidden;
+  background: var(--efecto-oro);
+}
+
+.oculta {
+  justify-content: center;
+  background: var(--efecto-casilla-oculta);
+}
+
+.numero {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  font-family: var(--fuente-titulo);
+  line-height: 1;
+  color: var(--color-gold-500);
+  background: var(--color-indigo-900);
+}
+
+.oculta .numero {
+  color: var(--color-indigo-900);
+  background: var(--efecto-oro);
+}
+
+.texto {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--fuente-titulo);
+  line-height: 1.1;
+  color: var(--color-indigo-900);
+  overflow-wrap: anywhere;
+}
+
+.puntos {
+  flex: none;
+  font-family: var(--fuente-titulo);
+  line-height: 1.15;
+  color: var(--color-indigo-900);
+}
+
+.palomita {
+  flex: none;
+}
+
+.volteo {
+  animation: volteo var(--motion-flip) cubic-bezier(0.2, 0.8, 0.3, 1.2) both;
+  transform-origin: 50% 50%;
+}
+
+@keyframes volteo {
+  from {
+    transform: rotateX(-90deg);
+  }
+  to {
+    transform: rotateX(0);
+  }
+}
+
+// ---------- Tablero (ronda) ----------
+:host(.v-tablero) .cara {
+  gap: 20px;
+  padding: 10px 20px;
+  border: 4px solid var(--color-gold-300);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 0 26px rgb(255 198 46 / 50%), 0 6px 0 var(--efecto-oro-sombra);
+}
+:host(.v-tablero) .oculta {
+  border-color: var(--color-blue-400);
+  box-shadow: 0 6px 0 var(--efecto-casilla-sombra);
+}
+:host(.v-tablero) .numero {
+  width: 92px;
+  height: 92px;
+  font-size: 64px;
+}
+:host(.v-tablero) .texto {
+  font-size: 60px;
+}
+:host(.v-tablero) .puntos {
+  padding: 0 24px;
+  border-radius: var(--radius-lg);
+  font-size: 80px;
+  color: var(--color-gold-500);
+  background: var(--color-indigo-875);
+}
+
+// ---------- Tablero (cara a cara, filas bajas) ----------
+:host(.v-cara) {
+  height: 76px;
+}
+:host(.v-cara) .cara {
+  gap: 16px;
+  padding: 0 24px 0 12px;
+  border: 3px solid var(--color-blue-400);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 4px 0 var(--efecto-casilla-sombra);
+}
+:host(.v-cara) .numero {
+  width: 54px;
+  height: 54px;
+  font-size: 36px;
+}
+:host(.v-cara) .oculta .numero {
+  border: 3px solid var(--color-gold-500);
+  color: var(--color-gold-500);
+  background: var(--color-indigo-900);
+}
+:host(.v-cara) .texto,
+:host(.v-cara) .puntos {
+  font-size: 40px;
+}
+
+// Vale 0 (R-BAN-03): la casilla se ve apagada.
+:host(.cero) .cara {
+  filter: saturate(0.35);
+  opacity: 0.75;
+}
+.cero-etiqueta {
+  flex: none;
+  font: 700 28px/1 var(--fuente-texto);
+  color: var(--color-indigo-900);
+}
+
+// ---------- Celular (staff) ----------
+:host(.v-celular) .cara {
+  gap: 12px;
+  min-height: 44px;
+  padding: 2px 14px 2px 10px;
+  border: 2px solid var(--color-gold-300);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 3px 0 var(--efecto-oro-sombra);
+}
+:host(.v-celular) .numero {
+  width: 40px;
+  height: 40px;
+  font-size: 28px;
+}
+:host(.v-celular) .texto {
+  font-size: 22px;
+}
+:host(.v-celular) .puntos {
+  font-size: 34px;
+}
+:host(.v-celular:not(.revelada)) .cara {
+  border: 3px solid var(--color-navy-600);
+  background: var(--efecto-casilla-oculta);
+  box-shadow: 0 3px 0 var(--efecto-casilla-sombra);
+}
+:host(.v-celular:not(.revelada)) .numero {
+  color: var(--color-indigo-900);
+  background: var(--efecto-oro);
+}
+:host(.v-celular:not(.revelada)) .texto {
+  color: var(--color-neutral-0);
+}
+:host(.v-celular:not(.revelada)) .puntos {
+  color: var(--color-gold-500);
+}
+:host(.v-celular) .cero-etiqueta {
+  font-size: 15px;
+}
+
+// ---------- Lista (presentador) ----------
+:host(.v-lista) .cara {
+  gap: 12px;
+  min-height: 48px;
+  padding: 4px 14px;
+  border-radius: var(--radius-md);
+}
+:host(.v-lista) .numero {
+  width: auto;
+  height: auto;
+  font-size: 30px;
+  border-radius: 0;
+  color: var(--color-indigo-900);
+  background: none;
+}
+:host(.v-lista) .texto {
+  font-size: 28px;
+}
+:host(.v-lista) .puntos {
+  font-size: 32px;
+}
+:host(.v-lista) .oculta {
+  justify-content: flex-start;
+  background: var(--color-cream-50);
+}
+:host(.v-lista) .oculta .numero,
+:host(.v-lista) .oculta .texto {
+  color: var(--color-plum-600);
+  background: none;
+}
+:host(.v-lista) .oculta .texto {
+  font: 800 20px/1 var(--fuente-texto);
+  letter-spacing: 4px;
+}

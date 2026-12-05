@@ -1,0 +1,75 @@
+:host {
+  display: inline-grid;
+  place-items: center;
+  align-content: center;
+  color: var(--color-neutral-0);
+  font-family: var(--fuente-titulo);
+}
+
+:host(.v-tablero) {
+  width: 200px;
+  height: 200px;
+  border: 8px solid var(--color-gold-500);
+  border-radius: 50%;
+  background: #170c40;
+}
+:host(.v-tablero) .cifra {
+  font-size: 110px;
+  line-height: 1;
+}
+:host(.v-tablero) .tiempo {
+  font: 600 28px/1 var(--fuente-texto);
+}
+:host(.v-tablero.e-ultimos) {
+  border-color: var(--color-red-500);
+  color: var(--color-red-500);
+}
+:host(.v-tablero.e-vencido) {
+  border-color: var(--color-red-500);
+  background: var(--color-red-500);
+}
+:host(.v-tablero.e-vencido) .cifra {
+  font-size: 90px;
+}
+:host(.v-tablero.mas-tiempo:not(.e-vencido)) {
+  border-color: var(--color-green-500);
+}
+
+:host(.v-celular) {
+  min-width: 100px;
+  padding: 2px 14px;
+  border: 2px solid var(--color-gold-500);
+  border-radius: 999px;
+  background: var(--color-navy-950);
+}
+:host(.v-celular) .cifra {
+  font-size: 28px;
+  line-height: 1.2;
+}
+:host(.v-celular.e-ultimos) {
+  border-color: var(--color-red-500);
+  color: var(--color-red-500);
+}
+:host(.v-celular.e-vencido) {
+  border-color: var(--color-red-500);
+  background: var(--color-red-500);
+}
+
+:host(.v-grande) .cifra {
+  font-size: 96px;
+  line-height: 1.1;
+  color: var(--text-primary);
+}
+:host(.v-grande.e-ultimos) .cifra,
+:host(.v-grande.e-vencido) .cifra {
+  color: var(--color-red-700);
+}
+
+:host(.v-banner) .cifra {
+  font-size: 44px;
+  line-height: 1.2;
+}
+:host(.v-banner.e-ultimos) .cifra,
+:host(.v-banner.e-vencido) .cifra {
+  color: var(--color-red-400);
+}
