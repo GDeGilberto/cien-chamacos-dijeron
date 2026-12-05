@@ -18,6 +18,8 @@ La partida tiene que sobrevivir a un reinicio del contenedor (volver en pausa re
 
 Opción 1, sin snapshots en v1. La pregunta jugada sí se copia a la ronda, para que la repetición no dependa del banco de preguntas.
 
+> **Nota (D-34):** la partida guarda su copia de config y preguntas al crearse; el log + esa copia bastan para reconstruir. Los eventos solo llevan ids de pregunta, así que reconstruir con el CSV actual (que pudo cambiar) daría otro estado.
+
 - **Orden:** el actor ([0002](0002-servidor-autoritativo-actor-por-partida.md)) escribe los eventos en SQLite dentro de una transacción y solo después de confirmarla los publica a los clientes.
 - **Nunca se edita ni se borra** una fila del log.
 - **Deshacer** (R-DSH-01 a R-DSH-04): solo la **última acción del dueño**, dentro de la ronda abierta y si **no hay eventos de reloj después** ni un reparto confirmado. Agrega un evento compensatorio y cancela los relojes que esa acción inició (por ejemplo, el robo al deshacer la 3.ª X). No hay rehacer. Las tres pantallas muestran un aviso de 3 s. En pausa no hay Deshacer (R-PAU-03).

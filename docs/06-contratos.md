@@ -36,7 +36,7 @@ Versión Navidad. Los tipos viven en C# (`src/Domain/Comandos.cs`, `src/Domain/V
 interface SobreComando {
   tipo: string;            // nombre del record C#: "MarcarPrimero", "Revelar", ...
   commandId: string;       // uuid generado por la pantalla; se reintenta con el mismo
-  turnoId: number | null;  // el que traía la última vista
+  turnoId: number | null;  // el que traía la última vista; obligatorio salvo en Pausar, Reanudar, TerminarPartida y CambiarModoManual (D-35)
   payload: object;         // { equipo: "A" } | { numero: 3 } | {}
 }
 interface ResultadoComando {
@@ -82,7 +82,7 @@ Todos los manda el **staff**, salvo `RelojVencido` (sistema). El presentador es 
 | `RevelarRestantes` | — | FinRonda | R-BAN-03 |
 | `AjustarMarcador` | `{ equipo, puntos, motivo }` | FinRonda · Repartida (o no terminal en modo manual) | R-BAN-04, R-GEN-04 |
 | `SiguienteRonda` | — | Preparando ya empezada, o FinRonda ya confirmado | R-GEN-01 |
-| `Pausar` / `Reanudar` | — | No terminal. `Pausar` con rol `Sistema` = pausa automática (D-21) | R-PAU-01 a 05 |
+| `Pausar` / `Reanudar` | — | No terminal, con la primera ronda ya abierta. `Pausar` con rol `Sistema` = pausa automática (D-21) | R-PAU-01 a 05 |
 | `Deshacer` | — | Ronda abierta | R-DSH-01 a 04 |
 | `TerminarPartida` | — | No terminal | R-FIN-02 |
 | `RelojVencido` | `{ timerId, generacion }` | Con reloj. Uno viejo se acepta sin eventos (D-22) | ADR 0004 |
@@ -100,7 +100,7 @@ Los define `src/Domain/Eventos.cs` (records que heredan de `EventoJuego`, solo p
 | `NoPermitido` | Ese rol no puede mandar ese comando | — (no debería verse: el botón no existe) |
 | `EstadoInvalido` | No aplica en la fase actual | "Esa acción ya no aplica" |
 | `TurnoObsoleto` | El turno cambió mientras tocabas | "Esa acción ya no aplica" (componente Aviso · celular) |
-| `DatosInvalidos` | Número de respuesta inexistente, motivo vacío | "Revisa los datos" |
+| `DatosInvalidos` | Número de respuesta inexistente, motivo vacío, comando de juego sin `turnoId` (D-35) | "Revisa los datos" |
 | `PreguntasInsuficientes` | Faltan preguntas para empezar | "Faltan preguntas para empezar" |
 
 Un `commandId` repetido no es error: devuelve el mismo resultado que la primera vez.
