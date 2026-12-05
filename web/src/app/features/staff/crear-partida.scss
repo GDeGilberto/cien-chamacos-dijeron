@@ -130,3 +130,8 @@ form > .c-rotulo {
 .error {
   color: var(--text-danger);
 }
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-secondary);
+  opacity: 0.8;
+}

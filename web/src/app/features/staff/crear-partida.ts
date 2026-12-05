@@ -28,14 +28,21 @@ export class CrearPartida {
   protected readonly t = TEXTOS.staff;
   readonly creada = output<string>();
 
-  protected readonly nombreA = signal('Los Tamaleros');
-  protected readonly nombreB = signal('Las Pozoleras');
-  protected readonly integrantesA = signal('Luis\nAna\nBeto');
-  protected readonly integrantesB = signal('Carmen\nDiana\nElena');
+  protected readonly nombreA = signal('');
+  protected readonly nombreB = signal('');
+  protected readonly integrantesA = signal('');
+  protected readonly integrantesB = signal('');
   protected readonly multiplicadores = signal<number[]>([...POR_DEFECTO]);
   protected readonly enviando = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly valido = computed(() => !!this.nombreA().trim() && !!this.nombreB().trim());
+  /** El servidor pide nombre y al menos un integrante por equipo. */
+  protected readonly valido = computed(
+    () =>
+      !!this.nombreA().trim() &&
+      !!this.nombreB().trim() &&
+      integrantesDe(this.integrantesA()).length > 0 &&
+      integrantesDe(this.integrantesB()).length > 0,
+  );
 
   protected cambiarRondas(delta: number) {
     this.multiplicadores.update((m) => {
