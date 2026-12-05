@@ -1,0 +1,214 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using CienChamacos.Domain;
+using CienChamacos.Infrastructure.Persistencia;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace CienChamacos.Api.Tests;
+
+public sealed class SesionYOperacionTests : IAsyncLifetime, IDisposable
+{
+    private readonly FabricaDeJuego _fabrica = new();
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    [Fact]
+    public async Task Salud_responde_ok()
+    {
+        using var cliente = _fabrica.CreateClient();
+        var cuerpo = await cliente.GetFromJsonAsync<JsonElement>("/salud");
+        Assert.Equal("ok", cuerpo.GetProperty("estado").GetString());
+    }
+
+    [Fact]
+    public async Task A4_PIN_correcto_da_cookie_HttpOnly_y_SameSite_Strict()
+    {
+        using var cliente = _fabrica.ClienteSinCookies();
+        using var respuesta = await cliente.PostAsJsonAsync("/api/sesion", new { rol = "Staff", pin = FabricaDeJuego.PinStaff });
+
+        Assert.Equal(HttpStatusCode.NoContent, respuesta.StatusCode);
+        var cookie = respuesta.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("cc_sesion=", StringComparison.Ordinal));
+        Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("samesite=strict", cookie, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("Staff", FabricaDeJuego.PinPresentador)]
+    [InlineData("Presentador", FabricaDeJuego.PinStaff)]
+    [InlineData("Staff", "")]
+    public async Task PIN_incorrecto_da_401(string rol, string pin)
+    {
+        using var cliente = _fabrica.ClienteSinCookies();
+        using var respuesta = await cliente.PostAsJsonAsync("/api/sesion", new { rol, pin });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, respuesta.StatusCode);
+        Assert.False(respuesta.Headers.Contains("Set-Cookie"));
+    }
+
+    [Fact]
+    public async Task El_tablero_no_pide_sesion()
+    {
+        using var cliente = _fabrica.ClienteSinCookies();
+        using var respuesta = await cliente.PostAsJsonAsync("/api/sesion", new { rol = "Tablero", pin = "0000" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+    }
+
+    [Fact]
+    public async Task A3_tras_5_fallos_en_un_minuto_el_sexto_intento_da_429_aunque_el_PIN_sea_correcto()
+    {
+        using var cliente = _fabrica.ClienteSinCookies();
+        for (var i = 0; i < 5; i++)
+        {
+            using var fallo = await cliente.PostAsJsonAsync("/api/sesion", new { rol = "Staff", pin = "0000" });
+            Assert.Equal(HttpStatusCode.Unauthorized, fallo.StatusCode);
+        }
+
+        using var sexto = await cliente.PostAsJsonAsync("/api/sesion", new { rol = "Staff", pin = FabricaDeJuego.PinStaff });
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, sexto.StatusCode);
+        Assert.True(sexto.Headers.Contains("Retry-After"));
+    }
+
+    [Fact]
+    public async Task Crear_partida_pide_sesion_de_staff()
+    {
+        using var cliente = _fabrica.ClienteSinCookies();
+        using var anonimo = await cliente.PostAsJsonAsync("/api/partidas", new { });
+        Assert.Equal(HttpStatusCode.Unauthorized, anonimo.StatusCode);
+
+        var presentador = await _fabrica.IniciarSesionAsync(Rol.Presentador, FabricaDeJuego.PinPresentador);
+        using var solicitud = new HttpRequestMessage(HttpMethod.Post, "/api/partidas") { Content = JsonContent.Create(new { }) };
+        solicitud.Headers.Add("Cookie", presentador);
+        using var prohibido = await cliente.SendAsync(solicitud);
+        Assert.Equal(HttpStatusCode.Forbidden, prohibido.StatusCode);
+    }
+
+    [Fact]
+    public async Task Crear_partida_valida_los_equipos()
+    {
+        var staff = await _fabrica.IniciarSesionAsync(Rol.Staff, FabricaDeJuego.PinStaff);
+        using var cliente = _fabrica.ClienteSinCookies();
+        using var solicitud = new HttpRequestMessage(HttpMethod.Post, "/api/partidas")
+        {
+            Content = JsonContent.Create(new { equipoA = new { nombre = " ", integrantes = Array.Empty<string>() } }),
+        };
+        solicitud.Headers.Add("Cookie", staff);
+
+        using var respuesta = await cliente.SendAsync(solicitud);
+
+        Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
+    }
+
+    [Fact]
+    public async Task Partida_actual_es_404_sin_partidas_y_luego_la_mas_reciente()
+    {
+        using var cliente = _fabrica.ClienteSinCookies();
+        using (var vacia = await cliente.GetAsync("/api/partida/actual"))
+        {
+            Assert.Equal(HttpStatusCode.NotFound, vacia.StatusCode);
+        }
+
+        var staff = await _fabrica.IniciarSesionAsync(Rol.Staff, FabricaDeJuego.PinStaff);
+        await _fabrica.CrearPartidaAsync(staff);
+        await Task.Delay(5);
+        var segunda = await _fabrica.CrearPartidaAsync(staff);
+
+        var actual = await cliente.GetFromJsonAsync<JsonElement>("/api/partida/actual");
+        Assert.Equal(segunda, actual.GetProperty("partidaId").GetString());
+    }
+
+    [Fact]
+    public async Task A12_ops_sin_clave_o_con_clave_incorrecta_da_401()
+    {
+        using var cliente = _fabrica.ClienteSinCookies();
+        using var sinClave = await cliente.GetAsync("/ops/estado");
+        using var solicitud = new HttpRequestMessage(HttpMethod.Post, "/ops/respaldo");
+        solicitud.Headers.Add("X-Ops-Clave", "otra");
+        using var incorrecta = await cliente.SendAsync(solicitud);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, sinClave.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, incorrecta.StatusCode);
+    }
+
+    [Fact]
+    public async Task Ops_estado_lista_las_partidas_activas()
+    {
+        var staff = await _fabrica.IniciarSesionAsync(Rol.Staff, FabricaDeJuego.PinStaff);
+        var id = await _fabrica.CrearPartidaAsync(staff);
+        using var cliente = _fabrica.ClienteSinCookies();
+        cliente.DefaultRequestHeaders.Add("X-Ops-Clave", FabricaDeJuego.ClaveOps);
+
+        var estado = await cliente.GetFromJsonAsync<JsonElement>("/ops/estado");
+
+        Assert.Equal([id], estado.GetProperty("partidasActivas").EnumerateArray().Select(e => e.GetString()));
+    }
+
+    [Fact]
+    public async Task ADR_0006_respaldo_VACUUM_INTO_produce_una_base_integra_y_conserva_10()
+    {
+        var staff = await _fabrica.IniciarSesionAsync(Rol.Staff, FabricaDeJuego.PinStaff);
+        await _fabrica.CrearPartidaAsync(staff);
+        using var cliente = _fabrica.ClienteSinCookies();
+        cliente.DefaultRequestHeaders.Add("X-Ops-Clave", FabricaDeJuego.ClaveOps);
+
+        string archivo = "";
+        for (var i = 0; i < 12; i++)
+        {
+            using var respuesta = await cliente.PostAsync("/ops/respaldo", null);
+            respuesta.EnsureSuccessStatusCode();
+            archivo = (await respuesta.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("archivo").GetString()!;
+            await Task.Delay(2);
+        }
+
+        Assert.True(File.Exists(archivo));
+        Assert.Equal(10, Directory.GetFiles(_fabrica.CarpetaRespaldos, "juego-*.db").Length);
+        await using var conexion = new SqliteConnection($"Data Source={archivo};Mode=ReadOnly;Pooling=False");
+        await conexion.OpenAsync();
+        await using var comando = conexion.CreateCommand();
+        comando.CommandText = "PRAGMA integrity_check; ";
+        Assert.Equal("ok", await comando.ExecuteScalarAsync());
+        comando.CommandText = "SELECT COUNT(*) FROM Partidas";
+        Assert.Equal(1L, await comando.ExecuteScalarAsync());
+    }
+
+    [Fact]
+    public async Task ADR_0006_cada_conexion_abre_con_WAL_busy_timeout_y_synchronous_NORMAL()
+    {
+        _ = _fabrica.Server;
+        var fabricaDb = _fabrica.Services.GetRequiredService<IDbContextFactory<JuegoDbContext>>();
+        await using var db = await fabricaDb.CreateDbContextAsync();
+        var conexion = db.Database.GetDbConnection();
+        await conexion.OpenAsync();
+
+        async Task<object?> Pragma(string nombre)
+        {
+            await using var c = conexion.CreateCommand();
+            c.CommandText = "PRAGMA " + nombre;
+            return await c.ExecuteScalarAsync();
+        }
+
+        Assert.Equal("wal", await Pragma("journal_mode"));
+        Assert.Equal(5000L, await Pragma("busy_timeout"));
+        Assert.Equal(1L, await Pragma("synchronous"));
+    }
+
+    [Fact]
+    public async Task Rutas_desconocidas_de_api_dan_404_y_no_la_app()
+    {
+        using var cliente = _fabrica.ClienteSinCookies();
+        using var respuesta = await cliente.GetAsync("/api/no-existe");
+        Assert.Equal(HttpStatusCode.NotFound, respuesta.StatusCode);
+    }
+
+    public async Task DisposeAsync()
+    {
+        await _fabrica.DisposeAsync();
+        _fabrica.BorrarCarpeta();
+    }
+
+    public void Dispose() => _fabrica.Dispose();
+}
