@@ -67,6 +67,10 @@ deploy/update.sh
 4. Detiene `juego`, corre `docker compose run --rm migrate` (las migraciones nunca se aplican al arrancar la app) y levanta la versión nueva.
 5. Espera hasta 30 s a que `/salud` responda.
 
+Antes de empezar se niega si `OPS_CLAVE` está vacía o sigue siendo la del ejemplo (`cambia-esta-clave`). Lee el `.env` sin ejecutarlo y le quita los `\r` si se editó en Windows.
+
+> **Riesgo de carrera:** entre la revisión de `/ops/estado` y el `stop` pasan unos segundos (más el build, si no hay imagen por digest). Si en ese rato alguien crea una partida o toca EMPEZAR, el script no lo ve: la partida se detiene a media actualización y vuelve en pausa recuperada con la versión nueva (R-PAU-05). No actualices durante el evento y avisa al staff antes de correr el script. Con imágenes fijadas por digest la ventana es más corta, porque el `pull` es rápido.
+
 ## Respaldos
 
 ```bash
@@ -109,7 +113,8 @@ Todo se puede poner en `deploy/.env` como variable de entorno (`Juego__Clave=val
 | `Juego__GraciaStaffSegundos` | 10 | Gracia antes de la pausa automática (R-PAU-04) |
 | `Juego__RespaldosAConservar` | 10 | Respaldos que se guardan |
 | `Juego__OrigenesPermitidos__0` | — | Orígenes extra para el hub y los POST (por defecto, solo el mismo host) |
-| `Juego__ProxiesConocidos__0` | — | IP de Caddy; solo de ahí se acepta `X-Forwarded-For` |
+| `Juego__ProxiesConocidos__0` | — | IP de Caddy; de ahí se acepta `X-Forwarded-For` |
+| `Juego__RedesDeProxy` | `172.16.0.0/12` | Subredes (CIDR, separadas por coma) de las que también se acepta `X-Forwarded-For`: la de las redes puente de Docker, donde vive Caddy si corre en otro contenedor. Vacío = solo `ProxiesConocidos`. Si la LAN del evento usara direcciones `172.16–31.x.x`, cámbialo a la red exacta de Docker (`docker network inspect`), o un invitado podría falsear su IP y saltarse el límite de intentos del PIN |
 | `Juego__CookieSegura` | false | Cookie `Secure`; actívala solo con HTTPS |
 
 ## Desarrollo local

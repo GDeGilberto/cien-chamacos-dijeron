@@ -22,7 +22,8 @@ fi
 
 # Lee una variable del .env sin ejecutarlo.
 valor() {
-  grep -E "^$1=" .env | tail -n 1 | cut -d= -f2- || true
+  # Quita el \r de un .env editado en Windows.
+  grep -E "^$1=" .env | tail -n 1 | cut -d= -f2- | tr -d '\r' || true
 }
 
 puerto="$(valor JUEGO_PUERTO)"
@@ -30,8 +31,8 @@ clave="$(valor OPS_CLAVE)"
 url="http://127.0.0.1:${puerto:-80}"
 compose=(docker compose -f compose.yaml)
 
-if [[ -z "$clave" ]]; then
-  echo "OPS_CLAVE está vacía en deploy/.env." >&2
+if [[ -z "$clave" || "$clave" == "cambia-esta-clave" ]]; then
+  echo "OPS_CLAVE está vacía o es la del ejemplo en deploy/.env. Pon una clave propia." >&2
   exit 1
 fi
 
