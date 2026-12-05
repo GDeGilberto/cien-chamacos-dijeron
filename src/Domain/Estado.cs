@@ -50,7 +50,7 @@ public enum PasoControl
     /// <summary>Esperando "Ya repetí" del jugador en turno.</summary>
     EsperaYaRepeti,
 
-    /// <summary>Corren sus 5 s.</summary>
+    /// <summary>Corren sus 5 s (o ya vencieron: <see cref="EstadoPartida.AvisoPendiente"/> = AvisoTiempo).</summary>
     Respondiendo,
 }
 
@@ -109,8 +109,65 @@ public sealed record EstadoPartida
     /// <summary>Preguntas disponibles al crear la partida.</summary>
     public required ImmutableList<Pregunta> Preguntas { get; init; }
 
-    /// <summary>Reservadas al EMPEZAR: rondas + 2 de reemplazo + 1 de desempate (R-PRG-02).</summary>
+    /// <summary>Reservadas al EMPEZAR: rondas + 2 de reemplazo + 2 de desempate (R-PRG-02, D-14, D-20).</summary>
     public ImmutableList<Pregunta> Reservadas { get; init; } = [];
+
+    /// <summary>Id de la pregunta de cada ronda, en orden.</summary>
+    public ImmutableList<string> PreguntasDeRonda { get; init; } = [];
+
+    /// <summary>Reemplazos que quedan sin usar (R-CAC-09).</summary>
+    public ImmutableList<string> Reemplazos { get; init; } = [];
+
+    /// <summary>Preguntas de desempate que quedan sin usar (R-DES-01, R-DES-03).</summary>
+    public ImmutableList<string> Desempates { get; init; } = [];
+
+    /// <summary>Preguntas ya puestas en juego en esta partida; ninguna se repite (R-PRG-02).</summary>
+    public ImmutableList<string> Usadas { get; init; } = [];
+
+    /// <summary>True después de EmpezarPartida (pantalla "Reglas", ronda 0; D-28).</summary>
+    public bool Empezada => !Reservadas.IsEmpty;
+
+    /// <summary>Veces que se llegó al tope de 3 ciclos en la ronda o en el desempate (R-CAC-09, R-DES-03).</summary>
+    public int Topes { get; init; }
+
+    /// <summary>True mientras se juega el desempate (también si se agotan las preguntas en él).</summary>
+    public bool EnDesempate { get; init; }
+
+    /// <summary>Fila del cara a cara de cada equipo; empieza en el capitán (R-CAC-08, D-09).</summary>
+    public ImmutableDictionary<Equipo, int> SiguienteCara { get; init; } =
+        ImmutableDictionary<Equipo, int>.Empty.Add(Equipo.A, 0).Add(Equipo.B, 0);
+
+    /// <summary>La pregunta ya se leyó: el tablero puede mostrarla (después de MarcarPrimero).</summary>
+    public bool PreguntaMostrada { get; init; }
+
+    /// <summary>Generación del último reloj programado. Solo crece (ADR 0004).</summary>
+    public int GeneracionReloj { get; init; }
+
+    /// <summary>El reloj de la respuesta, turno o robo llegó a cero y el staff debe decidir (R-CAC-03, R-CTL-04, R-ROB-02).</summary>
+    public bool AvisoPendiente { get; init; }
+
+    /// <summary>Ya se usó "Dar más tiempo" en esta respuesta o turno (R-CAC-03, R-CTL-05).</summary>
+    public bool MasTiempoUsado { get; init; }
+
+    /// <summary>Equipo que se lleva el banco según el servidor (R-BAN-02).</summary>
+    public Equipo? Propuesta { get; init; }
+
+    /// <summary>FinRonda: el staff ya confirmó el reparto (subestado Repartida).</summary>
+    public bool Repartida { get; init; }
+
+    /// <summary>Las ocultas ya se mostraron en el tablero; valen 0 (R-BAN-03).</summary>
+    public bool RestantesReveladas { get; init; }
+
+    public FormaDeGanar? FormaDeGanar { get; init; }
+
+    /// <summary>Aviso corto para las pantallas ("¡Otra vez!", "Se deshizo: …"). Dura hasta el siguiente evento.</summary>
+    public string? Anuncio { get; init; }
+
+    /// <summary>Descripción de la última acción que se puede deshacer (R-DSH-01).</summary>
+    public string? UltimaAccion { get; init; }
+
+    /// <summary>Estado anterior a la última acción deshacible; null si no se puede deshacer (R-DSH-01, R-DSH-02).</summary>
+    public EstadoPartida? AntesDeUltimaAccion { get; init; }
 
     public Fase Fase { get; init; } = Fase.Preparando;
 

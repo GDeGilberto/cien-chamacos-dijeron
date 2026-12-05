@@ -1,0 +1,298 @@
+namespace CienChamacos.Domain.Tests;
+
+public class CaraACaraTests
+{
+    [Fact]
+    public void R_CAC_01_marcar_primero_abre_la_respuesta_de_A_con_R5_y_revela_la_pregunta()
+    {
+        var j = Juego.EnRonda1();
+        Assert.Null(j.Tablero.Pregunta);
+        var turno = j.Estado.TurnoId;
+
+        j.En(0).Y(C.Primero(Equipo.A));
+
+        var e = j.Estado;
+        Assert.Equal(PasoCara.RespondePrimero, e.CaraACara!.Paso);
+        Assert.Equal(Equipo.A, e.CaraACara.Primero);
+        Assert.Equal("Luis", j.Tablero.Comun.A.JugadorEnTurno);
+        Assert.Equal(Equipo.A, j.Tablero.Comun.PrimeroEnCara);
+        Assert.NotNull(j.Tablero.Pregunta);
+        Assert.Equal(TipoReloj.CaraACara, e.Reloj!.Tipo);
+        Assert.Equal(j.EnSegundo(5), e.Reloj.Vence);
+        Assert.Contains(new OrdenReloj(Motor.R5, e.Reloj.Generacion, j.EnSegundo(5)), j.Ultima.Relojes);
+        Assert.True(e.TurnoId > turno);
+    }
+
+    [Fact]
+    public void R_CAC_02_otra_vez_repite_el_duelo_con_la_misma_pregunta_y_pareja()
+    {
+        var j = Juego.EnRonda1();
+
+        j.Y(C.OtraVez());
+
+        var e = j.Estado;
+        Assert.Equal(PasoCara.EsperandoBoton, e.CaraACara!.Paso);
+        Assert.Equal("P1", e.Pregunta!.Id);
+        Assert.Equal(1, e.CaraACara.Ciclo);
+        Assert.Equal("Luis", Motor.JugadorDeCara(e, Equipo.A));
+        Assert.Equal("Carmen", Motor.JugadorDeCara(e, Equipo.B));
+        Assert.Equal(0, e.Banco);
+        Assert.Equal(0, e.Xs);
+        Assert.Null(e.Reloj);
+        Assert.Equal("¡Otra vez!", j.Tablero.Aviso);
+    }
+
+    [Fact]
+    public void R_CAC_03_al_vencer_el_R5_el_staff_recibe_aviso_y_nada_se_decide_solo()
+    {
+        var j = Juego.EnRonda1().En(0).Y(C.Primero(Equipo.A));
+
+        j.Vence();
+
+        Assert.Equal(5, j.T);
+        Assert.True(j.Estado.AvisoPendiente);
+        Assert.Equal(PasoCara.RespondePrimero, j.Estado.CaraACara!.Paso);
+        Assert.Contains("No está", j.Staff.Aviso);
+        Assert.Contains(nameof(DarMasTiempo), j.Staff.ComandosPermitidos);
+        Assert.Equal(0, j.Tablero.Comun.Reloj!.RestanteMs);
+    }
+
+    [Fact]
+    public void R_CAC_03_dar_mas_tiempo_da_un_R5_nuevo_una_sola_vez()
+    {
+        var j = Juego.EnRonda1().En(0).Y(C.Primero(Equipo.A));
+        j.Rechazado(C.MasTiempo(), CodigoRechazo.EstadoInvalido); // con el reloj corriendo no aplica (D-24)
+        j.Vence();
+
+        j.En(6).Y(C.MasTiempo());
+
+        Assert.Equal(j.EnSegundo(11), j.Estado.Reloj!.Vence);
+        Assert.True(j.Tablero.Comun.Reloj!.MasTiempoUsado);
+        j.Vence();
+        j.Rechazado(C.MasTiempo(), CodigoRechazo.EstadoInvalido);
+    }
+
+    [Fact]
+    public void R_CAC_04_si_el_primero_da_la_1_el_control_es_suyo()
+    {
+        var j = Juego.EnRonda1().Y(C.Primero(Equipo.A));
+        var reloj = j.Estado.Reloj!;
+
+        j.Y(C.Cara(1));
+
+        var e = j.Estado;
+        Assert.Contains(1, e.Reveladas);
+        Assert.Equal(30, e.Banco);
+        Assert.Equal(Fase.Control, e.Fase);
+        Assert.Equal(Equipo.A, e.EnControl);
+        Assert.Equal(PasoControl.EsperaYaRepeti, e.PasoControl);
+        Assert.Null(e.Reloj);
+        Assert.Contains(new OrdenReloj(reloj.TimerId, reloj.Generacion, null), j.Ultima.Relojes);
+        Assert.DoesNotContain(j.Log, ev => ev is RespuestaCara { Equipo: Equipo.B });
+    }
+
+    [Fact]
+    public void R_CAC_05_si_el_primero_no_dio_la_1_contesta_el_rival()
+    {
+        var j = Juego.EnRonda1().Y(C.Primero(Equipo.A));
+        var viejo = j.Estado.Reloj!.Generacion;
+
+        j.Y(C.Cara(3));
+
+        Assert.Equal(16, j.Estado.Banco);
+        Assert.Equal(PasoCara.RespondeRival, j.Estado.CaraACara!.Paso);
+        Assert.Equal("Carmen", j.Tablero.Comun.B.JugadorEnTurno);
+        Assert.True(j.Estado.Reloj!.Generacion > viejo);
+        Assert.Equal(TipoReloj.CaraACara, j.Estado.Reloj.Tipo);
+    }
+
+    [Fact]
+    public void R_CAC_05_rival_con_mas_puntos_gana_el_control()
+    {
+        var j = Juego.EnRonda1().Y(C.Primero(Equipo.A)).Y(C.Cara(3));
+
+        j.Y(C.Cara(2));
+
+        Assert.Equal(40, j.Estado.Banco);
+        Assert.Equal(Equipo.B, j.Estado.EnControl);
+        Assert.Equal(Fase.Control, j.Estado.Fase);
+    }
+
+    [Fact]
+    public void R_CAC_05_rival_con_menos_puntos_deja_el_control_al_primero()
+    {
+        var j = Juego.EnRonda1().Y(C.Primero(Equipo.A)).Y(C.Cara(3));
+
+        j.Y(C.Cara(4));
+
+        Assert.Equal(28, j.Estado.Banco);
+        Assert.Equal(Equipo.A, j.Estado.EnControl);
+    }
+
+    [Fact]
+    public void R_CAC_05_rival_no_esta_deja_el_control_al_primero_sin_X()
+    {
+        var j = Juego.EnRonda1().Y(C.Primero(Equipo.A)).Y(C.Cara(3));
+
+        j.Y(C.Cara(null));
+
+        Assert.Equal(16, j.Estado.Banco);
+        Assert.Equal(Equipo.A, j.Estado.EnControl);
+        Assert.Equal(0, j.Estado.Xs);
+    }
+
+    [Fact]
+    public void R_CAC_06_si_falla_el_primero_y_acierta_el_rival_el_control_es_del_rival()
+    {
+        var j = Juego.EnRonda1().Y(C.Primero(Equipo.A));
+
+        j.Y(C.Cara(null)).Y(C.Cara(6));
+
+        Assert.Equal(8, j.Estado.Banco);
+        Assert.Equal(Equipo.B, j.Estado.EnControl);
+        Assert.Equal(0, j.Estado.Xs);
+    }
+
+    [Fact]
+    public void R_CAC_07_repetida_del_rival_contesta_otra_vez_con_5_s_nuevos()
+    {
+        var j = Juego.EnRonda1().En(0).Y(C.Primero(Equipo.A)).En(1).Y(C.Cara(3));
+        var viejo = j.Estado.Reloj!.Generacion;
+
+        j.En(4).Y(C.RepetidaCara()); // le quedaban 2 s
+
+        Assert.Equal(16, j.Estado.Banco);
+        Assert.Equal(0, j.Estado.Xs);
+        Assert.Equal(PasoCara.RespondeRival, j.Estado.CaraACara!.Paso);
+        Assert.Equal(j.EnSegundo(9), j.Estado.Reloj!.Vence);
+        Assert.True(j.Estado.Reloj.Generacion > viejo);
+    }
+
+    [Fact]
+    public void R_CAC_07_repetida_sin_nada_revelado_o_responder_una_revelada_se_rechaza()
+    {
+        var j = Juego.EnRonda1().Y(C.Primero(Equipo.A));
+        j.Rechazado(C.RepetidaCara(), CodigoRechazo.EstadoInvalido);
+        j.Y(C.Cara(null));
+        j.Rechazado(C.RepetidaCara(), CodigoRechazo.EstadoInvalido);
+
+        var k = Juego.EnRonda1().Y(C.Primero(Equipo.A)).Y(C.Cara(3));
+        k.Rechazado(C.Cara(3), CodigoRechazo.DatosInvalidos);
+        k.Rechazado(C.Cara(7), CodigoRechazo.DatosInvalidos);
+    }
+
+    [Fact]
+    public void R_CAC_08_si_fallan_los_dos_sigue_el_ciclo_2_con_la_siguiente_pareja()
+    {
+        var j = Juego.EnRonda1().Y(C.Primero(Equipo.A)).Y(C.Cara(null));
+
+        j.Y(C.Cara(null));
+
+        var e = j.Estado;
+        Assert.Equal(2, e.CaraACara!.Ciclo);
+        Assert.Equal(PasoCara.EsperandoBoton, e.CaraACara.Paso);
+        Assert.Equal("P1", e.Pregunta!.Id);
+        Assert.Equal("Ana", Motor.JugadorDeCara(e, Equipo.A));
+        Assert.Equal("Diana", Motor.JugadorDeCara(e, Equipo.B));
+        Assert.Equal(0, e.Banco);
+        Assert.Equal(0, e.Xs);
+        Assert.Null(e.Reloj);
+    }
+
+    [Fact]
+    public void R_CAC_08_despues_de_Beto_y_Elena_vuelven_los_capitanes()
+    {
+        var j = Juego.EnRonda1().FallanLosDos().FallanLosDos();
+        Assert.Equal("Beto", Motor.JugadorDeCara(j.Estado, Equipo.A));
+        Assert.Equal("Elena", Motor.JugadorDeCara(j.Estado, Equipo.B));
+
+        j.FallanLosDos(); // tope: entra el reemplazo
+
+        Assert.Equal("Luis", Motor.JugadorDeCara(j.Estado, Equipo.A));
+        Assert.Equal("Carmen", Motor.JugadorDeCara(j.Estado, Equipo.B));
+    }
+
+    [Fact]
+    public void R_CAC_09_primer_tope_entra_la_pregunta_de_reemplazo()
+    {
+        var j = Juego.EnRonda1();
+
+        j.LlegaAlTope();
+
+        var e = j.Estado;
+        Assert.Equal("P5", e.Pregunta!.Id);
+        Assert.Contains("P1", e.Usadas);
+        Assert.Equal(1, e.CaraACara!.Ciclo);
+        Assert.Equal(PasoCara.EsperandoBoton, e.CaraACara.Paso);
+        Assert.Equal(0, e.Banco);
+        Assert.Null(j.Tablero.Pregunta); // la nueva pregunta aún no se lee
+    }
+
+    [Fact]
+    public void R_CAC_09_segundo_tope_el_staff_asigna_el_control()
+    {
+        var j = Juego.EnRonda1().LlegaAlTope();
+        j.Rechazado(C.Asignar(Equipo.B), CodigoRechazo.EstadoInvalido);
+
+        j.LlegaAlTope();
+        Assert.Equal(PasoCara.EligeControl, j.Estado.CaraACara!.Paso);
+        Assert.Null(j.Estado.Reloj);
+        Assert.Contains("asigna el control", j.Staff.Aviso);
+
+        j.Y(C.Asignar(Equipo.B));
+
+        Assert.Equal(Equipo.B, j.Estado.EnControl);
+        Assert.Equal(0, j.Estado.Banco);
+        Assert.Equal(Fase.Control, j.Estado.Fase);
+        Assert.Equal(PasoControl.EsperaYaRepeti, j.Estado.PasoControl);
+    }
+
+    [Fact]
+    public void R_CAC_10_aciertos_al_banco_multiplicados_y_fallos_sin_X()
+    {
+        var j = Juego.EnRonda(3).Y(C.Primero(Equipo.A)).Y(C.Cara(3));
+
+        j.Y(C.Cara(2));
+
+        Assert.Equal(80, j.Estado.Banco);
+        Assert.Equal(0, j.Estado.Xs);
+
+        var k = Juego.EnRonda1().Y(C.Primero(Equipo.A)).Y(C.Cara(null));
+        Assert.Equal(0, k.Estado.Xs);
+    }
+
+    [Fact]
+    public void R_CAC_11_reiniciar_botones_cancela_el_R5_y_conserva_ciclo_y_pareja()
+    {
+        var j = Juego.EnRonda1().FallanLosDos().Y(C.Primero(Equipo.A));
+        var reloj = j.Estado.Reloj!;
+
+        j.Y(C.OtraVez());
+
+        Assert.Null(j.Estado.Reloj);
+        Assert.Contains(new OrdenReloj(reloj.TimerId, reloj.Generacion, null), j.Ultima.Relojes);
+        Assert.Equal(PasoCara.EsperandoBoton, j.Estado.CaraACara!.Paso);
+        Assert.Equal(2, j.Estado.CaraACara.Ciclo);
+        Assert.Equal("Ana", Motor.JugadorDeCara(j.Estado, Equipo.A));
+    }
+
+    [Fact]
+    public void R_CAC_11_otra_vez_despues_de_una_respuesta_se_rechaza()
+    {
+        var j = Juego.EnRonda1().Y(C.Primero(Equipo.A)).Y(C.Cara(3));
+
+        j.Rechazado(C.OtraVez(), CodigoRechazo.EstadoInvalido);
+    }
+
+    [Fact]
+    public void R_CAC_12_el_equipo_que_gana_el_control_juega_y_no_puede_pasar()
+    {
+        var j = Juego.EnRonda1().Y(C.Primero(Equipo.A)).Y(C.Cara(3)).Y(C.Cara(2));
+
+        Assert.Equal(Fase.Control, j.Estado.Fase);
+        Assert.Equal(Equipo.B, j.Estado.EnControl);
+        Assert.Equal(PasoControl.EsperaYaRepeti, j.Estado.PasoControl);
+        Assert.DoesNotContain(j.Staff.ComandosPermitidos, c => c.Contains("Pasar", StringComparison.Ordinal));
+        j.Rechazado(C.Primero(Equipo.A), CodigoRechazo.EstadoInvalido);
+    }
+}

@@ -16,6 +16,9 @@ public sealed record RondaVista(int Numero, int Total, int Multiplicador);
 
 public sealed record PreguntaVista(string Categoria, string Texto);
 
+/// <summary>Pregunta libre que el staff puede elegir en PreguntasAgotadas (R-PRG-03).</summary>
+public sealed record PreguntaLibreVista(string Id, string Categoria, string Texto);
+
 /// <summary>Lo común a las tres pantallas.</summary>
 public sealed record VistaComun(
     string PartidaId,
@@ -46,7 +49,8 @@ public sealed record VistaStaff(
     IReadOnlyList<string> ComandosPermitidos,
     bool PuedeDeshacer,
     string? UltimaAccion,
-    string? Aviso);
+    string? Aviso,
+    IReadOnlyList<PreguntaLibreVista> PreguntasLibres);
 
 /// <summary>Celular del presentador: solo lectura con guion (en Navidad no manda comandos).</summary>
 public sealed record VistaPresentador(
