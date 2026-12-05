@@ -11,11 +11,12 @@ export function escalaPara(ancho: number, alto: number): number {
 @Component({
   selector: 'app-escenario',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<div class="lienzo" [style.transform]="'scale(' + escala() + ')'"><ng-content /></div>`,
+  template: `<div class="lienzo" [style.transform]="'translate(-50%, -50%) scale(' + escala() + ')'"><ng-content /></div>`,
   styles: `
-    :host { position: fixed; inset: 0; display: grid; place-items: center; overflow: hidden; background: var(--bg-base); }
+    :host { position: fixed; inset: 0; overflow: hidden; background: var(--bg-base); }
+    /* Centrado por el centro del lienzo: escalar desde ahí nunca lo descentra ni lo recorta. */
     .lienzo {
-      position: relative; flex: none; width: ${ANCHO}px; height: ${ALTO}px; overflow: hidden;
+      position: absolute; left: 50%; top: 50%; width: ${ANCHO}px; height: ${ALTO}px; overflow: hidden;
       background: var(--efecto-fondo-tablero); transform-origin: center;
     }
   `,
