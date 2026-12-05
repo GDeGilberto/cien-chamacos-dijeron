@@ -64,26 +64,47 @@ public sealed class FabricaDeJuego : WebApplicationFactory<Program>
         builder.UseSetting("Juego:PinStaff", PinStaff);
         builder.UseSetting("Juego:PinPresentador", PinPresentador);
         builder.UseSetting("Juego:OpsClave", ClaveOps);
-        builder.UseSetting("Juego:PreguntasCsv", Path.Combine(Carpeta, "preguntas.csv"));
+        builder.UseSetting("Juego:PreguntasCsv", UsarMotorReal
+            ? Path.Combine(RaizDelRepo(), "deploy", "preguntas-ejemplo.csv")
+            : Path.Combine(Carpeta, "preguntas.csv"));
         builder.UseSetting("Juego:CarpetaRespaldos", CarpetaRespaldos);
         builder.UseSetting("Juego:CarpetaLlaves", Path.Combine(Carpeta, "llaves"));
         builder.UseSetting("Juego:MigrarAlArrancar", "true");
         builder.ConfigureTestServices(s =>
         {
+            s.AddSingleton<IStartupFilter>(new IpRemotaFija(IpRemota));
+            if (UsarMotorReal)
+            {
+                ServiciosExtra?.Invoke(s);
+                return;
+            }
+
             s.RemoveAll<IMotor>();
             s.AddSingleton<IMotor, MotorFalso>();
             s.RemoveAll<IProyector>();
             s.AddSingleton<IProyector, ProyectorFalso>();
             s.RemoveAll<SerializadorDeEventos>();
             s.AddSingleton(new SerializadorDeEventos([typeof(MotorFalso).Assembly]));
-            // TestServer no pone IP remota; con null, ForwardedHeaders creería cualquier X-Forwarded-For.
-            // Se simula un celular de la LAN del evento, como con Kestrel.
-            s.AddSingleton<IStartupFilter>(new IpRemotaFija(IpRemota));
             ServiciosExtra?.Invoke(s);
         });
     }
 
-    /// <summary>IP desde la que "llegan" las solicitudes. Por defecto, un celular de la LAN del evento.</summary>
+    /// <summary>Usa el motor y el proyector reales del Domain y el CSV de ejemplo, en vez de los falsos.</summary>
+    public bool UsarMotorReal { get; init; }
+
+    private static string RaizDelRepo()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "CienChamacos.slnx")))
+        {
+            dir = dir.Parent;
+        }
+
+        return dir?.FullName ?? throw new InvalidOperationException("No encontré CienChamacos.slnx");
+    }
+
+    /// <summary>IP desde la que "llegan" las solicitudes. TestServer no pone IP remota y, con null, ForwardedHeaders
+    /// creería cualquier X-Forwarded-For; por defecto se simula un celular de la LAN del evento, como con Kestrel.</summary>
     public IPAddress IpRemota { get; init; } = IPAddress.Parse("192.168.1.50");
 
     private sealed class IpRemotaFija(IPAddress ip) : IStartupFilter
