@@ -64,34 +64,35 @@ public sealed class Proyector(IMotor motor) : IProyector
     {
         ArgumentNullException.ThrowIfNull(estado);
         var id = Guid.Empty;
+        var turno = estado.TurnoId;
         var oculta = estado.Pregunta?.Respuestas.FirstOrDefault(r => !estado.Reveladas.Contains(r.Numero))?.Numero ?? 1;
         var libre = Motor.PreguntasLibres(estado) is [var primera, ..] ? primera.Id : string.Empty;
         return
         [
-            new EmpezarPartida { CommandId = id, Rol = Rol.Staff },
-            new SiguienteRonda { CommandId = id, Rol = Rol.Staff },
-            new MarcarPrimero(Equipo.A) { CommandId = id, Rol = Rol.Staff },
-            new OtraVez { CommandId = id, Rol = Rol.Staff },
-            new ResponderCara(null) { CommandId = id, Rol = Rol.Staff },
-            new RepetidaCara { CommandId = id, Rol = Rol.Staff },
-            new AsignarControl(Equipo.A) { CommandId = id, Rol = Rol.Staff },
-            new ElegirPregunta(libre) { CommandId = id, Rol = Rol.Staff },
-            new LanzarMoneda { CommandId = id, Rol = Rol.Staff },
-            new YaRepeti { CommandId = id, Rol = Rol.Staff },
-            new Revelar(oculta) { CommandId = id, Rol = Rol.Staff },
-            new MarcarX { CommandId = id, Rol = Rol.Staff },
-            new MarcarRepetida { CommandId = id, Rol = Rol.Staff },
-            new DarMasTiempo { CommandId = id, Rol = Rol.Staff },
-            new ResponderRobo(null) { CommandId = id, Rol = Rol.Staff },
-            new RepetidaRobo { CommandId = id, Rol = Rol.Staff },
-            new ConfirmarReparto { CommandId = id, Rol = Rol.Staff },
-            new RevelarRestantes { CommandId = id, Rol = Rol.Staff },
-            new AjustarMarcador(Equipo.A, 1, "ajuste") { CommandId = id, Rol = Rol.Staff },
-            new Pausar { CommandId = id, Rol = Rol.Staff },
-            new Reanudar { CommandId = id, Rol = Rol.Staff },
-            new Deshacer { CommandId = id, Rol = Rol.Staff },
-            new CambiarModoManual(!estado.ModoManual) { CommandId = id, Rol = Rol.Staff },
-            new TerminarPartida { CommandId = id, Rol = Rol.Staff },
+            new EmpezarPartida { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new SiguienteRonda { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new MarcarPrimero(Equipo.A) { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new OtraVez { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new ResponderCara(null) { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new RepetidaCara { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new AsignarControl(Equipo.A) { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new ElegirPregunta(libre) { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new LanzarMoneda { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new YaRepeti { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new Revelar(oculta) { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new MarcarX { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new MarcarRepetida { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new DarMasTiempo { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new ResponderRobo(null) { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new RepetidaRobo { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new ConfirmarReparto { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new RevelarRestantes { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new AjustarMarcador(Equipo.A, 1, "ajuste") { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new Pausar { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new Reanudar { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new Deshacer { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new CambiarModoManual(!estado.ModoManual) { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new TerminarPartida { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
         ];
     }
 
@@ -164,11 +165,15 @@ public sealed class Proyector(IMotor motor) : IProyector
 
     private static string Nombre(EstadoPartida e, Equipo equipo) => e.Config.De(equipo).Nombre;
 
+    /// <summary>Lo que ve el tablero al deshacer: genérico, porque la descripción puede nombrar una respuesta
+    /// que vuelve a estar oculta (ADR 0009, R-DSH-04).</summary>
+    public const string DeshacerEnTablero = "Se deshizo la última acción";
+
     private static string? AvisoTablero(EstadoPartida e)
     {
         if (e.Anuncio is not null)
         {
-            return e.Anuncio;
+            return e.Anuncio.StartsWith(Motor.PrefijoDeshacer, StringComparison.Ordinal) ? DeshacerEnTablero : e.Anuncio;
         }
 
         if (e.Pausa is { } pausa)

@@ -37,12 +37,6 @@ public sealed partial class Motor : IMotor
             return Rechazar(sinPermiso);
         }
 
-        // ADR 0010: un toque de un turno que ya cambió no aplica.
-        if (comando.TurnoId is long turno && turno != estado.TurnoId)
-        {
-            return Decision.Rechazar(CodigoRechazo.TurnoObsoleto, "El turno cambió mientras tocabas.");
-        }
-
         var salida = new Salida(this, estado, comando.CommandId, ahora);
         if (comando is RelojVencido vencido)
         {
@@ -53,6 +47,18 @@ public sealed partial class Motor : IMotor
         if (estado.Terminal)
         {
             return Decision.Rechazar(CodigoRechazo.EstadoInvalido, "La partida ya terminó.");
+        }
+
+        // ADR 0010: los comandos de juego traen el turno que veía la pantalla (D-35).
+        if (comando.TurnoId is null && !TurnoOpcional(comando))
+        {
+            return Decision.Rechazar(CodigoRechazo.DatosInvalidos, "Falta el turnoId.");
+        }
+
+        // ADR 0010: un toque de un turno que ya cambió no aplica.
+        if (comando.TurnoId is long turno && turno != estado.TurnoId)
+        {
+            return Decision.Rechazar(CodigoRechazo.TurnoObsoleto, "El turno cambió mientras tocabas.");
         }
 
         // R-PAU-03: en pausa solo se aceptan Reanudar y TerminarPartida.
@@ -69,9 +75,10 @@ public sealed partial class Motor : IMotor
     {
         ArgumentNullException.ThrowIfNull(estado);
         var salida = new Salida(this, estado, null, ahora);
-        if (!estado.Terminal)
+        // R-PAU-05: pausa recuperada, sin relojes; lo que queda se calcula al reanudar con la fecha límite.
+        // Idempotente: si ya había pausa (de cualquier tipo) se conserva; antes de EMPEZAR no hay nada que pausar.
+        if (!estado.Terminal && estado.Pausa is null && estado.Fase != Fase.Preparando)
         {
-            // R-PAU-05: pausa recuperada, sin relojes; lo que queda se calcula al reanudar con la fecha límite.
             salida.Emitir(new PartidaPausada { En = ahora, Tipo = TipoPausa.Recuperada });
         }
 
@@ -114,6 +121,10 @@ public sealed partial class Motor : IMotor
         Rol.Sistema when comando is RelojVencido or Pausar => null,
         _ => new Rechazo(CodigoRechazo.NoPermitido, $"{comando.Rol} no puede mandar {comando.GetType().Name}."),
     };
+
+    /// <summary>Comandos que no dependen del turno: pausa, terminar, modo manual y relojes (D-35).</summary>
+    private static bool TurnoOpcional(Comando comando) =>
+        comando is Pausar or Reanudar or TerminarPartida or CambiarModoManual or RelojVencido;
 
     private static Decision Rechazar(Rechazo rechazo) => Decision.Rechazar(rechazo.Codigo, rechazo.Mensaje);
 
