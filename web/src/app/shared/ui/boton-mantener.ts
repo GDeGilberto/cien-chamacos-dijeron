@@ -37,7 +37,7 @@ export const MANTENER_MS = 800;
       -webkit-touch-callout: none;
     }
     button:disabled { opacity: var(--opacity-disabled); cursor: not-allowed; }
-    .relleno { position: absolute; inset: 0; background: var(--color-red-500); transform: scaleX(0); transform-origin: left; }
+    .relleno { position: absolute; inset: 0; background: var(--color-red-700); transform: scaleX(0); transform-origin: left; }
     .texto { position: relative; }
     :host(.cargando) .relleno { transform: scaleX(1); transition: transform var(--motion-hold) linear; }
     :host(.listo) .relleno { transform: scaleX(1); }
