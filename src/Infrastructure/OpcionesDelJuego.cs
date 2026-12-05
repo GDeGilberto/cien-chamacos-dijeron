@@ -1,0 +1,42 @@
+namespace CienChamacos.Infrastructure;
+
+/// <summary>Sección <c>Juego</c> de la configuración (appsettings, variables <c>Juego__*</c> o el <c>.env</c>).</summary>
+public sealed class OpcionesDelJuego
+{
+    public const string Seccion = "Juego";
+
+    /// <summary>PIN del staff (<c>PIN_STAFF</c> en el <c>.env</c>). Vacío = nadie entra como staff.</summary>
+    public string PinStaff { get; set; } = "";
+
+    /// <summary>PIN del presentador (<c>PIN_PRESENTADOR</c>).</summary>
+    public string PinPresentador { get; set; } = "";
+
+    /// <summary>Clave del header <c>X-Ops-Clave</c> para <c>/ops/*</c> (<c>OPS_CLAVE</c>). Vacía = <c>/ops/*</c> cerrado.</summary>
+    public string OpsClave { get; set; } = "";
+
+    public string PreguntasCsv { get; set; } = "/data/preguntas.csv";
+
+    public string CarpetaRespaldos { get; set; } = "/data/respaldos";
+
+    /// <summary>Respaldos <c>VACUUM INTO</c> que se conservan (docs/06-contratos.md).</summary>
+    public int RespaldosAConservar { get; set; } = 10;
+
+    /// <summary>Carpeta de las llaves de Data Protection (firman la cookie). Null = la de ASP.NET por defecto.
+    /// En Docker va en el volumen para que la sesión del staff sobreviva a un reinicio.</summary>
+    public string? CarpetaLlaves { get; set; }
+
+    /// <summary>Solo desarrollo y pruebas. En producción migra el servicio <c>migrate</c> (ADR 0006).</summary>
+    public bool MigrarAlArrancar { get; set; }
+
+    /// <summary>Orígenes permitidos para el hub y los POST (A5). Vacío = solo el mismo host.</summary>
+    public IList<string> OrigenesPermitidos { get; } = [];
+
+    /// <summary>IPs de proxies (Caddy) de los que se acepta <c>X-Forwarded-For</c> (A6).</summary>
+    public IList<string> ProxiesConocidos { get; } = [];
+
+    /// <summary>Gracia antes de la pausa automática si se cae el staff (R-PAU-04, D-12).</summary>
+    public int GraciaStaffSegundos { get; set; } = 10;
+
+    /// <summary>Marca la cookie como <c>Secure</c>. Solo cuando haya HTTPS (08-seguridad.md).</summary>
+    public bool CookieSegura { get; set; }
+}
