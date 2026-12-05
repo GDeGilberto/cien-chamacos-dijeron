@@ -18,6 +18,9 @@ public sealed partial class Motor
         return EsDeReloj(evento) ? nuevo : nuevo with { Anuncio = AnuncioDe(evento) };
     }
 
+    /// <summary>Inicio del anuncio de Deshacer ("Se deshizo: Reveló PONCHE"); solo staff y presentador ven el detalle.</summary>
+    public const string PrefijoDeshacer = "Se deshizo";
+
     /// <summary>El turnoId sube cuando cambia quién responde o la fase; no con relojes ni ajustes (ADR 0010, D-23).</summary>
     private static bool CambiaTurno(EventoJuego evento) => evento is not (
         AccionRegistrada or RelojIniciado or RelojCancelado or TiempoVencido or MasTiempoDado
@@ -29,7 +32,7 @@ public sealed partial class Motor
     private static string? AnuncioDe(EventoJuego evento) => evento switch
     {
         OtraVezPedida => "¡Otra vez!",
-        AccionDeshecha d => $"Se deshizo: {d.Descripcion}",
+        AccionDeshecha d => $"{PrefijoDeshacer}: {d.Descripcion}",
         _ => null,
     };
 
@@ -56,7 +59,7 @@ public sealed partial class Motor
         EleccionDeControlPedida => Cara(e, c => c with { Paso = PasoCara.EligeControl, Primero = null, Intentos = [] }),
         SorteoPedido => Cara(e, c => c with { Paso = PasoCara.Sorteo, Primero = null, Intentos = [] }),
         ControlGanado x => ControlPara(e, x.Equipo),
-        RepetidaAnotada => e with { AvisoPendiente = false },
+        RepetidaAnotada => e, // el aviso lo limpia el RelojIniciado que sigue; en el robo se conserva (R-ROB-03)
         YaRepetiMarcado => e with { PasoControl = PasoControl.Respondiendo },
         RespuestaRevelada x => SiguienteTurno(Revelar(e, x.Numero, x.Puntos)),
         XMarcada => SiguienteTurno(e with { Xs = e.Xs + 1 }),
@@ -77,7 +80,7 @@ public sealed partial class Motor
             Repartida = true,
         },
         RestantesReveladas => e with { RestantesReveladas = true },
-        MarcadorAjustado x => e with { Marcador = Ajustar(e.Marcador, x.Equipo, x.Puntos) },
+        MarcadorAjustado x => SinDeshacer(e) with { Marcador = Ajustar(e.Marcador, x.Equipo, x.Puntos) }, // como un reparto (R-DSH-02)
         RelojIniciado x => e with
         {
             Reloj = new RelojActivo(x.TimerId, x.Generacion, x.Tipo, x.Vence, e.MasTiempoUsado),
@@ -210,10 +213,7 @@ public sealed partial class Motor
     private static EstadoPartida Congelar(EstadoPartida e, PartidaPausada x)
     {
         var restante = x.RestanteMs is long ms ? TimeSpan.FromMilliseconds(ms) : (TimeSpan?)null;
-        var pausa = e.Pausa is { } previa
-            ? previa with { Tipo = x.Tipo }
-            : new PausaActiva(x.Tipo, e.Reloj, restante);
-        return e with { Pausa = pausa, Reloj = null };
+        return e with { Pausa = new PausaActiva(x.Tipo, e.Reloj, restante), Reloj = null };
     }
 
     /// <summary>R-DSH-01, D-10: vuelve al estado anterior; si tenía un reloj corriendo, queda en su aviso, sin reloj.
@@ -225,7 +225,7 @@ public sealed partial class Motor
         return antes with
         {
             Reloj = null,
-            AvisoPendiente = antes.AvisoPendiente || antes.Reloj is not null,
+            AvisoPendiente = !e.ModoManual && (antes.AvisoPendiente || antes.Reloj is not null), // en modo manual no hay avisos (R-GEN-04)
             GeneracionReloj = e.GeneracionReloj,
             ModoManual = e.ModoManual,
             Pausa = null,

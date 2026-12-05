@@ -89,7 +89,7 @@ public sealed partial class Motor
         var tipo = Paso(e) is PasoCara.RespondePrimero or PasoCara.RespondeRival ? TipoReloj.CaraACara
             : EnTurno(e) && e.PasoControl == PasoControl.Respondiendo ? TipoReloj.Turno
             : (TipoReloj?)null;
-        if (tipo is null || !e.AvisoPendiente || e.MasTiempoUsado)
+        if (tipo is null || e.ModoManual || !e.AvisoPendiente || e.MasTiempoUsado)
         {
             return Invalido("\"Dar más tiempo\" solo una vez, cuando se acabó el tiempo.");
         }
@@ -143,6 +143,11 @@ public sealed partial class Motor
     /// <summary>R-PAU-01, R-PAU-04 (pausa del sistema = Pausar del rol Sistema, D-21), D-11: congela el reloj.</summary>
     private static Rechazo? PonerPausa(Salida s, Rol rol)
     {
+        if (s.Estado.Fase == Fase.Preparando)
+        {
+            return Invalido("Antes de abrir la primera ronda no hay nada que pausar.");
+        }
+
         var reloj = s.Estado.Reloj;
         var restante = reloj is null ? (long?)null : (long)Math.Max(0, (reloj.Vence - s.Ahora).TotalMilliseconds);
         s.Emitir(new PartidaPausada
