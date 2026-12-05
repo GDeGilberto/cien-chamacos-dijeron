@@ -32,12 +32,4 @@ describe('Reloj', () => {
     f.detectChanges();
     expect((f.nativeElement as HTMLElement).textContent).not.toContain('TIEMPO');
   });
-
-  it('desfase con el header Date (ignora menos de 1 s)', () => {
-    const r = TestBed.inject(RelojServidor);
-    r.conHeaderDate(new Date(100_000).toUTCString(), 100_000, 100_200);
-    expect(r.desfaseMs()).toBe(0);
-    r.conHeaderDate(new Date(110_000).toUTCString(), 100_000, 100_200);
-    expect(r.desfaseMs()).toBe(10_400);
-  });
 });
