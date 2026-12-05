@@ -1,0 +1,25 @@
+<main (keydown)="alTeclado($event)" tabindex="-1">
+  <p class="c-rotulo estado"><span class="punto" aria-hidden="true"></span>{{ sinConectar }}</p>
+  <h1 class="c-titulo">{{ t.titulo }}</h1>
+  <p class="c-cuerpo instruccion">{{ t.instruccion(rolTexto()) }}</p>
+
+  <div class="casillas" role="img" [attr.aria-label]="digitos().length + ' de 4 dígitos'">
+    @for (llena of casillas(); track $index) {
+      <span class="casilla" [class.llena]="llena" aria-hidden="true">{{ llena ? '•' : '' }}</span>
+    }
+  </div>
+
+  <div class="teclado">
+    @for (d of teclas; track d) {
+      <button type="button" class="tecla" [disabled]="enviando()" (click)="teclear(d)">{{ d }}</button>
+    }
+    <span></span>
+    <button type="button" class="tecla" [disabled]="enviando()" (click)="teclear('0')">0</button>
+    <button type="button" class="tecla" [attr.aria-label]="t.borrar" (click)="borrar()">⌫</button>
+  </div>
+
+  <p class="c-nota nota">{{ t.intentos }}</p>
+  @if (error(); as e) {
+    <app-aviso [aviso]="e" [variante]="tema() === 'staff' ? 'celular' : 'presentador'" />
+  }
+</main>

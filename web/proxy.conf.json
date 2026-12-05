@@ -1,0 +1,5 @@
+{
+  "/api": { "target": "http://localhost:5080", "secure": false, "changeOrigin": true },
+  "/hub": { "target": "http://localhost:5080", "secure": false, "changeOrigin": true, "ws": true },
+  "/salud": { "target": "http://localhost:5080", "secure": false, "changeOrigin": true }
+}

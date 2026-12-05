@@ -1,3 +1,35 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanMatchFn, Routes } from '@angular/router';
+import { Sesion } from './core/api-juego';
 
-export const routes: Routes = [];
+/** La ruta del rol solo aplica si ya pasó el PIN; si no, cae a la siguiente (la del PIN). */
+export const conSesion =
+  (rol: 'Staff' | 'Presentador'): CanMatchFn =>
+  () =>
+    inject(Sesion).tiene(rol);
+
+const pin = () => import('./features/pin/pin').then((m) => m.PantallaPin);
+
+export const routes: Routes = [
+  { path: '', loadComponent: () => import('./features/inicio/inicio').then((m) => m.Inicio), title: 'Cien Chamacos Dijeron' },
+  {
+    path: 'tablero',
+    loadComponent: () => import('./features/tablero/tablero').then((m) => m.PantallaTablero),
+    title: 'Tablero · Cien Chamacos',
+  },
+  {
+    path: 'staff',
+    canMatch: [conSesion('Staff')],
+    loadComponent: () => import('./features/staff/staff').then((m) => m.PantallaStaff),
+    title: 'Staff · Cien Chamacos',
+  },
+  { path: 'staff', loadComponent: pin, data: { rol: 'Staff' }, title: 'PIN · Staff' },
+  {
+    path: 'presentador',
+    canMatch: [conSesion('Presentador')],
+    loadComponent: () => import('./features/presentador/presentador').then((m) => m.PantallaPresentador),
+    title: 'Presentador · Cien Chamacos',
+  },
+  { path: 'presentador', loadComponent: pin, data: { rol: 'Presentador' }, title: 'PIN · Presentador' },
+  { path: '**', redirectTo: '' },
+];

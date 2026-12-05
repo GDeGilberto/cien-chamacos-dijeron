@@ -1,0 +1,65 @@
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { Router } from '@angular/router';
+import { Sesion } from '../../core/api-juego';
+import { AvisoPantalla } from '../../core/conexion-juego';
+import { TEXTOS } from '../../core/textos';
+import { Aviso } from '../../shared/ui/aviso';
+
+/** P-STF-01 / P-PRE-01: PIN de 4 dígitos con teclado propio. */
+@Component({
+  selector: 'app-pin',
+  imports: [Aviso],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[attr.data-theme]': 'tema()' },
+  templateUrl: './pin.html',
+  styleUrl: './pin.scss',
+})
+export class PantallaPin {
+  readonly rol = input<'Staff' | 'Presentador'>('Staff');
+  private readonly sesion = inject(Sesion);
+  private readonly router = inject(Router);
+
+  protected readonly t = TEXTOS.pin;
+  protected readonly sinConectar = TEXTOS.conexion.sinConectar;
+  protected readonly digitos = signal('');
+  protected readonly enviando = signal(false);
+  protected readonly error = signal<AvisoPantalla | null>(null);
+  protected readonly tema = computed(() => (this.rol() === 'Staff' ? 'staff' : 'presentador'));
+  protected readonly casillas = computed(() => [0, 1, 2, 3].map((i) => i < this.digitos().length));
+  protected readonly rolTexto = computed(() => (this.rol() === 'Staff' ? TEXTOS.staff.rol : TEXTOS.presentador.rol));
+  protected readonly teclas = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+
+  protected teclear(d: string) {
+    if (this.enviando() || this.digitos().length >= 4) return;
+    this.error.set(null);
+    this.digitos.update((v) => v + d);
+    if (this.digitos().length === 4) void this.entrar();
+  }
+
+  protected borrar() {
+    this.digitos.update((v) => v.slice(0, -1));
+  }
+
+  protected alTeclado(e: KeyboardEvent) {
+    if (/^\d$/.test(e.key)) this.teclear(e.key);
+    if (e.key === 'Backspace') this.borrar();
+  }
+
+  private async entrar() {
+    this.enviando.set(true);
+    const r = await this.sesion.entrar(this.rol(), this.digitos());
+    this.enviando.set(false);
+    if (r === 'ok') {
+      await this.router.navigateByUrl(this.rol() === 'Staff' ? '/staff' : '/presentador');
+      return;
+    }
+    this.digitos.set('');
+    this.error.set(
+      r === 'bloqueado'
+        ? { tipo: 'Rechazado', titulo: this.t.bloqueado, detalle: this.t.bloqueadoDetalle }
+        : r === 'incorrecto'
+          ? { tipo: 'Rechazado', titulo: this.t.incorrecto, detalle: this.t.incorrectoDetalle }
+          : { tipo: 'Error', titulo: TEXTOS.errorRed.titulo, detalle: null },
+    );
+  }
+}

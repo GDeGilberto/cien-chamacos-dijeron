@@ -1,0 +1,75 @@
+:host {
+  display: block;
+  min-height: 100dvh;
+  background: var(--bg-base);
+  color: var(--text-primary);
+}
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 24px 16px;
+  outline: none;
+}
+.estado {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+}
+.punto {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-green-500);
+}
+h1 {
+  color: var(--text-accent);
+}
+.instruccion,
+.nota {
+  color: var(--text-secondary);
+}
+.casillas {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+}
+.casilla {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 76px;
+  border: 3px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-alt);
+  font: 400 48px/1 var(--fuente-titulo);
+}
+.llena {
+  border-color: var(--color-gold-500);
+}
+.teclado {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  padding: 0 12px;
+}
+.tecla {
+  min-height: 62px;
+  border: 2px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  font: 400 36px/1 var(--fuente-titulo);
+  color: var(--text-primary);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.tecla:active {
+  transform: translateY(2px);
+}
+:host([data-theme='presentador']) .casilla,
+:host([data-theme='presentador']) .tecla {
+  background: var(--color-cream-100);
+}
