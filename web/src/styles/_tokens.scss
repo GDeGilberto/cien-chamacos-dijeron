@@ -1,0 +1,139 @@
+// Tokens de diseño (fuente: src/tokens/tokens.json ← variables de Figma, 01 Fundamentos).
+// Primitivos en :root; tokens por rol según data-theme="tablero | staff | presentador".
+
+:root {
+  --color-indigo-975: #05041f;
+  --color-indigo-950: #0b0a3a;
+  --color-indigo-925: #0a1050;
+  --color-indigo-900: #1a1040;
+  --color-indigo-875: #1a1450;
+  --color-indigo-850: #120d5c;
+  --color-indigo-800: #1c1170;
+  --color-indigo-700: #2a1b8c;
+  --color-blue-700: #1c2fa8;
+  --color-blue-600: #3b4bb0;
+  --color-blue-400: #6f86ff;
+  --color-blue-300: #9aa6ff;
+  --color-blue-200: #c7d2ff;
+  --color-navy-950: #0e1329;
+  --color-navy-900: #141a38;
+  --color-navy-800: #1b2347;
+  --color-navy-600: #44538f;
+  --color-navy-500: #5a607f;
+  --color-gold-600: #ff9f1c;
+  --color-gold-500: #ffc62e;
+  --color-gold-400: #ffd866;
+  --color-gold-300: #ffe27a;
+  --color-green-500: #2ee59d;
+  --color-green-700: #0b7a55;
+  --color-red-750: #b82224;
+  --color-red-700: #c1121f;
+  --color-red-600: #e8393b;
+  --color-red-500: #ff3b4e;
+  --color-red-400: #ff6b78;
+  --color-red-300: #ff8a96;
+  --color-red-100: #ffe1e1;
+  --color-orange-500: #e8700f;
+  --color-orange-700: #a84300;
+  --color-teal-500: #12a092;
+  --color-teal-700: #0a6b73;
+  --color-cream-50: #fff8e6;
+  --color-cream-100: #fff4d6;
+  --color-cream-400: #e0be75;
+  --color-cream-500: #c9b98a;
+  --color-amber-600: #b35a00;
+  --color-plum-900: #2b1b4a;
+  --color-plum-600: #5b4b8a;
+  --color-neutral-0: #ffffff;
+  --color-neutral-1000: #000000;
+  --color-cyan-400: #38d6ff;
+  --color-pink-500: #e4247c;
+
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-2xl: 24px;
+  --radius-pill: 999px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --size-tap-min: 48px;
+  --motion-flip: 600ms;
+  --motion-x: 900ms;
+  --motion-fast: 150ms;
+  --motion-base: 300ms;
+  --motion-hold: 800ms;
+  --opacity-disabled: 0.4;
+  --opacity-pausa-velo: 0.7;
+
+  // Efectos sin variable en Figma (08 Estados y handoff → "Efectos sin variable").
+  --efecto-oro: linear-gradient(180deg, #ffc62e, #ff9f1c);
+  --efecto-oro-sombra: #8a4a00;
+  --efecto-casilla-oculta: linear-gradient(180deg, #1c2fa8, #0e1a6b);
+  --efecto-casilla-sombra: #070a40;
+  --efecto-x: linear-gradient(180deg, #ff5a6a, #ff3b4e);
+  --efecto-equipo-a: linear-gradient(180deg, #e8700f, #a84300);
+  --efecto-equipo-b: linear-gradient(180deg, #12a092, #0a6b73);
+  --efecto-pregunta: linear-gradient(180deg, #3b1fb5, #1c1170);
+  --efecto-ya: linear-gradient(180deg, #ff6b7b, #c4162e);
+  --efecto-fondo-tablero: radial-gradient(
+    ellipse 87% 87% at 50% 50%,
+    #2a1b8c 0%,
+    #1b1363 30%,
+    #0b0a3a 60%,
+    #05041f 100%
+  );
+
+  --fuente-titulo: 'Anton', 'Impact', 'Arial Narrow', sans-serif;
+  --fuente-texto: 'Nunito Sans', 'Segoe UI', system-ui, sans-serif;
+}
+
+@mixin rol($base, $surface, $surface-alt, $border, $primary, $secondary, $accent, $danger, $success, $accent-strong) {
+  --bg-base: var(#{$base});
+  --bg-surface: var(#{$surface});
+  --bg-surface-alt: var(#{$surface-alt});
+  --border-default: var(#{$border});
+  --text-primary: var(#{$primary});
+  --text-secondary: var(#{$secondary});
+  --text-accent: var(#{$accent});
+  --text-on-accent: var(--color-indigo-900);
+  --text-success: var(#{$success});
+  --text-danger: var(#{$danger});
+  --fill-accent: var(--color-gold-500);
+  --fill-accent-strong: var(#{$accent-strong});
+  --fill-success: var(--color-green-500);
+  --fill-danger: var(--color-red-500);
+  --fill-primary-action: var(--color-blue-700);
+  --team-a: var(--color-orange-500);
+  --team-a-strong: var(--color-orange-700);
+  --team-b: var(--color-teal-500);
+  --team-b-strong: var(--color-teal-700);
+  --board-cell: var(--color-gold-400);
+  --board-cell-hidden: var(--color-indigo-850);
+}
+
+[data-theme='tablero'] {
+  @include rol(
+    --color-indigo-950, --color-indigo-900, --color-indigo-800, --color-blue-600, --color-neutral-0,
+    --color-blue-200, --color-gold-500, --color-red-500, --color-green-500, --color-gold-600
+  );
+}
+
+[data-theme='staff'] {
+  @include rol(
+    --color-navy-950, --color-navy-800, --color-navy-900, --color-navy-600, --color-neutral-0,
+    --color-blue-200, --color-gold-500, --color-red-400, --color-green-500, --color-gold-600
+  );
+}
+
+[data-theme='presentador'] {
+  @include rol(
+    --color-cream-100, --color-neutral-0, --color-cream-50, --color-cream-400, --color-plum-900,
+    --color-plum-600, --color-amber-600, --color-red-700, --color-green-700, --color-amber-600
+  );
+}

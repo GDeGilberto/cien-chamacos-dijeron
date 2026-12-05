@@ -1,0 +1,59 @@
+// Una clase por estilo de texto (01 Fundamentos → Tipografía). Tablero .t-*, celular .c-*.
+@font-face {
+  font-family: 'Anton';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/anton-latin.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Nunito Sans';
+  font-style: normal;
+  font-weight: 600 900;
+  font-display: swap;
+  src: url('/fonts/nunito-sans-latin-var.woff2') format('woff2');
+}
+
+@mixin anton($px) {
+  font-family: var(--fuente-titulo);
+  font-weight: 400;
+  font-size: $px;
+  line-height: 1.1;
+  letter-spacing: 0;
+}
+
+@mixin nunito($peso, $px) {
+  font-family: var(--fuente-texto);
+  font-weight: $peso;
+  font-size: $px;
+  line-height: 1.3;
+}
+
+.t-display { @include anton(128px); }
+.t-puntos { @include anton(80px); }
+.t-titulo { @include anton(64px); }
+.t-encabezado { @include anton(52px); }
+.t-etiqueta { @include anton(36px); }
+.t-respuesta-grande { @include anton(84px); }
+.t-respuesta { @include anton(56px); }
+.t-subtitulo { @include anton(44px); }
+.t-rotulo { @include anton(40px); }
+.t-respuesta-celda { @include anton(60px); }
+.t-cuerpo { @include nunito(700, 28px); }
+.t-cuerpo-suave { @include nunito(600, 28px); }
+
+.c-titulo { @include anton(34px); }
+.c-subtitulo { @include anton(28px); }
+.c-etiqueta { @include anton(24px); }
+.c-boton { @include anton(22px); }
+.c-respuesta { @include anton(22px); }
+.c-rotulo {
+  @include nunito(800, 14px);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.c-cuerpo-grande { @include nunito(700, 18px); }
+.c-cuerpo { @include nunito(700, 16px); }
+.c-guion { @include nunito(600, 17px); }
+.c-nota { @include nunito(700, 15px); }
