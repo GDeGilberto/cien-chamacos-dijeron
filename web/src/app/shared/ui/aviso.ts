@@ -21,7 +21,7 @@ import { AvisoPantalla } from '../../core/conexion-juego';
     :host(.t-Deshacer), :host(.t-Reconectando) { border-color: var(--color-gold-500); }
     :host(.t-Deshacer) .titulo, :host(.t-Reconectando) .titulo { color: var(--color-gold-500); }
     .titulo { font: 800 16px/1.3 var(--fuente-texto); text-transform: uppercase; }
-    .detalle { margin-top: 4px; font: 700 15px/1.35 var(--fuente-texto); color: var(--color-blue-200); }
+    .detalle { margin-top: 4px; font: 700 16px/1.35 var(--fuente-texto); color: var(--color-blue-200); }
     :host(.v-tablero) { padding: 18px 40px; border-width: 4px; border-radius: 24px; background: var(--color-indigo-900); text-align: center; }
     :host(.v-tablero) .titulo { font: 400 44px/1.2 var(--fuente-titulo); }
     :host(.v-tablero) .detalle { display: none; }

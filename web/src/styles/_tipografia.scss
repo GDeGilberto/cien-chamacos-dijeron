@@ -49,11 +49,11 @@
 .c-boton { @include anton(22px); }
 .c-respuesta { @include anton(22px); }
 .c-rotulo {
-  @include nunito(800, 14px);
+  @include nunito(800, 16px);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 .c-cuerpo-grande { @include nunito(700, 18px); }
 .c-cuerpo { @include nunito(700, 16px); }
 .c-guion { @include nunito(600, 17px); }
-.c-nota { @include nunito(700, 15px); }
+.c-nota { @include nunito(700, 16px); }
