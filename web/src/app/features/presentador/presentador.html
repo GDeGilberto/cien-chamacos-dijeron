@@ -1,0 +1,81 @@
+@let v = vista();
+@let c = comun();
+<header class="estado">
+  <span class="punto" [class.gris]="conexion.transporte() !== 'conectado'" aria-hidden="true"></span>
+  <span class="c-rotulo">{{ t.rol }} · {{ conexion.transporte() === 'conectado' ? tc.conectado : tc.sinConectar }}</span>
+  <span class="espacio"></span>
+  @if (c?.ronda; as r) {
+    @if (r.numero > 0) {
+      <app-pildora-ronda [ronda]="r" variante="presentador" />
+    }
+  }
+</header>
+
+@if (conexion.reconectando()) {
+  <app-aviso variante="presentador" [aviso]="{ tipo: 'Reconectando', titulo: tc.reconectando, detalle: null }" />
+} @else if (conexion.aviso(); as aviso) {
+  <app-aviso variante="presentador" [aviso]="aviso" />
+}
+
+@if (!v || !c) {
+  <section class="espera">
+    <p class="c-titulo ambar">{{ sinPartida() ? t.esperandoStaff : t.eresPresentador }}</p>
+    <p class="c-cuerpo-grande secundario">{{ sinPartida() ? t.esperandoDetalle : t.eresDetalle }}</p>
+  </section>
+} @else if (c.pausa) {
+  <section class="espera">
+    <p class="c-titulo ambar">{{ t.pausaTitulo }}</p>
+    <p class="c-cuerpo-grande secundario">{{ t.pausaDetalle }}</p>
+  </section>
+} @else {
+  @if (enJuego() && v.casillas.length) {
+    <div class="pestanas" role="tablist">
+      <button type="button" role="tab" class="c-rotulo" [attr.aria-selected]="pestana() === 'pregunta'" (click)="pestana.set('pregunta')">{{ t.pregunta }}</button>
+      <button type="button" role="tab" class="c-rotulo" [attr.aria-selected]="pestana() === 'lista'" (click)="pestana.set('lista')">{{ t.lista(reveladas(), total()) }}</button>
+    </div>
+  }
+
+  @if (pestana() === 'lista' && enJuego()) {
+    <p class="c-rotulo secundario">{{ t.yaReveladas(reveladas(), total()) }}</p>
+    <div class="lista">
+      @for (cas of v.casillas; track cas.numero) {
+        <app-casilla [casilla]="cas" variante="lista" />
+      }
+    </div>
+  } @else {
+    @if (v.pregunta; as p) {
+      <div class="pregunta">
+        <p class="c-rotulo ambar">{{ p.categoria }}</p>
+        <p class="c-subtitulo">{{ p.texto }}</p>
+      </div>
+    }
+    @if (enJuego()) {
+      <div class="fila">
+        <p class="c-rotulo">{{ t.faltan(total() - reveladas(), total()) }}</p>
+        <p class="c-rotulo ambar">{{ t.banco(bancoBase(), c.ronda?.multiplicador ?? 1, c.banco) }}</p>
+      </div>
+      <div class="fila">
+        <app-contador-x [xs]="c.xs" variante="presentador" />
+        @if (c.reloj; as r) {
+          <app-reloj [reloj]="r" variante="celular" />
+        }
+      </div>
+    }
+    @if (responden(); as r) {
+      <p class="responden c-subtitulo">{{ r }}</p>
+    }
+  }
+
+  <div class="marcador">
+    <app-marcador [equipo]="c.a" lado="A" variante="presentador" />
+    <app-marcador [equipo]="c.b" lado="B" variante="presentador" />
+  </div>
+
+  <section class="di-esto" aria-labelledby="di-esto">
+    <p id="di-esto" class="c-titulo ambar">{{ t.diEsto }}</p>
+    <p class="c-guion">{{ v.guion }}</p>
+  </section>
+  @if (v.siguiente; as s) {
+    <p class="siguiente c-nota"><b>{{ t.siguiente }}:</b> {{ s }}</p>
+  }
+}
