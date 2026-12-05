@@ -181,8 +181,9 @@ public sealed class SesionYOperacionTests : IAsyncLifetime, IDisposable
         _ = _fabrica.Server;
         var fabricaDb = _fabrica.Services.GetRequiredService<IDbContextFactory<JuegoDbContext>>();
         await using var db = await fabricaDb.CreateDbContextAsync();
+        // Se abre por EF (como en la app) para que corra el interceptor; abrir la DbConnection a mano lo salta.
+        await db.Database.OpenConnectionAsync();
         var conexion = db.Database.GetDbConnection();
-        await conexion.OpenAsync();
 
         async Task<object?> Pragma(string nombre)
         {
