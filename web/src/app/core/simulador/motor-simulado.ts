@@ -9,6 +9,7 @@ import {
   PartidaNueva,
   PasoCara,
   PasoControl,
+  IntentoVista,
   PayloadsComando,
   PreguntaLibreVista,
   ResultadoComando,
@@ -66,6 +67,8 @@ export interface EstadoSim {
   enControl: Equipo | null;
   marcador: Record<Equipo, number>;
   cara: CaraSim | null;
+  /** Intentos del cara a cara en la pregunta actual (para `comun.intentos`). */
+  intentos: { equipo: Equipo; jugador: string; numero: number | null }[];
   pasoControl: PasoControl | null;
   turno: Record<Equipo, number>;
   filaCara: Record<Equipo, number>;
@@ -127,6 +130,7 @@ export function crearEstado(partidaId: string, nueva: PartidaNueva, preguntas = 
     enControl: null,
     marcador: { A: 0, B: 0 },
     cara: null,
+    intentos: [],
     pasoControl: null,
     turno: { A: 0, B: 0 },
     filaCara: { A: 0, B: 0 },
@@ -200,6 +204,7 @@ function abrirCara(e: EstadoSim, pregunta: number, ciclo = 1, topes = 0) {
   e.reloj = null;
   e.reparto = null;
   e.cara = { paso: 'EsperandoBoton', primero: null, puntosPrimero: null, ciclo, topes };
+  e.intentos = [];
 }
 
 function abrirRonda(e: EstadoSim) {
@@ -424,6 +429,7 @@ function aplicar(e: EstadoSim, tipo: TipoComando, payload: PayloadsComando[TipoC
       const cara = e.cara!;
       const quien = respondeEnCara(e)!;
       const puntos = numero === null ? null : revelar(e, numero, e.fase !== 'Desempate');
+      e.intentos = [...e.intentos, { equipo: quien, jugador: jugadorEnTurno(e, quien) ?? nombre(quien), numero }];
       e.ultimaAccion = numero === null ? `${nombre(quien)}: no está` : `${nombre(quien)}: ${respuesta(e, numero)!.texto}`;
       if (cara.paso === 'RespondePrimero') {
         if (numero === 1) {
@@ -644,7 +650,7 @@ function relojVista(e: EstadoSim): RelojVista | null {
   };
 }
 
-export function vistaComun(e: EstadoSim): VistaComun {
+export function vistaComun(e: EstadoSim, ahora = Date.now()): VistaComun {
   const total = e.multiplicadores.length;
   return {
     partidaId: e.partidaId,
@@ -664,7 +670,27 @@ export function vistaComun(e: EstadoSim): VistaComun {
     ganador: e.ganador,
     primeroEnCara: enCara(e) ? (e.cara?.primero ?? null) : null,
     turnoId: e.turnoId,
+    ciclo: enCara(e) && e.cara ? e.cara.ciclo : null,
+    modoManual: e.modoManual,
+    preguntaDesempate: e.fase === 'Desempate' ? e.desempatePregunta : null,
+    ahoraEpochMs: ahora,
+    intentos: enCara(e) ? intentosVista(e) : [],
   };
+}
+
+/** Solo se dice qué respondieron si esa respuesta está revelada (ADR 0009). */
+function intentosVista(e: EstadoSim): IntentoVista[] {
+  return e.intentos.map((i) => {
+    const r = i.numero !== null && e.reveladas.includes(i.numero) ? respuesta(e, i.numero) : null;
+    return {
+      equipo: i.equipo,
+      jugador: i.jugador,
+      noEsta: i.numero === null,
+      numero: r ? r.numero : null,
+      texto: r ? r.texto : null,
+      puntos: r ? r.puntos * (e.fase === 'Desempate' ? 1 : mult(e)) : null,
+    };
+  });
 }
 
 function casillas(e: EstadoSim, ocultar: boolean): CasillaVista[] {

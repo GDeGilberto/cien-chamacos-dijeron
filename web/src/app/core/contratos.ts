@@ -84,6 +84,19 @@ export interface PreguntaVista {
   texto: string;
 }
 
+/**
+ * Un intento del cara a cara o del desempate en la pregunta actual.
+ * `numero`, `texto` y `puntos` solo vienen si esa respuesta está revelada (si no, null; ADR 0009).
+ */
+export interface IntentoVista {
+  equipo: Equipo;
+  jugador: string;
+  noEsta: boolean;
+  numero: number | null;
+  texto: string | null;
+  puntos: number | null;
+}
+
 /** Pregunta libre que el staff puede elegir en PreguntasAgotadas (R-PRG-03). */
 export interface PreguntaLibreVista {
   id: string;
@@ -105,8 +118,15 @@ export interface VistaComun {
   ganador: Equipo | null;
   primeroEnCara: Equipo | null;
   turnoId: number;
-  /** Hora del servidor al proyectar la vista (ms UTC). Opcional: el servidor lo agregará para compensar el desfase. */
-  ahoraEpochMs?: number;
+  /** Ciclo del cara a cara (1 a 3, R-CAC-09); null fuera del cara a cara y del desempate. */
+  ciclo: number | null;
+  modoManual: boolean;
+  /** Pregunta del desempate (1 o 2, R-DES-03); null fuera del desempate. */
+  preguntaDesempate: number | null;
+  /** Hora del servidor al proyectar la vista (ms UTC): sirve para compensar el desfase del reloj del dispositivo. */
+  ahoraEpochMs: number;
+  /** Intentos del cara a cara / desempate en la pregunta actual, en orden. */
+  intentos: IntentoVista[];
 }
 
 export interface VistaTablero {
