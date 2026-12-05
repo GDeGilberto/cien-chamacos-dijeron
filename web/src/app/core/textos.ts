@@ -28,7 +28,8 @@ export const TEXTOS = {
       detalle: 'Se necesitan rondas + 2 de reemplazo + 2 de desempate. Carga más en el CSV.',
     },
   } satisfies Record<CodigoRechazo, { titulo: string; detalle: string }>,
-  errorRed: { titulo: 'SIN RESPUESTA DEL SERVIDOR', detalle: 'Se reintentará al reconectar.' },
+  errorRed: { titulo: 'SIN RESPUESTA DEL SERVIDOR', detalle: 'Se reintentó y no hubo respuesta. Revisa la red.' },
+  errorServidor: 'EL SERVIDOR NO LO ACEPTÓ',
   pin: {
     titulo: 'ENTRA CON TU PIN',
     instruccion: (rol: string) => `Escribe el PIN de ${rol} que te dieron`,

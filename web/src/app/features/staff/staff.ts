@@ -5,6 +5,7 @@ import { ConexionJuego } from '../../core/conexion-juego';
 import { PROVEEDORES_CONEXION } from '../../core/proveedores';
 import { SeguidorDePartida } from '../../core/seguidor-de-partida';
 import { TEXTOS } from '../../core/textos';
+import { vigilarPermiso } from '../../core/vigilar-permiso';
 import { Aviso } from '../../shared/ui/aviso';
 import { BotonStaff } from '../../shared/ui/boton-staff';
 import { PildoraRonda } from '../../shared/ui/pildora-ronda';
@@ -103,6 +104,10 @@ export class PantallaStaff implements OnInit {
   private enControl(): string {
     const c = this.a.comun();
     return c ? (c.a.enControl ? c.a.nombre : c.b.nombre) : '';
+  }
+
+  constructor() {
+    vigilarPermiso('Staff');
   }
 
   ngOnInit(): void {

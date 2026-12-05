@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { ConexionJuego } from './conexion-juego';
 import { ResultadoComando, SobreComando, SobreVista, VistaStaff } from './contratos';
-import { EstadoTransporte, FUENTE_DE_VISTAS, FuenteDeVistas, OyenteDeVistas } from './fuente-de-vistas';
+import { ErrorDelServidor, EstadoTransporte, FUENTE_DE_VISTAS, FuenteDeVistas, OyenteDeVistas } from './fuente-de-vistas';
+import { esperaEntreIntentos } from './conexion-juego';
+import { RelojServidor } from './reloj-servidor';
 
 function vistaStaff(seq: number, turnoId = seq, partidaId = 'p1'): SobreVista {
   const equipo = { nombre: 'X', puntos: 0, enControl: false, jugadorEnTurno: null };
@@ -23,6 +25,7 @@ class FuenteFalsa implements FuenteDeVistas {
   enviados: SobreComando[] = [];
   respuestas: (() => Promise<ResultadoComando>)[] = [];
   unirseDevuelve: SobreVista = vistaStaff(1);
+  unirseFalla: unknown = null;
   unidos = 0;
 
   async conectar(o: OyenteDeVistas) {
@@ -31,6 +34,7 @@ class FuenteFalsa implements FuenteDeVistas {
   }
   async unirse() {
     this.unidos++;
+    if (this.unirseFalla) throw this.unirseFalla;
     return this.unirseDevuelve;
   }
   enviar(sobre: SobreComando) {
@@ -103,6 +107,60 @@ describe('ConexionJuego', () => {
     expect(r?.aceptado).toBe(true);
     expect(fuente.enviados).toHaveLength(2);
     expect(fuente.enviados[0].commandId).toBe(fuente.enviados[1].commandId);
+  });
+
+  it('espera entre reintentos de 300 ms a 2 s', () => {
+    expect([0, 1, 2, 3, 4, 8].map(esperaEntreIntentos)).toEqual([300, 600, 1200, 2000, 2000, 2000]);
+  });
+
+  it('no reintenta un error que decidió el servidor (HubException)', async () => {
+    fuente.respuestas = [() => Promise.reject(new ErrorDelServidor('NoEncontrada: x', 'NoEncontrada', false))];
+    const r = await conexion.enviar('MarcarX', {});
+    expect(r).toBeNull();
+    expect(fuente.enviados).toHaveLength(1);
+    expect(conexion.aviso()?.titulo).toBe('EL SERVIDOR NO LO ACEPTÓ');
+  });
+
+  it('sí reintenta cuando el servidor pide repetir con el mismo commandId', async () => {
+    fuente.respuestas = [
+      () => Promise.reject(new ErrorDelServidor('No se pudo guardar. Intenta otra vez con el mismo commandId.', null, true)),
+      () => Promise.resolve(ACEPTADO),
+    ];
+    expect((await conexion.enviar('MarcarX', {}))?.aceptado).toBe(true);
+    expect(fuente.enviados[0].commandId).toBe(fuente.enviados[1].commandId);
+  });
+
+  it('si Unirse responde NoPermitido marca sinPermiso y deja de reintentar', async () => {
+    fuente.unirseFalla = new ErrorDelServidor('NoPermitido: inicia sesión', 'NoPermitido', false);
+    fuente.estado('reconectando');
+    fuente.estado('conectado');
+    await vi.waitFor(() => expect(conexion.sinPermiso()).toBe(true));
+    const unidos = fuente.unidos;
+    await new Promise((r) => setTimeout(r, 50));
+    expect(fuente.unidos).toBe(unidos);
+  });
+
+  it('al destruirse cancela el reintento de Unirse', async () => {
+    vi.useFakeTimers();
+    try {
+      fuente.unirseFalla = new Error('red');
+      fuente.estado('reconectando');
+      fuente.estado('conectado');
+      await vi.advanceTimersByTimeAsync(0);
+      const unidos = fuente.unidos;
+      TestBed.resetTestingModule();
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(fuente.unidos).toBe(unidos);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('usa ahoraEpochMs de la vista para el desfase de reloj', () => {
+    const v = vistaStaff(3);
+    v.payload.comun.ahoraEpochMs = Date.now() + 5000;
+    conexion.recibir(v);
+    expect(TestBed.inject(RelojServidor).desfaseMs()).toBeGreaterThan(4900);
   });
 
   it('no manda otro comando mientras uno espera respuesta (sin UI optimista)', async () => {

@@ -5,6 +5,7 @@ import { VistaPresentador } from '../../core/contratos';
 import { PROVEEDORES_CONEXION } from '../../core/proveedores';
 import { SeguidorDePartida } from '../../core/seguidor-de-partida';
 import { TEXTOS } from '../../core/textos';
+import { vigilarPermiso } from '../../core/vigilar-permiso';
 import { Aviso } from '../../shared/ui/aviso';
 import { Casilla } from '../../shared/ui/casilla';
 import { ContadorX } from '../../shared/ui/contador-x';
@@ -53,6 +54,10 @@ export class PantallaPresentador implements OnInit {
     const c = this.comun();
     return c ? Math.round(c.banco / (c.ronda?.multiplicador ?? 1)) : 0;
   });
+
+  constructor() {
+    vigilarPermiso('Presentador');
+  }
 
   ngOnInit(): void {
     this.seguidor.iniciar('Presentador', this.ruta.snapshot.queryParamMap.get('partida'));

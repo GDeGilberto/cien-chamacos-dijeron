@@ -24,4 +24,19 @@ export interface FuenteDeVistas {
   desconectar(): Promise<void>;
 }
 
+/**
+ * Error que el servidor decidió (HubException), distinto de una caída de red.
+ * `reintentable` solo cuando el servidor pide repetir con el mismo commandId.
+ */
+export class ErrorDelServidor extends Error {
+  constructor(
+    mensaje: string,
+    readonly codigo: string | null,
+    readonly reintentable: boolean,
+  ) {
+    super(mensaje);
+    this.name = 'ErrorDelServidor';
+  }
+}
+
 export const FUENTE_DE_VISTAS = new InjectionToken<FuenteDeVistas>('FuenteDeVistas');
