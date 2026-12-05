@@ -34,6 +34,13 @@ public sealed class OpcionesDelJuego
     /// <summary>IPs de proxies (Caddy) de los que se acepta <c>X-Forwarded-For</c> (A6).</summary>
     public IList<string> ProxiesConocidos { get; } = [];
 
+    public const string RedesDeDocker = "172.16.0.0/12";
+
+    /// <summary>Subredes (CIDR, separadas por coma) de las que también se acepta <c>X-Forwarded-For</c>.
+    /// Por defecto, la red privada que usa Docker para sus redes puente (172.16.0.0/12), donde vive Caddy
+    /// si corre en otro contenedor. Vacío = solo <see cref="ProxiesConocidos"/>.</summary>
+    public string RedesDeProxy { get; set; } = RedesDeDocker;
+
     /// <summary>Gracia antes de la pausa automática si se cae el staff (R-PAU-04, D-12).</summary>
     public int GraciaStaffSegundos { get; set; } = 10;
 

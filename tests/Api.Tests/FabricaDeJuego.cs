@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
@@ -6,6 +7,7 @@ using CienChamacos.Domain;
 using CienChamacos.Infrastructure;
 using CienChamacos.Infrastructure.Persistencia;
 using CienChamacos.Pruebas.Falsos;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -74,8 +76,27 @@ public sealed class FabricaDeJuego : WebApplicationFactory<Program>
             s.AddSingleton<IProyector, ProyectorFalso>();
             s.RemoveAll<SerializadorDeEventos>();
             s.AddSingleton(new SerializadorDeEventos([typeof(MotorFalso).Assembly]));
+            // TestServer no pone IP remota; con null, ForwardedHeaders creería cualquier X-Forwarded-For.
+            // Se simula un celular de la LAN del evento, como con Kestrel.
+            s.AddSingleton<IStartupFilter>(new IpRemotaFija(IpRemota));
             ServiciosExtra?.Invoke(s);
         });
+    }
+
+    /// <summary>IP desde la que "llegan" las solicitudes. Por defecto, un celular de la LAN del evento.</summary>
+    public IPAddress IpRemota { get; init; } = IPAddress.Parse("192.168.1.50");
+
+    private sealed class IpRemotaFija(IPAddress ip) : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use((contexto, siguiente) =>
+            {
+                contexto.Connection.RemoteIpAddress ??= ip;
+                return siguiente(contexto);
+            });
+            next(app);
+        };
     }
 
     public HttpClient ClienteSinCookies() => CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });

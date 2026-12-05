@@ -1,8 +1,10 @@
 namespace CienChamacos.Api.Sesion;
 
 /// <summary>
-/// Rate limit del PIN (A3, docs/06-contratos.md): tras 5 fallos en 1 minuto desde la misma IP,
-/// el siguiente intento devuelve 429 hasta que el fallo más viejo salga de la ventana.
+/// Rate limit del PIN (A3, docs/06-contratos.md): 5 fallos en 1 minuto desde la misma IP y el siguiente intento
+/// devuelve 429 hasta que el fallo más viejo salga de la ventana.
+/// <para>Cada intento aparta un lugar con <see cref="IntentarConsumir"/> (revisar y apartar bajo el mismo lock), así
+/// varios intentos en paralelo no pueden pasar del límite. Si el PIN resulta correcto, <see cref="Devolver"/> libera ese lugar.</para>
 /// </summary>
 internal sealed class LimitadorDePin(TimeProvider tiempo)
 {
@@ -12,59 +14,58 @@ internal sealed class LimitadorDePin(TimeProvider tiempo)
     private const int LimpiarDesde = 1024;
 
     private readonly Lock _candado = new();
-    private readonly Dictionary<string, Queue<DateTimeOffset>> _fallos = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<DateTimeOffset>> _intentos = new(StringComparer.Ordinal);
 
-    /// <summary>Si la clave ya agotó sus intentos; en ese caso devuelve cuánto falta para volver a intentar.</summary>
-    public bool Bloqueado(string clave, out TimeSpan reintentarEn)
+    /// <summary>
+    /// Si quedan intentos, aparta uno (cuenta como fallo hasta que se devuelva) y devuelve su ficha.
+    /// Si no, devuelve null y cuánto falta para volver a intentar.
+    /// </summary>
+    public DateTimeOffset? IntentarConsumir(string clave, out TimeSpan reintentarEn)
     {
         var ahora = tiempo.GetUtcNow();
         lock (_candado)
         {
             reintentarEn = TimeSpan.Zero;
-            if (!_fallos.TryGetValue(clave, out var cola))
+            if (_intentos.Count >= LimpiarDesde)
             {
-                return false;
-            }
-
-            Purgar(cola, ahora);
-            if (cola.Count < FallosPermitidos)
-            {
-                return false;
-            }
-
-            reintentarEn = cola.Peek() + Ventana - ahora;
-            return true;
-        }
-    }
-
-    public void RegistrarFallo(string clave)
-    {
-        var ahora = tiempo.GetUtcNow();
-        lock (_candado)
-        {
-            if (_fallos.Count >= LimpiarDesde)
-            {
-                foreach (var vieja in _fallos.Where(p => { Purgar(p.Value, ahora); return p.Value.Count == 0; }).Select(p => p.Key).ToList())
+                foreach (var vieja in _intentos.Where(p => Purgar(p.Value, ahora) == 0).Select(p => p.Key).ToList())
                 {
-                    _fallos.Remove(vieja);
+                    _intentos.Remove(vieja);
                 }
             }
 
-            if (!_fallos.TryGetValue(clave, out var cola))
+            if (!_intentos.TryGetValue(clave, out var lista))
             {
-                cola = new Queue<DateTimeOffset>();
-                _fallos[clave] = cola;
+                lista = [];
+                _intentos[clave] = lista;
             }
 
-            cola.Enqueue(ahora);
+            if (Purgar(lista, ahora) >= FallosPermitidos)
+            {
+                reintentarEn = lista[0] + Ventana - ahora;
+                return null;
+            }
+
+            lista.Add(ahora);
+            return ahora;
         }
     }
 
-    private static void Purgar(Queue<DateTimeOffset> cola, DateTimeOffset ahora)
+    /// <summary>El intento fue correcto: ya no cuenta como fallo.</summary>
+    public void Devolver(string clave, DateTimeOffset ficha)
     {
-        while (cola.Count > 0 && ahora - cola.Peek() >= Ventana)
+        lock (_candado)
         {
-            cola.Dequeue();
+            if (_intentos.TryGetValue(clave, out var lista))
+            {
+                lista.Remove(ficha);
+            }
         }
+    }
+
+    private static int Purgar(List<DateTimeOffset> lista, DateTimeOffset ahora)
+    {
+        lista.RemoveAll(t => ahora - t >= Ventana);
+        return lista.Count;
     }
 }

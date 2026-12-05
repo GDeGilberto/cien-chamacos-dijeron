@@ -74,6 +74,91 @@ public sealed class SesionYOperacionTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task M1_intentos_en_paralelo_no_pasan_de_5_fallos()
+    {
+        using var cliente = _fabrica.ClienteSinCookies();
+
+        var respuestas = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ =>
+            cliente.PostAsJsonAsync("/api/sesion", new { rol = "Staff", pin = "0000" })));
+
+        Assert.Equal(5, respuestas.Count(r => r.StatusCode == HttpStatusCode.Unauthorized));
+        Assert.Equal(15, respuestas.Count(r => r.StatusCode == HttpStatusCode.TooManyRequests));
+        foreach (var r in respuestas)
+        {
+            r.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task M1_un_PIN_correcto_no_cuenta_como_fallo()
+    {
+        using var cliente = _fabrica.ClienteSinCookies();
+        for (var i = 0; i < 4; i++)
+        {
+            using var fallo = await cliente.PostAsJsonAsync("/api/sesion", new { rol = "Staff", pin = "0000" });
+        }
+
+        using var correcto = await cliente.PostAsJsonAsync("/api/sesion", new { rol = "Staff", pin = FabricaDeJuego.PinStaff });
+        using var quinto = await cliente.PostAsJsonAsync("/api/sesion", new { rol = "Staff", pin = "0000" });
+        using var sexto = await cliente.PostAsJsonAsync("/api/sesion", new { rol = "Staff", pin = "0000" });
+
+        Assert.Equal(HttpStatusCode.NoContent, correcto.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, quinto.StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, sexto.StatusCode);
+    }
+
+    [Fact]
+    public async Task M3_X_Forwarded_For_se_acepta_desde_la_red_de_Docker()
+    {
+        await using var detrasDeCaddy = new FabricaDeJuego { IpRemota = System.Net.IPAddress.Parse("172.18.0.5") };
+        try
+        {
+            using var cliente = detrasDeCaddy.ClienteSinCookies();
+            for (var i = 0; i < 6; i++)
+            {
+                using var solicitud = new HttpRequestMessage(HttpMethod.Post, "/api/sesion")
+                {
+                    Content = JsonContent.Create(new { rol = "Staff", pin = "0000" }),
+                };
+                // Cada intento viene de otro celular según Caddy: ninguno llega a 5 fallos.
+                solicitud.Headers.Add("X-Forwarded-For", $"192.168.1.{10 + i}");
+                using var respuesta = await cliente.SendAsync(solicitud);
+                Assert.Equal(HttpStatusCode.Unauthorized, respuesta.StatusCode);
+            }
+        }
+        finally
+        {
+            await detrasDeCaddy.DisposeAsync();
+            detrasDeCaddy.BorrarCarpeta();
+        }
+    }
+
+    [Fact]
+    public async Task A6_X_Forwarded_For_se_ignora_si_no_viene_de_un_proxy_conocido()
+    {
+        using var cliente = _fabrica.ClienteSinCookies();
+        for (var i = 0; i < 5; i++)
+        {
+            using var solicitud = new HttpRequestMessage(HttpMethod.Post, "/api/sesion")
+            {
+                Content = JsonContent.Create(new { rol = "Staff", pin = "0000" }),
+            };
+            // Si se creyera este header, cada intento contaría para otra IP y nunca llegaría el 429.
+            solicitud.Headers.Add("X-Forwarded-For", $"10.9.8.{i}");
+            using var fallo = await cliente.SendAsync(solicitud);
+        }
+
+        using var otra = new HttpRequestMessage(HttpMethod.Post, "/api/sesion")
+        {
+            Content = JsonContent.Create(new { rol = "Staff", pin = "0000" }),
+        };
+        otra.Headers.Add("X-Forwarded-For", "10.9.8.200");
+        using var sexto = await cliente.SendAsync(otra);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, sexto.StatusCode);
+    }
+
+    [Fact]
     public async Task Crear_partida_pide_sesion_de_staff()
     {
         using var cliente = _fabrica.ClienteSinCookies();

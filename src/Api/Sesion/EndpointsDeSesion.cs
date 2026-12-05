@@ -31,13 +31,6 @@ internal static class EndpointsDeSesion
         IOptions<OpcionesDelJuego> opciones,
         LimitadorDePin limitador)
     {
-        var clave = http.Connection.RemoteIpAddress?.ToString() ?? "desconocida";
-        if (limitador.Bloqueado(clave, out var reintentarEn))
-        {
-            http.Response.Headers.RetryAfter = Math.Ceiling(reintentarEn.TotalSeconds).ToString(CultureInfo.InvariantCulture);
-            return Results.StatusCode(StatusCodes.Status429TooManyRequests);
-        }
-
         var esperado = solicitud.Rol switch
         {
             Rol.Staff => opciones.Value.PinStaff,
@@ -49,11 +42,20 @@ internal static class EndpointsDeSesion
             return Results.BadRequest(new { error = "rol debe ser Staff o Presentador" });
         }
 
+        // M1: revisar y apartar el intento es una sola operación; si el PIN es correcto se devuelve.
+        var clave = http.Connection.RemoteIpAddress?.ToString() ?? "desconocida";
+        if (limitador.IntentarConsumir(clave, out var reintentarEn) is not { } ficha)
+        {
+            http.Response.Headers.RetryAfter = Math.Ceiling(reintentarEn.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+            return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+        }
+
         if (esperado.Length == 0 || !MismoPin(esperado, solicitud.Pin ?? ""))
         {
-            limitador.RegistrarFallo(clave);
             return Results.Unauthorized();
         }
+
+        limitador.Devolver(clave, ficha);
 
         var identidad = new ClaimsIdentity(
             [new Claim(ClaimTypes.Role, solicitud.Rol.ToString())],

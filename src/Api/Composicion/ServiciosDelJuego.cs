@@ -82,16 +82,21 @@ internal static class ServiciosDelJuego
             {
                 o.KnownProxies.Add(IPAddress.Parse(ip));
             }
+
+            // M3: también la subred del proxy (Caddy en otro contenedor cambia de IP al recrearse).
+            var redes = juego[nameof(OpcionesDelJuego.RedesDeProxy)] ?? OpcionesDelJuego.RedesDeDocker;
+            foreach (var red in redes.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                o.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(red));
+            }
         });
         return services;
     }
 
     public static WebApplication UseJuego(this WebApplication app)
     {
-        if (app.Services.GetRequiredService<IOptions<OpcionesDelJuego>>().Value.ProxiesConocidos.Count > 0)
-        {
-            app.UseForwardedHeaders();
-        }
+        // Solo cuenta X-Forwarded-For de los proxies y subredes conocidos (A6); de cualquier otro se ignora.
+        app.UseForwardedHeaders();
 
         app.UseExceptionHandler();
         app.UseMiddleware<ValidacionDeOrigen>();
