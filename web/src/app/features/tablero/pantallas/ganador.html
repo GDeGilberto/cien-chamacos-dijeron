@@ -1,0 +1,38 @@
+<div class="confeti" aria-hidden="true">
+  @if (!abandonada()) {
+    @for (c of confeti; track $index) {
+      <i
+        [style.left.px]="c.x"
+        [style.background]="c.color"
+        [style.animation-delay.ms]="c.retraso"
+        [style.animation-duration.ms]="c.duracion"
+        [style.--giro]="c.giro + 'deg'"
+      ></i>
+    }
+  }
+</div>
+<app-logo class="logo" version="placa" />
+@if (ganador(); as g) {
+  <img class="trofeo" src="/assets/trofeo.svg" alt="" width="190" height="190" />
+  <p class="ante">{{ t.tenemosGanadores }}</p>
+  <p class="nombre">{{ g.nombre }}</p>
+} @else {
+  <p class="ante">{{ t.graciasPorJugar }}</p>
+  <p class="nombre">{{ t.partidaTerminada }}</p>
+}
+<div class="marcador">
+  <div class="equipo a" [class.gana]="comun().ganador === 'A'">
+    <p class="eq">{{ comun().a.nombre }}</p>
+    <p class="cifra">{{ comun().a.puntos }}</p>
+  </div>
+  <span class="vs">{{ t.vs }}</span>
+  <div class="equipo b" [class.gana]="comun().ganador === 'B'">
+    <p class="eq">{{ comun().b.nombre }}</p>
+    <p class="cifra">{{ comun().b.puntos }}</p>
+  </div>
+</div>
+<p class="pie">{{ t.siguientePartida }}</p>
+@if (ganador()) {
+  <app-mascota class="m-izq" gesto="celebra" [tamano]="340" />
+  <app-mascota class="m-der" gesto="feliz" [tamano]="300" />
+}

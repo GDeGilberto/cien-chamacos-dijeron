@@ -1,0 +1,67 @@
+<app-escenario>
+  @let v = vista();
+  @switch (pantalla()) {
+    @case ('preparando') {
+      <app-espera-tablero modo="preparando" />
+    }
+    @case ('bienvenida') {
+      <app-espera-tablero modo="bienvenida" />
+    }
+    @case ('agotadas') {
+      <app-espera-tablero modo="agotadas" />
+    }
+    @case ('presentacion') {
+      <app-presentacion-tablero [vista]="v!" />
+    }
+    @case ('reglas') {
+      <app-reglas-tablero [vista]="v!" />
+    }
+    @case ('cara') {
+      @if (inicioRonda()) {
+        <app-inicio-ronda-tablero [vista]="v!" />
+      } @else {
+        <app-cara-a-cara-tablero [vista]="v!" />
+      }
+    }
+    @case ('empate') {
+      <app-empate-tablero [vista]="v!" />
+    }
+    @case ('ronda') {
+      @if (controlGanado(); as equipo) {
+        <app-cara-a-cara-tablero [vista]="v!" [controlGanado]="equipo" />
+      } @else {
+        <app-ronda-tablero [vista]="v!" [xReciente]="xReciente()" />
+      }
+    }
+    @case ('robo') {
+      @if (xReciente()) {
+        <app-ronda-tablero [vista]="v!" [xReciente]="xReciente()" />
+      } @else {
+        <app-robo-tablero [vista]="v!" />
+      }
+    }
+    @case ('fin') {
+      <app-fin-ronda-tablero [vista]="v!" [marcadorAlCerrar]="marcadorAlCerrar()" />
+    }
+    @case ('ganador') {
+      <app-ganador-tablero [vista]="v!" />
+    }
+    @case ('terminada') {
+      <app-ganador-tablero [vista]="v!" [abandonada]="true" />
+    }
+  }
+
+  @if (v?.comun?.pausa; as pausa) {
+    <app-pausa-tablero [tipo]="pausa" />
+  }
+
+  @if (conexion.aviso(); as aviso) {
+    <app-aviso class="aviso-abajo" variante="tablero" [aviso]="aviso" />
+  } @else if (v?.aviso; as texto) {
+    <app-aviso class="aviso-abajo" variante="tablero" [aviso]="{ tipo: 'Reconectando', titulo: texto, detalle: null }" />
+  }
+
+  @if (conexion.reconectando()) {
+    <p class="banner-conexion" role="status">{{ t.sinConexion }}</p>
+  }
+</app-escenario>

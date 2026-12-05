@@ -1,0 +1,54 @@
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { CasillaVista, Equipo, VistaTablero } from '../../../core/contratos';
+import { TEXTOS } from '../../../core/textos';
+import { Casilla } from '../../../shared/ui/casilla';
+import { Foquitos } from '../../../shared/ui/foquitos';
+import { PildoraRonda } from '../../../shared/ui/pildora-ronda';
+import { Reloj } from '../../../shared/ui/reloj';
+
+/**
+ * P-TAB-08 a P-TAB-13: cara a cara (y el duelo del desempate).
+ * La pregunta solo aparece cuando el staff marca quién ganó el botón (antes llega null).
+ */
+@Component({
+  selector: 'app-cara-a-cara-tablero',
+  imports: [Foquitos, PildoraRonda, Casilla, Reloj],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './cara-a-cara.html',
+  styleUrl: './cara-a-cara.scss',
+})
+export class CaraACaraTablero {
+  readonly vista = input.required<VistaTablero>();
+  /** Transición de P-TAB-13: el equipo que se quedó con el control. */
+  readonly controlGanado = input<Equipo | null>(null);
+
+  protected readonly t = TEXTOS.tablero;
+  protected readonly comun = computed(() => this.vista().comun);
+  protected readonly desempate = computed(() => this.comun().fase === 'Desempate');
+  /** Mitad y mitad: 1-3 a la izquierda, 4-6 a la derecha (como en Figma). */
+  protected readonly columnas = computed((): [CasillaVista[], CasillaVista[]] => {
+    const c = this.vista().casillas;
+    const mitad = Math.ceil(c.length / 2);
+    return [c.slice(0, mitad), c.slice(mitad)];
+  });
+  protected readonly destacado = computed<Equipo | null>(() => this.controlGanado() ?? this.comun().primeroEnCara);
+
+  protected readonly banner = computed(() => {
+    const c = this.comun();
+    const ganado = this.controlGanado();
+    if (ganado) return { texto: this.t.seQuedanControl(this.nombre(ganado).toUpperCase()), reloj: false, exito: true };
+    if (!c.primeroEnCara) return null;
+    const reveladas = this.vista().casillas.filter((x) => x.revelada);
+    const primero = c.primeroEnCara;
+    const rival: Equipo = primero === 'A' ? 'B' : 'A';
+    // Si ya salió una respuesta en este duelo, le toca al rival.
+    const responde = reveladas.length > 0 ? rival : primero;
+    const jugador = (responde === 'A' ? c.a : c.b).jugadorEnTurno ?? this.nombre(responde);
+    if (c.reloj) return { texto: this.t.responde(jugador.toUpperCase()) + ' ·', reloj: true, exito: false };
+    return { texto: this.t.ganaronBoton(this.nombre(primero).toUpperCase()), reloj: false, exito: false };
+  });
+
+  protected nombre(e: Equipo): string {
+    return (e === 'A' ? this.comun().a : this.comun().b).nombre;
+  }
+}

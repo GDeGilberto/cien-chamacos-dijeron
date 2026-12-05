@@ -1,0 +1,58 @@
+<app-foquitos />
+<div class="barra">
+  <app-logo version="placa" />
+  <span class="espacio"></span>
+  @if (comun().ronda; as r) {
+    <app-pildora-ronda [ronda]="r" />
+  }
+  @if (comun().reloj; as reloj) {
+    <div class="reloj">
+      <span>{{ t.responde((equipoEnControl()?.jugadorEnTurno ?? '').toUpperCase()) }}</span>
+      <app-reloj [reloj]="reloj" variante="banner" />
+    </div>
+  }
+  <span class="espacio"></span>
+  <app-contador-x [xs]="comun().xs" />
+</div>
+
+@if (vista().pregunta; as p) {
+  <div class="pregunta">
+    <p class="categoria">CATEGORÍA · {{ p.categoria }}</p>
+    <p class="texto">{{ p.texto }}</p>
+  </div>
+}
+
+<div class="respuestas" [style.--filas]="filas()">
+  @for (col of columnas(); track $index) {
+    <div class="col">
+      @for (c of col; track c.numero) {
+        <app-casilla [casilla]="c" variante="tablero" />
+      }
+    </div>
+  }
+</div>
+
+<div class="marcador">
+  <app-marcador class="equipo" [equipo]="comun().a" lado="A" />
+  <div class="banco">
+    <p class="banco-etiqueta">{{ t.banco }} · {{ bancoBase() }} ×{{ comun().ronda?.multiplicador ?? 1 }}</p>
+    <p class="banco-cifra">{{ comun().banco }}</p>
+  </div>
+  <app-marcador class="equipo" [equipo]="comun().b" lado="B" />
+</div>
+
+@if (xReciente()) {
+  <div class="velo-x" role="alert">
+    <div class="xs" aria-hidden="true">
+      @for (i of xs(); track i) {
+        <span>X</span>
+      }
+    </div>
+    <app-mascota class="mascota" gesto="ay" [tamano]="300" />
+    <p class="x-titulo">{{ t.error(xReciente()) }} · {{ equipoEnControl()?.nombre }}</p>
+    <div class="x-pie">
+      <app-contador-x [xs]="xReciente()" />
+      <span>{{ t.lesQueda(3 - xReciente()) }}</span>
+    </div>
+  </div>
+}

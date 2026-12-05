@@ -1,0 +1,149 @@
+import { ChangeDetectionStrategy, Component, computed, effect, inject, OnInit, signal, untracked } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { ConexionJuego } from '../../core/conexion-juego';
+import { Equipo, VistaTablero } from '../../core/contratos';
+import { PROVEEDORES_CONEXION } from '../../core/proveedores';
+import { SeguidorDePartida } from '../../core/seguidor-de-partida';
+import { TEXTOS } from '../../core/textos';
+import { Aviso } from '../../shared/ui/aviso';
+import { Escenario } from './escenario';
+import { CaraACaraTablero } from './pantallas/cara-a-cara';
+import { EmpateTablero } from './pantallas/empate';
+import { EsperaTablero } from './pantallas/espera';
+import { FinRondaTablero } from './pantallas/fin-ronda';
+import { GanadorTablero } from './pantallas/ganador';
+import { InicioRondaTablero } from './pantallas/inicio-ronda';
+import { PausaTablero } from './pantallas/pausa';
+import { PresentacionTablero } from './pantallas/presentacion';
+import { ReglasTablero } from './pantallas/reglas';
+import { RoboTablero } from './pantallas/robo';
+import { RondaTablero } from './pantallas/ronda';
+
+export type PantallaDeTablero =
+  | 'preparando'
+  | 'bienvenida'
+  | 'presentacion'
+  | 'reglas'
+  | 'inicio-ronda'
+  | 'cara'
+  | 'empate'
+  | 'ronda'
+  | 'robo'
+  | 'fin'
+  | 'ganador'
+  | 'terminada'
+  | 'agotadas';
+
+const INICIO_RONDA_MS = 4000;
+const CONTROL_MS = 3000;
+const X_MS = 2200;
+
+/** Qué pantalla de Figma corresponde a la vista (08 Estados y handoff). */
+export function pantallaPara(vista: VistaTablero | null, sinPartida: boolean): PantallaDeTablero {
+  if (!vista) return sinPartida ? 'bienvenida' : 'preparando';
+  const c = vista.comun;
+  switch (c.fase) {
+    case 'Preparando':
+      // ronda null = antes de EMPEZAR; ronda 0 = pantalla "Reglas" (D-28).
+      return c.ronda?.numero === 0 ? 'reglas' : 'presentacion';
+    case 'CaraACara':
+      return 'cara';
+    case 'Desempate':
+      return vista.pregunta || c.primeroEnCara ? 'cara' : 'empate';
+    case 'Control':
+      return 'ronda';
+    case 'Robo':
+      return 'robo';
+    case 'FinRonda':
+      return 'fin';
+    case 'PreguntasAgotadas':
+      return 'agotadas';
+    case 'Terminada':
+      return 'ganador';
+    case 'Abandonada':
+      return 'terminada';
+  }
+}
+
+/** `/tablero`: proyector. Solo pantalla; nunca manda comandos ni recibe respuestas sin revelar. */
+@Component({
+  selector: 'app-tablero',
+  imports: [
+    Escenario,
+    Aviso,
+    EsperaTablero,
+    PresentacionTablero,
+    ReglasTablero,
+    InicioRondaTablero,
+    CaraACaraTablero,
+    EmpateTablero,
+    RondaTablero,
+    RoboTablero,
+    FinRondaTablero,
+    GanadorTablero,
+    PausaTablero,
+  ],
+  providers: [PROVEEDORES_CONEXION, SeguidorDePartida],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { 'data-theme': 'tablero' },
+  templateUrl: './tablero.html',
+  styles: `
+    .aviso-abajo { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 20; max-width: 1500px; }
+    .banner-conexion {
+      position: absolute; top: 40px; right: 40px; z-index: 30; padding: 10px 24px; border: 3px solid var(--color-gold-500);
+      border-radius: 999px; background: var(--color-indigo-900); font: 700 28px/1.2 var(--fuente-texto); color: var(--color-gold-500);
+    }
+  `,
+})
+export class PantallaTablero implements OnInit {
+  protected readonly conexion = inject(ConexionJuego);
+  private readonly seguidor = inject(SeguidorDePartida);
+  private readonly ruta = inject(ActivatedRoute);
+  protected readonly t = TEXTOS.tablero;
+
+  protected readonly vista = computed(() => this.conexion.vista<'Tablero'>());
+  protected readonly pantalla = computed(() => pantallaPara(this.vista(), this.seguidor.partidaId() === ''));
+
+  /** Transiciones que la vista no trae como fase (P-TAB-07, P-TAB-13, P-TAB-16). */
+  protected readonly inicioRonda = signal(false);
+  protected readonly controlGanado = signal<Equipo | null>(null);
+  protected readonly xReciente = signal(0);
+  /** Marcador al entrar al fin de ronda, para saber a quién se le dio el banco (P-TAB-18). */
+  protected readonly marcadorAlCerrar = signal<Record<Equipo, number> | null>(null);
+
+  constructor() {
+    let previa: VistaTablero | null = null;
+    const temporizadores: Partial<Record<string, ReturnType<typeof setTimeout>>> = {};
+    const mostrar = (clave: string, fijar: () => void, quitar: () => void, ms: number) => {
+      fijar();
+      clearTimeout(temporizadores[clave]);
+      temporizadores[clave] = setTimeout(quitar, ms);
+    };
+    effect(() => {
+      const v = this.vista();
+      untracked(() => {
+        if (!v) return;
+        const antes = previa?.comun;
+        const ahora = v.comun;
+        if (ahora.ronda && ahora.fase === 'CaraACara' && antes?.ronda?.numero !== ahora.ronda.numero && antes) {
+          mostrar('ronda', () => this.inicioRonda.set(true), () => this.inicioRonda.set(false), INICIO_RONDA_MS);
+        }
+        if (antes && (antes.fase === 'CaraACara' || antes.fase === 'Desempate') && ahora.fase === 'Control') {
+          const equipo: Equipo = ahora.a.enControl ? 'A' : 'B';
+          mostrar('control', () => this.controlGanado.set(equipo), () => this.controlGanado.set(null), CONTROL_MS);
+        }
+        if (antes && ahora.xs > antes.xs) {
+          mostrar('x', () => this.xReciente.set(ahora.xs), () => this.xReciente.set(0), X_MS);
+        }
+        if (ahora.fase === 'FinRonda' && antes?.fase !== 'FinRonda') {
+          this.marcadorAlCerrar.set({ A: (antes ?? ahora).a.puntos, B: (antes ?? ahora).b.puntos });
+        }
+        previa = v;
+      });
+    });
+  }
+
+  ngOnInit(): void {
+    this.seguidor.iniciar('Tablero', this.ruta.snapshot.queryParamMap.get('partida'));
+  }
+}
