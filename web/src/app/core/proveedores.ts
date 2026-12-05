@@ -1,8 +1,9 @@
-import { Provider } from '@angular/core';
+import { inject, Provider } from '@angular/core';
 import { API_JUEGO, ApiHttp, ApiSimulada } from './api-juego';
 import { ConexionJuego } from './conexion-juego';
 import { FUENTE_DE_VISTAS, FuenteDeVistas } from './fuente-de-vistas';
 import { FuenteSignalR } from './fuente-signalr';
+import { RelojServidor } from './reloj-servidor';
 import { ESCENAS, FuenteSimulada, PARTIDA_EJEMPLO, SimuladorJuego } from './simulador/simulador';
 
 const CLAVE_DEMO = 'cc_demo';
@@ -38,7 +39,11 @@ function crearFuente(): FuenteDeVistas {
 /** Para `app.config.ts`. */
 export const PROVEEDOR_API: Provider = {
   provide: API_JUEGO,
-  useFactory: () => (esModoDemo() ? new ApiSimulada(simuladorDeLaPestana()) : new ApiHttp()),
+  useFactory: () => {
+    if (esModoDemo()) return new ApiSimulada(simuladorDeLaPestana());
+    const reloj = inject(RelojServidor);
+    return new ApiHttp(undefined, (fecha, enviado, recibido) => reloj.conHeaderDate(fecha, enviado, recibido));
+  },
 };
 
 /** Para cada pantalla: su propia conexión y su propio transporte. */

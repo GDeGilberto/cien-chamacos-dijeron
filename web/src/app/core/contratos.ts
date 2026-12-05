@@ -105,6 +105,8 @@ export interface VistaComun {
   ganador: Equipo | null;
   primeroEnCara: Equipo | null;
   turnoId: number;
+  /** Hora del servidor al proyectar la vista (ms UTC). Opcional: el servidor lo agregará para compensar el desfase. */
+  ahoraEpochMs?: number;
 }
 
 export interface VistaTablero {

@@ -17,7 +17,11 @@ export interface ApiJuego {
 export const API_JUEGO = new InjectionToken<ApiJuego>('ApiJuego');
 
 export class ApiHttp implements ApiJuego {
-  constructor(private readonly f: typeof fetch = (...a) => fetch(...a)) {}
+  constructor(
+    private readonly f: typeof fetch = (...a) => fetch(...a),
+    /** Para medir el desfase de reloj con el header `Date`. */
+    private readonly alHoraDelServidor: (fecha: string | null, enviadoMs: number, recibidoMs: number) => void = () => undefined,
+  ) {}
 
   async entrar(rol: 'Staff' | 'Presentador', pin: string): Promise<ResultadoPin> {
     try {
@@ -41,7 +45,9 @@ export class ApiHttp implements ApiJuego {
   }
 
   async partidaActual(): Promise<string | null> {
-    const r = await this.f('/api/partida/actual', { credentials: 'same-origin' });
+    const enviado = Date.now();
+    const r = await this.f('/api/partida/actual', { credentials: 'same-origin', cache: 'no-store' });
+    this.alHoraDelServidor(r.headers?.get('Date') ?? null, enviado, Date.now());
     if (r.status === 404) return null;
     if (!r.ok) throw new Error(`partida/actual ${r.status}`);
     return ((await r.json()) as { partidaId: string }).partidaId;
