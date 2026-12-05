@@ -1,0 +1,63 @@
+using CienChamacos.Application;
+using CienChamacos.Domain;
+
+namespace CienChamacos.Api.Partidas;
+
+/// <summary><c>/api/partida/actual</c> y <c>POST /api/partidas</c> (docs/06-contratos.md).</summary>
+internal static class EndpointsDePartidas
+{
+    public const string PoliticaStaff = "Staff";
+
+    public static void MapPartidas(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/partida/actual", async (ILogDeEventos log, CancellationToken ct) =>
+        {
+            var activas = await log.PartidasActivasAsync(ct);
+            return activas.Count == 0 ? Results.NotFound() : Results.Ok(new { partidaId = activas[0] });
+        });
+
+        app.MapPost("/api/partidas", CrearAsync).RequireAuthorization(PoliticaStaff);
+    }
+
+    private static async Task<IResult> CrearAsync(SolicitudPartida solicitud, IServicioDePartidas servicio, CancellationToken ct)
+    {
+        var errores = new Dictionary<string, string[]>();
+        var a = Equipo(solicitud.EquipoA, "equipoA", errores);
+        var b = Equipo(solicitud.EquipoB, "equipoB", errores);
+        var multiplicadores = solicitud.Multiplicadores ?? [.. ConfigPartida.MultiplicadoresPorDefecto];
+        if (multiplicadores.Count == 0 || multiplicadores.Any(m => m <= 0))
+        {
+            errores["multiplicadores"] = ["Al menos una ronda, con multiplicadores positivos"];
+        }
+
+        if (errores.Count > 0 || a is null || b is null)
+        {
+            return Results.ValidationProblem(errores);
+        }
+
+        var config = new ConfigPartida(a, b, multiplicadores, Tiempos.PorDefecto);
+        var partidaId = await servicio.CrearAsync(config, ct);
+        return Results.Created($"/api/partidas/{partidaId}", new { partidaId });
+    }
+
+    private static EquipoConfig? Equipo(SolicitudEquipo? equipo, string campo, Dictionary<string, string[]> errores)
+    {
+        var nombre = equipo?.Nombre?.Trim();
+        var integrantes = (equipo?.Integrantes ?? []).Select(i => i?.Trim() ?? "").Where(i => i.Length > 0).ToList();
+        if (string.IsNullOrEmpty(nombre))
+        {
+            errores[campo + ".nombre"] = ["Falta el nombre del equipo"];
+        }
+
+        if (integrantes.Count == 0)
+        {
+            errores[campo + ".integrantes"] = ["Al menos un integrante"];
+        }
+
+        return string.IsNullOrEmpty(nombre) || integrantes.Count == 0 ? null : new EquipoConfig(nombre, integrantes);
+    }
+}
+
+internal sealed record SolicitudEquipo(string? Nombre, IReadOnlyList<string?>? Integrantes);
+
+internal sealed record SolicitudPartida(SolicitudEquipo? EquipoA, SolicitudEquipo? EquipoB, IReadOnlyList<int>? Multiplicadores);

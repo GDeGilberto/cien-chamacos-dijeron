@@ -1,8 +1,10 @@
+using CienChamacos.Api.Composicion;
+
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddJuego(builder.Configuration);
 
 var app = builder.Build();
-
-app.MapGet("/salud", () => Results.Ok(new { estado = "ok" }));
+app.UseJuego();
 
 await app.RunAsync();
 
