@@ -32,6 +32,10 @@ import { AccionesStaff } from './acciones-staff';
         }
       </div>
     </div>
+    <div class="resumen">
+      <p class="c-rotulo">{{ tg.resumen }}</p>
+      <p class="c-cuerpo">{{ tg.rondasJugadas(c.ronda?.numero ?? 0) }} · {{ c.a.nombre }} {{ c.a.puntos }} – {{ c.b.puntos }} {{ c.b.nombre }}</p>
+    </div>
     <app-boton-staff tipo="siguiente" (pulsar)="nuevaPartida.emit()">{{ t.otraPartida }}</app-boton-staff>
   `,
   styles: `
@@ -45,11 +49,14 @@ import { AccionesStaff } from './acciones-staff';
     .gana { border: 4px solid var(--color-gold-500); }
     .cifra { font: 400 64px/1.1 var(--fuente-titulo); }
     .dorado { color: var(--color-gold-300); }
+    .resumen { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border: 2px solid var(--border-default); border-radius: var(--radius-lg); background: var(--color-navy-900); }
+    .resumen .c-rotulo { color: var(--text-secondary); }
   `,
 })
 export class FinalStaff {
   protected readonly a = inject(AccionesStaff);
   protected readonly t = TEXTOS.staff;
+  protected readonly tg = TEXTOS;
   readonly nuevaPartida = output<void>();
   protected readonly ganador = computed(() => {
     const c = this.a.comun();

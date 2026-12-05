@@ -1,9 +1,12 @@
 @let comun = a.comun()!;
 @switch (paso()) {
   @case ('boton') {
-    <p class="fase c-subtitulo">
-      {{ desempate() ? t.desempate : t.caraACara }} · {{ t.quienFuePrimero }}
-    </p>
+    <div class="titulo">
+      <p class="fase c-subtitulo">{{ desempate() ? t.desempate : t.caraACara }} · {{ t.quienFuePrimero }}</p>
+      @if (ciclo(); as e) {
+        <span class="pildora c-rotulo">{{ e }}</span>
+      }
+    </div>
     <app-cabecera-staff />
     @if (respuestaUno(); as uno) {
       <div class="tarjeta">
@@ -50,6 +53,9 @@
   @case ('responde') {
     <div class="titulo">
       <h1 class="c-titulo">{{ desempate() ? t.desempate : t.caraACara }}</h1>
+      @if (ciclo(); as e) {
+        <span class="pildora c-rotulo">{{ e }}</span>
+      }
       @if (comun.reloj; as r) {
         <app-reloj [reloj]="r" variante="celular" />
       }
@@ -59,6 +65,9 @@
         <p class="c-rotulo">{{ contestaRival() ? t.contestaRival : t.presionoPrimero }}</p>
         <p class="c-subtitulo">{{ a.nombre(e) }} · {{ jugador() }}</p>
       </div>
+    }
+    @if (contestaRival()) {
+      <app-intentos [comun]="comun" [ultimos]="1" />
     }
     <p class="instruccion c-rotulo">{{ t.queRespondio(jugador().toUpperCase()) }}</p>
     <app-lista-respuestas
@@ -90,6 +99,10 @@
   @case ('elige') {
     <h1 class="c-titulo amarillo">{{ t.quienControl }}</h1>
     <p class="c-cuerpo ayuda">{{ t.quienControlDetalle }}</p>
+    @if (comun.intentos.length) {
+      <p class="c-rotulo ayuda">{{ resumen }}</p>
+      <app-intentos [comun]="comun" />
+    }
     <app-cabecera-staff />
     <div class="equipos">
       @for (e of ['A', 'B']; track e) {

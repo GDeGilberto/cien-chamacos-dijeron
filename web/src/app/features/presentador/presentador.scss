@@ -112,3 +112,11 @@
 .siguiente {
   color: var(--text-secondary);
 }
+
+.pildora {
+  padding: 6px 12px;
+  border: 2px solid var(--border-default);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--text-primary);
+}

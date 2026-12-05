@@ -227,6 +227,15 @@ export const TEXTOS = {
     presentadorDetalle: 'El celular con el guion',
     demo: 'Modo demostración: un servidor simulado en este navegador.',
   },
+  ciclo: (n: number) => `CICLO ${n} DE 3`,
+  preguntaDesempate: (n: number) => `PREGUNTA ${n} DE 2`,
+  /** "LUIS (LOS TAMALEROS) DIJO" */
+  intentoQuien: (jugador: string, equipo: string) => `${jugador} (${equipo}) DIJO`,
+  /** "PONCHE · 24 PUNTOS", "NO ESTÁ" o, si no se puede decir (respuesta oculta), "UNA RESPUESTA". */
+  intentoQue: (i: { noEsta: boolean; texto: string | null; puntos: number | null }) =>
+    i.noEsta ? 'NO ESTÁ' : i.texto !== null ? `${i.texto} · ${i.puntos ?? 0} PUNTOS` : 'UNA RESPUESTA',
+  resumen: 'RESUMEN',
+  rondasJugadas: (n: number) => (n === 1 ? '1 ronda' : `${n} rondas`),
   ronda: (numero: number, total: number) => `RONDA ${numero} DE ${total}`,
   rondaCorta: (numero: number, total: number) => `RONDA ${numero}/${total}`,
   multiplicador: (m: number) => `×${m}`,
