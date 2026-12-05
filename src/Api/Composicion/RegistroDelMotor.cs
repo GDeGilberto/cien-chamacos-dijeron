@@ -50,10 +50,10 @@ internal static class RegistroDelMotor
 
     private sealed class ProyectorNoDisponible : IProyector
     {
-        public VistaTablero Tablero(EstadoPartida estado) => throw new InvalidOperationException(Falta);
+        public VistaTablero Tablero(EstadoPartida estado, DateTimeOffset ahora) => throw new InvalidOperationException(Falta);
 
-        public VistaStaff Staff(EstadoPartida estado) => throw new InvalidOperationException(Falta);
+        public VistaStaff Staff(EstadoPartida estado, DateTimeOffset ahora) => throw new InvalidOperationException(Falta);
 
-        public VistaPresentador Presentador(EstadoPartida estado) => throw new InvalidOperationException(Falta);
+        public VistaPresentador Presentador(EstadoPartida estado, DateTimeOffset ahora) => throw new InvalidOperationException(Falta);
     }
 }

@@ -11,14 +11,14 @@ public sealed class Proyector(IMotor motor) : IProyector
     {
     }
 
-    public VistaTablero Tablero(EstadoPartida estado)
+    public VistaTablero Tablero(EstadoPartida estado, DateTimeOffset ahora)
     {
         ArgumentNullException.ThrowIfNull(estado);
         var pregunta = estado.PreguntaMostrada ? PreguntaDe(estado) : null;
-        return new VistaTablero(Comun(estado), pregunta, CasillasTablero(estado), AvisoTablero(estado));
+        return new VistaTablero(Comun(estado, ahora), pregunta, CasillasTablero(estado), AvisoTablero(estado));
     }
 
-    public VistaStaff Staff(EstadoPartida estado)
+    public VistaStaff Staff(EstadoPartida estado, DateTimeOffset ahora)
     {
         ArgumentNullException.ThrowIfNull(estado);
         var permitidos = ComandosPermitidos(estado);
@@ -26,7 +26,7 @@ public sealed class Proyector(IMotor motor) : IProyector
             ? Motor.PreguntasLibres(estado).Select(p => new PreguntaLibreVista(p.Id, p.Categoria, p.Texto)).ToList()
             : [];
         return new VistaStaff(
-            Comun(estado),
+            Comun(estado, ahora),
             PreguntaDe(estado),
             CasillasCompletas(estado),
             permitidos,
@@ -36,11 +36,11 @@ public sealed class Proyector(IMotor motor) : IProyector
             libres);
     }
 
-    public VistaPresentador Presentador(EstadoPartida estado)
+    public VistaPresentador Presentador(EstadoPartida estado, DateTimeOffset ahora)
     {
         ArgumentNullException.ThrowIfNull(estado);
         return new VistaPresentador(
-            Comun(estado),
+            Comun(estado, ahora),
             PreguntaDe(estado),
             CasillasCompletas(estado),
             Guion.Para(estado),
@@ -96,7 +96,7 @@ public sealed class Proyector(IMotor motor) : IProyector
         ];
     }
 
-    private static VistaComun Comun(EstadoPartida e) => new(
+    private static VistaComun Comun(EstadoPartida e, DateTimeOffset ahora) => new(
         e.PartidaId,
         e.Fase,
         e.Empezada ? new RondaVista(e.Ronda, e.Config.Multiplicadores.Count, Motor.Multiplicador(e)) : null,
@@ -108,7 +108,20 @@ public sealed class Proyector(IMotor motor) : IProyector
         e.Pausa?.Tipo,
         e.Ganador,
         e.CaraACara?.Primero,
-        e.TurnoId);
+        e.TurnoId,
+        e.CaraACara?.Ciclo,
+        e.ModoManual,
+        e.EnDesempate ? Math.Min(e.Topes + 1, Motor.PreguntasDeDesempate) : null,
+        ahora.ToUnixTimeMilliseconds(),
+        IntentosDe(e));
+
+    /// <summary>Lo dicho en el cara a cara. Texto y puntos solo de respuestas reveladas: va también al tablero (ADR 0009).</summary>
+    private static List<IntentoVista> IntentosDe(EstadoPartida e) =>
+        (e.CaraACara?.Intentos ?? []).Select(i =>
+        {
+            var respuesta = i.Numero is int n && e.Reveladas.Contains(n) ? Motor.BuscarRespuesta(e, n) : null;
+            return new IntentoVista(i.Equipo, i.Jugador, i.Numero is null, respuesta?.Numero, respuesta?.Texto, respuesta?.Puntos);
+        }).ToList();
 
     private static EquipoVista EquipoDe(EstadoPartida e, Equipo equipo) => new(
         e.Config.De(equipo).Nombre,

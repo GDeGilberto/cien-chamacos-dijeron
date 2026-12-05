@@ -19,7 +19,14 @@ public sealed record PreguntaVista(string Categoria, string Texto);
 /// <summary>Pregunta libre que el staff puede elegir en PreguntasAgotadas (R-PRG-03).</summary>
 public sealed record PreguntaLibreVista(string Id, string Categoria, string Texto);
 
-/// <summary>Lo común a las tres pantallas.</summary>
+/// <summary>Lo que dijo un equipo en el cara a cara o el desempate. <see cref="Numero"/>, <see cref="Texto"/> y
+/// <see cref="Puntos"/> solo vienen si esa respuesta está revelada (ADR 0009); con <see cref="NoEsta"/> van null.</summary>
+public sealed record IntentoVista(Equipo Equipo, string Jugador, bool NoEsta, int? Numero, string? Texto, int? Puntos);
+
+/// <summary>Lo común a las tres pantallas.
+/// <para><see cref="Ciclo"/>: ciclo del cara a cara (1..3), null fuera de él. <see cref="PreguntaDesempate"/>: 1 o 2
+/// en el desempate, null fuera de él. <see cref="AhoraEpochMs"/>: hora del servidor al proyectar, para corregir el
+/// desfase del reloj del cliente. <see cref="Intentos"/>: lo ya dicho en el cara a cara actual.</para></summary>
 public sealed record VistaComun(
     string PartidaId,
     Fase Fase,
@@ -32,7 +39,12 @@ public sealed record VistaComun(
     TipoPausa? Pausa,
     Equipo? Ganador,
     Equipo? PrimeroEnCara,
-    long TurnoId);
+    long TurnoId,
+    int? Ciclo,
+    bool ModoManual,
+    int? PreguntaDesempate,
+    long AhoraEpochMs,
+    IReadOnlyList<IntentoVista> Intentos);
 
 /// <summary>Proyector. La pregunta solo aparece cuando ya se leyó (después de MarcarPrimero).</summary>
 public sealed record VistaTablero(
@@ -63,9 +75,12 @@ public sealed record VistaPresentador(
 /// <summary>Convierte el estado en la vista de cada rol. Puro.</summary>
 public interface IProyector
 {
-    VistaTablero Tablero(EstadoPartida estado);
+    /// <param name="ahora">Hora del servidor; solo se usa para <see cref="VistaComun.AhoraEpochMs"/>.</param>
+    VistaTablero Tablero(EstadoPartida estado, DateTimeOffset ahora);
 
-    VistaStaff Staff(EstadoPartida estado);
+    /// <param name="ahora">Hora del servidor; solo se usa para <see cref="VistaComun.AhoraEpochMs"/>.</param>
+    VistaStaff Staff(EstadoPartida estado, DateTimeOffset ahora);
 
-    VistaPresentador Presentador(EstadoPartida estado);
+    /// <param name="ahora">Hora del servidor; solo se usa para <see cref="VistaComun.AhoraEpochMs"/>.</param>
+    VistaPresentador Presentador(EstadoPartida estado, DateTimeOffset ahora);
 }
