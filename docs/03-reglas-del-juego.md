@@ -895,6 +895,27 @@ Respuestas a las dudas de la primera versión de este documento. Las tomó el l�
 | D-18 | Presentador con PIN. Sin admin en Navidad: los PIN están en el `.env` del servidor. Lo demás, en [08-seguridad.md](08-seguridad.md) y [06-contratos.md](06-contratos.md) |
 | D-19 | Se agregan al código: `Fase.PreguntasAgotadas`, `PasoCara.EligeControl` y `PasoCara.Sorteo`, y los comandos `AsignarControl`, `ElegirPregunta`, `RevelarRestantes`, `LanzarMoneda`, `CambiarModoManual`, y `ConfirmarReparto(equipo?)` |
 
+### Decisiones tomadas al implementar el motor (5 dic 2026)
+
+Ambigüedades que el documento no resolvía. Se eligió lo más simple; Gilberto puede cambiarlas.
+
+| # | Decisión |
+|---|---|
+| D-20 | R-PRE-03 con D-14: EMPEZAR exige rondas + 2 de reemplazo + **2** de desempate (8 con 4 rondas). Los ejemplos de R-PRE-03 ("hacen falta 7"; "se reservan 7, P8 y P9 libres") y R-PRG-03 ("libres P8, P9") se leen con 8: con 9 preguntas solo P9 queda libre y P8 es la 2.ª de desempate. Queda anotado como `desync` para confirmar. "Staff conectado" lo revisa Application; el motor solo cuenta las preguntas válidas según R-PRG-01 |
+| D-21 | Pausa automática (R-PAU-04): Application manda `Pausar` con rol `Sistema` al acabar la gracia, y queda `TipoPausa.Sistema`. `IMotor.Recuperar` deja `Recuperada` (si ya había pausa, solo cambia el tipo). En la recuperada, lo que le queda al reloj se calcula al reanudar con la fecha límite (R-PAU-05) |
+| D-22 | Un `RelojVencido` de generación vieja, cancelado o congelado en pausa se acepta sin eventos: no es un rechazo y no cambia nada |
+| D-23 | El `turnoId` sube con los eventos que cambian quién responde o la fase (marcar primero, respuestas, X, revelar, control, rondas, pausa, reanudar, deshacer). No sube con relojes (iniciar, cancelar, vencer), "Dar más tiempo", "Ya repetí", repetidas, ajustes, restantes ni modo manual: así un reloj que vence no invalida la X que el staff ya tocó |
+| D-24 | "Dar más tiempo" solo desde el aviso (reloj en cero), como en la máquina de estados; con el reloj corriendo, `EstadoInvalido` |
+| D-25 | `Revelar` y `MarcarX` también se aceptan en `EsperaYaRepeti` (sin "Ya repetí"); `MarcarRepetida`, solo con el jugador respondiendo. `ResponderCara` o `Revelar` con una ya revelada → `DatosInvalidos` (para eso está Repetida) |
+| D-26 | `ResponderRobo(n)` con una ya revelada cuenta como `RepetidaRobo` (R-ROB-03): no gasta la respuesta ni toca el R10 |
+| D-27 | La fila del cara a cara avanza en los dos equipos cada vez que se juega un ciclo completo (resuelto o fallado), también entre rondas y en el desempate. "Otra vez" no la mueve |
+| D-28 | `EmpezarPartida` deja la fase en `Preparando` con ronda 0 (pantalla "Reglas"). La vista lleva `ronda.numero = 0` para distinguirla de "antes de empezar" (`ronda = null`) |
+| D-29 | Modo manual: `AsignarControl` con la ronda abierta en `CaraACara`, `Control`, `Robo` o `PreguntasAgotadas` (deja X en 0); `AjustarMarcador` en cualquier fase no terminal. Activarlo cancela el reloj en curso sin aviso; quitarlo no arranca ninguno. No se cambia en pausa (R-PAU-03) |
+| D-30 | Deshacer: `Pausar`, `Reanudar` y `CambiarModoManual` no cuentan como acción ni borran la última; al deshacer se conserva el modo manual. Sí se deshacen `ElegirPregunta`, "Dar más tiempo", "Ya repetí" y las repetidas. Borran la posibilidad de deshacer: un reloj vencido, el reparto confirmado y abrir ronda o desempate |
+| D-31 | La moneda sale del `commandId` de `LanzarMoneda` (FNV-1a de sus bytes: par = A, impar = B). Es determinista y queda en el evento `MonedaLanzada` con su semilla |
+| D-32 | En el desempate, la respuesta acertada se revela en el tablero pero no suma banco (R-DES-02) |
+| D-33 | La época del dueño (R-GEN-03) no viaja en `Comando`: en Navidad no hay traspaso y la valida Application, igual que el `commandId` repetido. El motor valida rol y `turnoId` |
+
 ## Dudas abiertas (historial)
 
 Primera versión de las dudas. Ya están resueltas arriba.
