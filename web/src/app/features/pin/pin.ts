@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { AfterViewInit, ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { Sesion } from '../../core/api-juego';
 import { AvisoPantalla } from '../../core/conexion-juego';
@@ -14,7 +14,8 @@ import { Aviso } from '../../shared/ui/aviso';
   templateUrl: './pin.html',
   styleUrl: './pin.scss',
 })
-export class PantallaPin {
+export class PantallaPin implements AfterViewInit {
+  private readonly principal = viewChild.required<ElementRef<HTMLElement>>('principal');
   readonly rol = input<'Staff' | 'Presentador'>('Staff');
   private readonly sesion = inject(Sesion);
   private readonly router = inject(Router);
@@ -28,6 +29,11 @@ export class PantallaPin {
   protected readonly casillas = computed(() => [0, 1, 2, 3].map((i) => i < this.digitos().length));
   protected readonly rolTexto = computed(() => (this.rol() === 'Staff' ? TEXTOS.staff.rol : TEXTOS.presentador.rol));
   protected readonly teclas = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+
+  /** Foco al entrar: se puede teclear el PIN de inmediato (y el lector de pantalla anuncia la pantalla). */
+  ngAfterViewInit(): void {
+    this.principal().nativeElement.focus();
+  }
 
   protected teclear(d: string) {
     if (this.enviando() || this.digitos().length >= 4) return;

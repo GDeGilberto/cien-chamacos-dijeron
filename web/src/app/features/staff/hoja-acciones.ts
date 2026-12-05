@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormsModule } from '@angular/forms';
 import { Equipo } from '../../core/contratos';
 import { TEXTOS } from '../../core/textos';
+import { BotonMantener } from '../../shared/ui/boton-mantener';
 import { BotonStaff } from '../../shared/ui/boton-staff';
+import { Dialogo } from '../../shared/ui/dialogo';
 import { AccionesStaff } from './acciones-staff';
 
 type Vista = 'menu' | 'ajustar' | 'terminar';
@@ -10,7 +12,7 @@ type Vista = 'menu' | 'ajustar' | 'terminar';
 /** P-STF-20 Más acciones (hoja inferior), ajuste de marcador y P-STF-21 Terminar partida. */
 @Component({
   selector: 'app-hoja-acciones',
-  imports: [FormsModule, BotonStaff],
+  imports: [FormsModule, BotonStaff, BotonMantener, Dialogo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './hoja-acciones.html',
   styleUrl: './hoja-acciones.scss',

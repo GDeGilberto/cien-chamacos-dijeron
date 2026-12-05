@@ -171,6 +171,7 @@ export const TEXTOS = {
     terminarTitulo: '¿TERMINAR LA PARTIDA?',
     terminarDetalle: 'Se guarda el marcador actual. No se puede deshacer.',
     siTerminar: 'SÍ, TERMINAR',
+    mantenerTerminar: 'MANTÉN PULSADO: TERMINAR',
     seguirJugando: 'SEGUIR JUGANDO',
     pausaTitulo: 'PARTIDA EN PAUSA',
     pausaDetalle: 'El tablero muestra "Pausa". Relojes detenidos.',
