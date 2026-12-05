@@ -1,0 +1,124 @@
+# Contratos entre servidor y pantallas
+
+Versión Navidad. Los tipos viven en C# (`src/Domain/Comandos.cs`, `src/Domain/Vistas.cs`) y se escriben a mano en TypeScript (`web/src/app/core/contratos.ts`). Una prueba compara ambos lados.
+
+## Convenciones
+
+- JSON en camelCase. Los enums viajan como **texto** (`"CaraACara"`, `"A"`).
+- Fechas: epoch en milisegundos UTC (`venceEpochMs`).
+- Sobre concreto `{ tipo, payload }` en ambos sentidos, porque SignalR no manda el discriminador de tipos polimórficos ([aspnetcore#52342](https://github.com/dotnet/aspnetcore/issues/52342)).
+
+## Sesión (REST)
+
+| Método | Ruta | Cuerpo | Respuesta |
+|---|---|---|---|
+| `POST` | `/api/sesion` | `{ rol: "Staff" \| "Presentador", pin: "1234" }` | `204` + cookie `cc_sesion` (HttpOnly, SameSite=Strict). `401` si el PIN es incorrecto. `429` tras 5 fallos en 1 minuto |
+| `DELETE` | `/api/sesion` | — | `204` |
+| `GET` | `/api/partida/actual` | — | `{ partidaId }` o `404` |
+| `POST` | `/api/partidas` | `{ equipoA: { nombre, integrantes[] }, equipoB: {…}, multiplicadores?: number[] }` | `201 { partidaId }`. Solo staff. Usa las preguntas del CSV |
+| `GET` | `/salud` | — | `200 { estado: "ok" }` |
+| `GET` | `/ops/estado` | header `X-Ops-Clave` | `{ partidasActivas: [...] }` |
+| `POST` | `/ops/respaldo` | header `X-Ops-Clave` | `{ archivo }` (`VACUUM INTO`) |
+
+- Los PIN de staff y presentador se configuran en el servidor (`.env`: `PIN_STAFF`, `PIN_PRESENTADOR`). Nunca se muestran en el proyector.
+- El tablero no necesita PIN: solo recibe la vista del tablero, que no tiene nada secreto.
+
+## Hub SignalR `/hub/juego`
+
+### Cliente → servidor
+
+| Método | Argumentos | Devuelve |
+|---|---|---|
+| `Unirse` | `partidaId: string, rol: "Tablero" \| "Staff" \| "Presentador"` | La vista actual de ese rol. El rol se valida contra la cookie (el tablero no la necesita) |
+| `Enviar` | `SobreComando` | `ResultadoComando` |
+
+```ts
+interface SobreComando {
+  tipo: string;            // nombre del record C#: "MarcarPrimero", "Revelar", ...
+  commandId: string;       // uuid generado por la pantalla; se reintenta con el mismo
+  turnoId: number | null;  // el que traía la última vista
+  payload: object;         // { equipo: "A" } | { numero: 3 } | {}
+}
+interface ResultadoComando {
+  aceptado: boolean;
+  rechazo: { codigo: CodigoRechazo; mensaje: string } | null;
+  version: number;
+}
+```
+
+### Servidor → cliente
+
+| Evento | Payload |
+|---|---|
+| `Vista` | `{ tipo: "Tablero" \| "Staff" \| "Presentador", seq: number, payload: VistaTablero \| VistaStaff \| VistaPresentador }` |
+| `Aviso` | `{ tipo: "Deshacer" \| "Rechazado", texto: string }` (dura 3 s en pantalla, R-DSH-04) |
+
+- `seq` es propio de cada rol y crece de uno en uno. La pantalla ignora una vista con `seq` menor o igual al último.
+- Al reconectar, la pantalla vuelve a llamar `Unirse` y recibe la vista completa.
+
+## Comandos (versión Navidad)
+
+Todos los manda el **staff**, salvo `RelojVencido` (sistema). El presentador es solo lectura en Navidad.
+
+| Tipo | Payload | Fases | Reglas |
+|---|---|---|---|
+| `EmpezarPartida` | — | Preparando | R-PRE-03, R-PRG-02 |
+| `MarcarPrimero` | `{ equipo }` | CaraACara · EsperandoBoton, Desempate | R-CAC-01, D19 |
+| `OtraVez` | — | CaraACara, Desempate | R-CAC-02, R-CAC-11 |
+| `ResponderCara` | `{ numero: number \| null }` | CaraACara · Responde*, Desempate | R-CAC-03 a 06, 08 |
+| `RepetidaCara` | — | CaraACara · Responde* | R-CAC-07 |
+| `YaRepeti` | — | Control · EsperaYaRepeti | R-CTL-03 |
+| `Revelar` | `{ numero }` | Control · Respondiendo (o EsperaYaRepeti) | R-CTL-01, 08 |
+| `MarcarX` | — | Control | R-CTL-07 |
+| `MarcarRepetida` | — | Control | R-CTL-06 |
+| `DarMasTiempo` | — | Con reloj de turno o cara a cara | R-CTL-05, R-CAC-03 |
+| `ResponderRobo` | `{ numero: number \| null }` | Robo | R-ROB-01, 04, 05 |
+| `RepetidaRobo` | — | Robo | R-ROB-03 |
+| `AsignarControl` | `{ equipo }` | CaraACara · EligeControl (o cualquiera en modo manual) | R-CAC-09, R-GEN-04 |
+| `ElegirPregunta` | `{ preguntaId }` | PreguntasAgotadas | R-PRG-03 |
+| `LanzarMoneda` | — | Desempate · Sorteo | R-DES-03 |
+| `CambiarModoManual` | `{ activo }` | No terminal | R-GEN-04 |
+| `ConfirmarReparto` | `{ equipo?: "A" \| "B" }` | FinRonda | R-BAN-02 |
+| `RevelarRestantes` | — | FinRonda | R-BAN-03 |
+| `AjustarMarcador` | `{ equipo, puntos, motivo }` | FinRonda | R-BAN-04 |
+| `SiguienteRonda` | — | FinRonda (ya confirmado) | R-GEN-01 |
+| `Pausar` / `Reanudar` | — | No terminal | R-PAU-01 a 03, 05 |
+| `Deshacer` | — | Ronda abierta | R-DSH-01 a 04 |
+| `TerminarPartida` | — | No terminal | R-FIN-02 |
+| `RelojVencido` | `{ timerId, generacion }` | Con reloj | ADR 0004 |
+
+## Códigos de rechazo
+
+| Código | Cuándo | Qué muestra el staff |
+|---|---|---|
+| `NoPermitido` | Ese rol no puede mandar ese comando | — (no debería verse: el botón no existe) |
+| `EstadoInvalido` | No aplica en la fase actual | "Esa acción ya no aplica" |
+| `TurnoObsoleto` | El turno cambió mientras tocabas | "Esa acción ya no aplica" (componente Aviso · celular) |
+| `DatosInvalidos` | Número de respuesta inexistente, motivo vacío | "Revisa los datos" |
+| `PreguntasInsuficientes` | Faltan preguntas para empezar | "Faltan preguntas para empezar" |
+
+Un `commandId` repetido no es error: devuelve el mismo resultado que la primera vez.
+
+## Vistas
+
+Ver `src/Domain/Vistas.cs`. Lo esencial:
+
+- `VistaTablero.casillas[i].texto` y `.puntos` son **null** si la casilla no está revelada. Al cerrar la ronda se revelan las restantes con su texto, y el tablero las muestra como "valen 0" (R-BAN-03).
+- `VistaTablero.pregunta` es null en el cara a cara hasta que el staff marca quién ganó el botón.
+- `VistaStaff.comandosPermitidos` dice qué botones mostrar. La pantalla no decide reglas.
+- `VistaPresentador.guion` es el texto "Di esto" del momento.
+
+## Decisiones de esta versión (respuestas a dudas de los ADR)
+
+| Duda | Decisión |
+|---|---|
+| ¿El presentador puede deshacer en Navidad? | No. En Navidad es solo lectura; el dueño del control siempre es el staff |
+| ¿Cuánto se recuerdan los `commandId`? | Toda la partida (están en el log) |
+| ¿Qué ve el tablero al cerrar una ronda con casillas sin revelar? | Se revelan con su texto y se marcan como "valen 0" (R-BAN-03) |
+| ¿"Otra vez" cuenta como ciclo del tope de 3 (R-CAC-09)? | No. Solo cuenta un ciclo en el que respondieron los dos |
+| ¿Dónde ve el staff su PIN? | Se configura en el `.env` del servidor; Gilberto se lo da al staff en persona |
+| ¿Cómo se protege `/ops/*`? | Header `X-Ops-Clave` con el valor de `OPS_CLAVE` del `.env` |
+| Rate limit del PIN | 5 intentos por minuto por conexión; el sexto devuelve `429` |
+| ¿El presentador necesita PIN? | Sí: su vista trae todas las respuestas |
+| Privacidad en Navidad | No se guardan datos del público (no hay encuesta). Solo nombres de equipos e integrantes que pone el staff |
+| Respaldos `VACUUM INTO` | En `/data/respaldos`, se guardan los últimos 10 |

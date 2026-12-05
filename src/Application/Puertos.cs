@@ -1,0 +1,67 @@
+using CienChamacos.Domain;
+
+namespace CienChamacos.Application;
+
+/// <summary>Log append-only de eventos por partida (ADR 0003, 0006). Se guarda ANTES de publicar.</summary>
+public interface ILogDeEventos
+{
+    Task CrearPartidaAsync(string partidaId, ConfigPartida config, IReadOnlyList<Pregunta> preguntas, CancellationToken ct);
+
+    /// <summary>Agrega eventos en una transacción. <paramref name="versionEsperada"/> protege contra escrituras dobles.</summary>
+    Task AgregarAsync(string partidaId, long versionEsperada, IReadOnlyList<EventoJuego> eventos, CancellationToken ct);
+
+    /// <summary>Configuración, preguntas y todos los eventos, en orden.</summary>
+    Task<PartidaGuardada?> LeerAsync(string partidaId, CancellationToken ct);
+
+    /// <summary>Partidas no terminales (para recuperar tras reiniciar y para /ops/estado).</summary>
+    Task<IReadOnlyList<string>> PartidasActivasAsync(CancellationToken ct);
+
+    /// <summary>Si este commandId ya se procesó en la partida (idempotencia, ADR 0010).</summary>
+    Task<bool> ComandoYaProcesadoAsync(string partidaId, Guid commandId, CancellationToken ct);
+}
+
+public sealed record PartidaGuardada(string PartidaId, ConfigPartida Config, IReadOnlyList<Pregunta> Preguntas, IReadOnlyList<EventoJuego> Eventos);
+
+/// <summary>Programa relojes con TimeProvider. Al vencer encola <see cref="RelojVencido"/> en la partida (ADR 0004).</summary>
+public interface IProgramadorDeRelojes
+{
+    void Aplicar(string partidaId, IReadOnlyList<OrdenReloj> ordenes);
+
+    void CancelarTodos(string partidaId);
+}
+
+/// <summary>Manda la vista nueva a cada rol conectado (lo implementa el hub de SignalR).</summary>
+public interface IPublicadorDeVistas
+{
+    Task PublicarAsync(string partidaId, EstadoPartida estado, CancellationToken ct);
+}
+
+/// <summary>Preguntas de la versión Navidad: un CSV en el servidor.</summary>
+public interface IFuenteDePreguntas
+{
+    Task<IReadOnlyList<Pregunta>> CargarAsync(CancellationToken ct);
+}
+
+/// <summary>Resultado de enviar un comando a una partida.</summary>
+public sealed record ResultadoComando(bool Aceptado, Rechazo? Rechazo, long Version)
+{
+    public static ResultadoComando Ok(long version) => new(true, null, version);
+
+    public static ResultadoComando No(Rechazo rechazo, long version) => new(false, rechazo, version);
+}
+
+/// <summary>
+/// Punto de entrada de la aplicación. Cada partida tiene un actor: un Channel que procesa
+/// sus comandos de uno en uno (ADR 0002). Orden: idempotencia → Decidir → guardar → relojes → publicar.
+/// </summary>
+public interface IServicioDePartidas
+{
+    Task<string> CrearAsync(ConfigPartida config, CancellationToken ct);
+
+    Task<ResultadoComando> EnviarAsync(string partidaId, Comando comando, CancellationToken ct);
+
+    Task<EstadoPartida?> EstadoAsync(string partidaId, CancellationToken ct);
+
+    /// <summary>Al arrancar: reconstruye las partidas activas y las deja en pausa recuperada (R-PAU-05).</summary>
+    Task RecuperarAsync(CancellationToken ct);
+}

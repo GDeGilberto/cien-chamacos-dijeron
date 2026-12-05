@@ -1,0 +1,922 @@
+# Reglas del juego
+
+Fuente de verdad del comportamiento. Si el código, una prueba o Figma dicen otra cosa, gana este documento y se abre un issue `desync`.
+
+- Cada regla tiene un ID (`R-CAC-05`). El mismo ID va en pruebas, issues, Figma y [contratos](06-contratos.md).
+- Las reglas de la **versión Navidad** tienen escenario Dado/Cuando/Entonces (Given/When/Then) con números. Las demás tienen solo enunciado y se detallan en la F1.
+- Términos: ver el [glosario](glosario.md). Pruebas: ver [10-pruebas.md](10-pruebas.md).
+
+## 1. Actores y comandos
+
+En Navidad **solo el staff manda comandos de juego**. Es el único dueño del control (R-GEN-03).
+
+| Actor | Qué manda | Qué recibe |
+|---|---|---|
+| Staff (celular) | Todos los comandos de juego | Su vista, con las respuestas ocultas |
+| Presentador (celular) | Nada: en Navidad es solo lectura del guion | Su vista y el guion |
+| Tablero (PC) | Nada: es solo pantalla ([ADR 0012](adr/0012-fuente-del-cara-a-cara.md)) | Su vista, **nunca** respuestas sin revelar |
+| Sistema (servidor) | `RelojVencido`, pausa automática, recuperación | — |
+
+Comandos (nombres de `src/Domain/Comandos.cs`). La partida se crea antes por REST (`POST /api/partidas`, D-01).
+
+| Comando | Para qué | Reglas |
+|---|---|---|
+| `CambiarModoManual(activo)` | Activa o quita el modo manual sin relojes | R-GEN-04 |
+| `EmpezarPartida` | Reserva preguntas y presenta a los equipos | R-PRE-03, R-PRG-02 |
+| `SiguienteRonda` | Abre la siguiente ronda, el desempate o el final | R-GEN-01, R-FIN-01 |
+| `MarcarPrimero(equipo)` | Qué equipo ganó el botón | R-CAC-01 |
+| `OtraVez` | Repetir el duelo (no se vio quién fue, o reiniciar botones) | R-CAC-02, R-CAC-11 |
+| `ResponderCara(numero?)` | Respuesta en cara a cara o desempate; `null` = "No está" | R-CAC-04 a 08 |
+| `RepetidaCara` | El rival dijo una ya revelada | R-CAC-07 |
+| `AsignarControl(equipo)` | El staff elige el control tras el 2.º tope | R-CAC-09 |
+| `ElegirPregunta(id)` | Elegir pregunta a mano si se agotaron | R-PRG-03 |
+| `YaRepeti` | Arranca los 5 s del turno | R-CTL-03 |
+| `Revelar(numero)` | Acierto en un turno | R-CTL-01, R-CTL-08 |
+| `MarcarX` | Error en un turno | R-CTL-04, R-CTL-07 |
+| `MarcarRepetida` | Repetida en un turno | R-CTL-06 |
+| `DarMasTiempo` | +5 s, una vez | R-CAC-03, R-CTL-05 |
+| `ResponderRobo(numero?)` | La única respuesta del robo; `null` = falló | R-ROB-04, R-ROB-05 |
+| `RepetidaRobo` | Repetida en el robo | R-ROB-03 |
+| `ConfirmarReparto(equipo?)` | Confirma o corrige quién se lleva el banco | R-BAN-02 |
+| `RevelarRestantes` | Muestra lo que no salió | R-BAN-03 |
+| `AjustarMarcador(equipo, puntos, motivo)` | Corrige un reparto ya confirmado | R-BAN-04 |
+| `LanzarMoneda` | Sorteo del desempate | R-DES-03 |
+| `Pausar`, `Reanudar` | Pausa operativa y salida de cualquier pausa | R-PAU-01 a 05 |
+| `Deshacer` | Revierte la última acción del dueño | R-DSH-01 a 04 |
+| `TerminarPartida` | Termina a la mitad | R-FIN-02 |
+| `RelojVencido(timerId, generacion)` | Lo encola el servidor | [ADR 0004](adr/0004-relojes-en-el-servidor.md) |
+
+Rechazos (`CodigoRechazo`): `NoPermitido`, `EstadoInvalido`, `TurnoObsoleto`, `DatosInvalidos`, `PreguntasInsuficientes`. Un rechazo no cambia nada del estado.
+
+Relojes: **R5** (5 s de una respuesta en cara a cara o turno) y **R10** (10 s del robo). Viven en el servidor ([ADR 0004](adr/0004-relojes-en-el-servidor.md)).
+
+## 2. Índice de reglas
+
+Las ❓ del plan quedaron cerradas por D18 (preguntas 8 a 15) y R-CAC-01/02 cambiaron por D19. La columna "Navidad" dice si entra el 24 dic.
+
+### General (R-GEN)
+
+| ID | Regla | Navidad |
+|---|---|---|
+| R-GEN-01 | Dos equipos. Rondas y multiplicadores configurables; por defecto 4 rondas ×1, ×1, ×2, ×3 | Sí |
+| R-GEN-02 | Conducen 1 o 2 personas. En Navidad el presentador es solo lectura | Sí |
+| R-GEN-03 | Un solo dueño del control. Cada comando lleva `commandId`, época y `turnoId`/`faseId` | Sí |
+
+### Preparación (R-PRE)
+
+| ID | Regla | Navidad |
+|---|---|---|
+| R-PRE-01 | La configuración se hace en el admin. En Navidad no hay admin web: entra por archivo (ver [Dudas](#dudas-abiertas), D-01) | Parcial |
+| R-PRE-02 | PIN por rol de 4 dígitos; 5 fallos queman el QR | Parcial (ver [08-seguridad.md](08-seguridad.md)) |
+| R-PRE-03 | EMPEZAR exige staff conectado y preguntas suficientes: rondas + 2 de reemplazo + 1 de desempate (+5 si hay ronda de dinero). *Resuelta por D18, pregunta 15* | Sí |
+
+### Preguntas (R-PRG)
+
+| ID | Regla | Navidad |
+|---|---|---|
+| R-PRG-01 | Entre 3 y 8 respuestas por pregunta, numeradas 1..N de más a menos puntos | Sí |
+| R-PRG-02 | Solo se juegan preguntas revisadas. Se apartan al EMPEZAR y ninguna se repite en la partida. *Resuelta por D18, pregunta 15* | Sí |
+| R-PRG-03 | Si se agotan las preguntas: pausa y elección manual. El banco se libera solo entre partidas | Sí |
+
+### Cara a cara (R-CAC)
+
+| ID | Regla | Navidad |
+|---|---|---|
+| R-CAC-01 | Quien gana el botón contesta primero. Los capitanes lo ganan en físico y **el staff marca qué equipo fue** (D19) | Sí |
+| R-CAC-02 | Si el staff no sabe quién fue primero, toca "Otra vez" y se repite el duelo con la misma pregunta. Sin ventana de 150 ms ni pantalla de empate (D19) | Sí |
+| R-CAC-03 | Cada respuesta tiene un R5, con "Dar más tiempo" (+5 s) una vez. Al vencer, el staff recibe aviso; nada se decide solo | Sí |
+| R-CAC-04 | Atajo: si el primero da la respuesta #1, el control es suyo y el rival no contesta | Sí |
+| R-CAC-05 | Si el primero no dio la #1, contesta el rival y gana el control la de más puntos | Sí |
+| R-CAC-06 | Si el primero falla y el rival acierta, el control es del rival | Sí |
+| R-CAC-07 | Si el rival dice una respuesta ya revelada (Repetida), contesta otra vez con sus 5 s. *Resuelta por D18, pregunta 10* | Sí |
+| R-CAC-08 | Si fallan los dos, se repite con la misma pregunta y la siguiente pareja. El primer cara a cara lo juegan los capitanes y luego siguen los de la fila de cada equipo. *Resuelta por D18, pregunta 9* | Sí |
+| R-CAC-09 | Al llegar al tope de 3 ciclos, pregunta de reemplazo; la segunda vez, el staff elige | Sí |
+| R-CAC-10 | Los aciertos del cara a cara suman al banco; los fallos no cuentan como X | Sí |
+| R-CAC-11 | Reiniciar botones (en Navidad es el mismo comando `OtraVez`) | Sí |
+| R-CAC-12 | El equipo con el control juega; no puede pasar | Sí |
+
+### Turnos del equipo con el control (R-CTL)
+
+| ID | Regla | Navidad |
+|---|---|---|
+| R-CTL-01 | Rotación por equipo, continua entre rondas | Sí |
+| R-CTL-02 | Equipos de 1 persona o sin integrantes registrados | Sí |
+| R-CTL-03 | Corren 5 s desde "Ya repetí" | Sí |
+| R-CTL-04 | El aviso por tiempo no marca la X solo | Sí |
+| R-CTL-05 | "Dar más tiempo" una vez por turno | Sí |
+| R-CTL-06 | Repetida: no hay X y responde otra vez | Sí |
+| R-CTL-07 | Con 3 X, robo | Sí |
+| R-CTL-08 | Con todas reveladas, el banco es del equipo en control | Sí |
+
+### Robo (R-ROB)
+
+| ID | Regla | Navidad |
+|---|---|---|
+| R-ROB-01 | Una sola respuesta en 10 s | Sí |
+| R-ROB-02 | Sin R5; al vencer el R10, el staff recibe aviso | Sí |
+| R-ROB-03 | Una respuesta ya revelada cuenta como Repetida | Sí |
+| R-ROB-04 | Si aciertan, la respuesta robada suma al banco y el banco es suyo | Sí |
+| R-ROB-05 | Si fallan, el banco es del equipo en control | Sí |
+
+### Banco (R-BAN)
+
+| ID | Regla | Navidad |
+|---|---|---|
+| R-BAN-01 | Banco = suma de reveladas × multiplicador. Lo calcula el servidor | Sí |
+| R-BAN-02 | El staff confirma o corrige el reparto | Sí |
+| R-BAN-03 | Las reveladas al cerrar valen 0 | Sí |
+| R-BAN-04 | Ajuste de marcador con motivo, en el log, solo en el fin de ronda (o desde el admin, después de Navidad). *Resuelta por D18, pregunta 13* | Sí |
+
+### Desempate (R-DES)
+
+| ID | Regla | Navidad |
+|---|---|---|
+| R-DES-01 | Un cara a cara con pregunta nueva (la reservada de desempate) | Sí |
+| R-DES-02 | Solo decide quién gana, sin sumar puntos | Sí |
+| R-DES-03 | Sin acierto, otra pregunta; máximo 2 preguntas y luego sorteo con moneda animada. *Resuelta por D18, pregunta 14* | Sí |
+
+### Ronda de dinero (R-DIN) — después de Navidad (F3)
+
+| ID | Regla |
+|---|---|
+| R-DIN-01 | Es opcional y no cambia al ganador |
+| R-DIN-02 | Juegan 2 integrantes; en un equipo de 1, la misma persona |
+| R-DIN-03 | 5 preguntas, 20 s y 25 s, meta de 200 |
+| R-DIN-04 | "No está" vale 0 |
+| R-DIN-05 | El jugador 2 no puede repetir: si lo hace, 0 y sigue en la misma pregunta |
+| R-DIN-06 | Se puede pasar y volver; las pasadas valen 0 |
+| R-DIN-07 | Al vencer el tiempo: 0 salvo la gracia de 1.5 s. Termina antes si ya contestó las 5 |
+| R-DIN-08 | El premio es texto libre |
+
+### Pausa (R-PAU)
+
+| ID | Regla | Navidad |
+|---|---|---|
+| R-PAU-01 | Pausa operativa (la pone el dueño) y pausa del sistema (automática o de recuperación, la quita el staff) | Sí |
+| R-PAU-02 | Al reanudar: un turno vuelve a esperar "Ya repetí"; el robo sigue con lo que quedaba, con mínimo 5 s. *Resuelta por D18, pregunta 11* | Sí |
+| R-PAU-03 | En pausa no hay botones de juego ni Deshacer | Sí |
+| R-PAU-04 | Pausa automática si se caen todos los que conducen. En Navidad basta con que se caiga el staff (no hay traspaso) | Sí |
+| R-PAU-05 | Pausa recuperada tras un reinicio; ningún reloj se dispara solo | Sí |
+
+### Deshacer (R-DSH)
+
+| ID | Regla | Navidad |
+|---|---|---|
+| R-DSH-01 | Solo la última acción del dueño, en la ronda abierta. El presentador como dueño también puede (aplica cuando haya traspaso). *Resuelta por D18, pregunta 12* | Sí |
+| R-DSH-02 | Nunca después de un evento de reloj ni de un reparto confirmado | Sí |
+| R-DSH-03 | Cancela los relojes que esa acción inició | Sí |
+| R-DSH-04 | Aviso de 3 s en las tres pantallas, sin rehacer | Sí |
+
+### Traspaso de control (R-TRA) — después de Navidad (F1)
+
+| ID | Regla |
+|---|---|
+| R-TRA-01 | Gracia de 10 s antes de pasar el control al presentador |
+| R-TRA-02 | El presentador con controles no puede terminar la partida |
+| R-TRA-03 | Lo pendiente pasa intacto |
+| R-TRA-04 | "Retomar" solo en un punto seguro: esperando "Ya repetí", botones abiertos, fin de ronda o entre jugadores de la ronda de dinero. Nunca con un reloj o aviso pendiente. *Resuelta por D18, pregunta 8* |
+| R-TRA-05 | Los comandos del ex dueño se rechazan |
+
+### Final (R-FIN)
+
+| ID | Regla | Navidad |
+|---|---|---|
+| R-FIN-01 | Gana quien tenga más puntos; con empate, desempate | Sí |
+| R-FIN-02 | Terminar a la mitad deja la partida "Abandonada", fuera del ranking | Sí |
+| R-FIN-03 | "Qué sigue" y ranking del evento | No (F3) |
+
+## 3. Partida de ejemplo
+
+Todos los escenarios parten de esto, salvo que digan otra cosa.
+
+- **Equipo A, Los Tamaleros:** Luis (capitán), Ana, Beto.
+- **Equipo B, Las Pozoleras:** Carmen (capitana), Diana, Elena.
+- Conducen 2: staff y presentador (solo lectura).
+- 4 rondas, multiplicadores ×1, ×1, ×2, ×3.
+- Banco de preguntas: P1 a P7, todas revisadas. Al EMPEZAR se reservan P1–P4 (rondas), P5–P6 (reemplazo) y P7 (desempate).
+- **P1:** "Nombra algo que se come en una posada mexicana".
+
+| # | Respuesta | Puntos |
+|---|---|---|
+| 1 | TAMALES | 30 |
+| 2 | PONCHE | 24 |
+| 3 | BUÑUELOS | 16 |
+| 4 | POZOLE | 12 |
+| 5 | BOLO/AGUINALDO | 10 |
+| 6 | ROMERITOS | 8 |
+
+- Por defecto: ronda 1 (×1) con P1, marcador A 0 – B 0, banco 0, X 0. Los comandos los manda el staff con `commandId` nuevo, época vigente y `turnoId` vigente. `t` es el tiempo del `FakeTimeProvider` en segundos.
+
+## 4. Escenarios de la versión Navidad
+
+Cada viñeta "Entonces" es una aserción. Lo que no se menciona no cambia.
+
+### R-GEN-01 · Rondas y multiplicadores
+
+- **Dado** la configuración por defecto y la ronda 3 (×2) con A en control y banco 0
+- **Cuando** el staff manda `Revelar(1)` (TAMALES)
+- **Entonces** banco = 60 (30 × 2).
+
+- **Dado** una configuración de 3 rondas con ×1, ×2, ×3 y el reparto de la ronda 3 confirmado con marcador A 150 – B 90
+- **Cuando** el staff manda `SiguienteRonda`
+- **Entonces** no se abre una ronda 4: la partida pasa a `Terminada` con ganador A (R-FIN-01).
+
+### R-GEN-02 · Quién conduce
+
+- **Dado** conducen 1 y solo el staff está conectado (sin presentador)
+- **Cuando** el staff manda `EmpezarPartida`
+- **Entonces** se acepta.
+
+- **Dado** conducen 2 y el presentador conectado, en `Control`
+- **Cuando** el presentador manda `Revelar(2)`
+- **Entonces** rechazo `NoPermitido`; PONCHE sigue oculta y el banco no cambia.
+
+### R-GEN-03 · Un dueño, `commandId`, época y `turnoId`
+
+- **Dado** `Control` de A con R5 corriendo y X 0
+- **Cuando** llegan dos `MarcarX` con el mismo `commandId`
+- **Entonces** X = 1 (una sola), y la segunda respuesta es idéntica a la primera.
+
+- **Dado** el `turnoId` vigente es 42
+- **Cuando** el staff manda `MarcarX` con `turnoId` 41
+- **Entonces** rechazo `TurnoObsoleto`; X no cambia.
+
+- **Dado** cualquier estado de juego
+- **Cuando** el tablero manda `MarcarPrimero(A)`
+- **Entonces** rechazo `NoPermitido`.
+
+- **Dado** un comando con una época distinta a la vigente
+- **Cuando** llega
+- **Entonces** se rechaza y no cambia nada (código en `06-contratos.md`).
+
+- **Dado** un R5 cancelado (generación 3) y uno nuevo (generación 4)
+- **Cuando** llega `RelojVencido(R5, 3)`
+- **Entonces** se descarta: no hay aviso ni cambio de estado.
+
+### R-PRE-03 · Requisitos para EMPEZAR
+
+- **Dado** staff conectado y solo 6 preguntas revisadas
+- **Cuando** el staff manda `EmpezarPartida`
+- **Entonces** rechazo `PreguntasInsuficientes` (hacen falta 4 + 2 + 1 = 7); la partida sigue en `Emparejando`.
+
+- **Dado** staff conectado y 9 preguntas revisadas (P1–P9)
+- **Cuando** el staff manda `EmpezarPartida`
+- **Entonces** se reservan 7: 4 de ronda, 2 de reemplazo y 1 de desempate; P8 y P9 quedan libres; estado `Reglas`; ronda 0; marcador 0 – 0.
+
+### R-PRG-01 · 3 a 8 respuestas
+
+- **Dado** un CSV con P1 (6 respuestas), una pregunta con 2 y otra con 9
+- **Cuando** se carga
+- **Entonces** P1 se acepta con números 1..6 ordenados por puntos (TAMALES = 1, ROMERITOS = 6); las otras dos se rechazan con `DatosInvalidos` indicando la línea.
+
+### R-PRG-02 · Revisadas y sin repetir
+
+- **Dado** 6 preguntas revisadas y P8 sin revisar
+- **Cuando** el staff manda `EmpezarPartida`
+- **Entonces** rechazo `PreguntasInsuficientes`: P8 no cuenta.
+
+- **Dado** P1 jugada en la ronda 1 y la ronda 2 en tope de ciclos (R-CAC-09)
+- **Cuando** se pide pregunta de reemplazo
+- **Entonces** sale P5, nunca P1 ni otra ya usada en la partida.
+
+### R-PRG-03 · Preguntas agotadas
+
+- **Dado** ronda 3, P5 y P6 ya usadas como reemplazo, y P3 llega al tope de 3 ciclos por primera vez en la ronda
+- **Cuando** fallan los dos del ciclo 3
+- **Entonces** estado `PreguntasAgotadas` (pausa, sin relojes); el staff ve las revisadas no usadas en la partida (P8, P9).
+
+- **Dado** `PreguntasAgotadas`
+- **Cuando** el staff manda `ElegirPregunta(P8)`
+- **Entonces** cara a cara con P8, ciclo 1, `BotonesAbiertos`; P8 queda usada en esta partida.
+
+- **Dado** la partida terminó (o se abandonó) con P1–P8 usadas
+- **Cuando** se crea otra partida
+- **Entonces** P1–P9 vuelven a estar disponibles.
+
+### R-CAC-01 · El staff marca quién fue primero
+
+- **Dado** `BotonesAbiertos`, ciclo 1, pareja Luis vs Carmen, pregunta oculta en el tablero
+- **Cuando** el staff manda `MarcarPrimero(A)` en `t = 0`
+- **Entonces** estado `Responde1` de A (Luis); el tablero revela la pregunta e ilumina a A; arranca R5 (vence en `t = 5`); sube el `turnoId`.
+
+### R-CAC-02 · "Otra vez"
+
+- **Dado** `BotonesAbiertos`, ciclo 1, Luis vs Carmen
+- **Cuando** el staff manda `OtraVez`
+- **Entonces** sigue `BotonesAbiertos` con P1, ciclo 1 y la misma pareja; banco 0, X 0, sin reloj; el tablero muestra "¡Otra vez!".
+
+### R-CAC-03 · R5 del cara a cara
+
+- **Dado** `MarcarPrimero(A)` en `t = 0`
+- **Cuando** el tiempo llega a `t = 5`
+- **Entonces** `RelojVencido` → el staff recibe el aviso "No está / Dar más tiempo"; el estado sigue en `Responde1` de A; nada se decide solo.
+
+- **Dado** ese aviso en `t = 5`
+- **Cuando** el staff manda `DarMasTiempo` en `t = 6`
+- **Entonces** nuevo R5 que vence en `t = 11`.
+
+- **Dado** ya se usó `DarMasTiempo` en esa respuesta y volvió a vencer
+- **Cuando** el staff manda `DarMasTiempo`
+- **Entonces** rechazo `EstadoInvalido`.
+
+### R-CAC-04 · Atajo de la #1
+
+- **Dado** `Responde1` de A
+- **Cuando** el staff manda `ResponderCara(1)` (TAMALES)
+- **Entonces** TAMALES revelada; banco 30; control A; B no contesta; R5 cancelado; estado `Control` / `EsperaYaRepeti`.
+
+### R-CAC-05 · Contesta el rival y gana la de más puntos
+
+- **Dado** `Responde1` de A
+- **Cuando** el staff manda `ResponderCara(3)` (BUÑUELOS)
+- **Entonces** banco 16; estado `Responde2` de B (Carmen); R5 nuevo para B.
+
+- **Dado** lo anterior
+- **Cuando** el staff manda `ResponderCara(2)` (PONCHE)
+- **Entonces** banco 40; control B (24 > 16); estado `Control` de B.
+
+- Variante: B dice POZOLE → banco 28, control A (16 > 12).
+- Variante: B "No está" (`ResponderCara(null)`) → banco 16, control A; X sigue en 0.
+
+### R-CAC-06 · Falla el primero, acierta el rival
+
+- **Dado** `Responde1` de A
+- **Cuando** el staff manda `ResponderCara(null)` y luego `ResponderCara(6)` (ROMERITOS) para B
+- **Entonces** banco 8; control B; X 0.
+
+### R-CAC-07 · Repetida del rival
+
+- **Dado** A reveló BUÑUELOS (banco 16) y `Responde2` de B con R5 en 2 s restantes
+- **Cuando** el staff manda `RepetidaCara` (Carmen dijo BUÑUELOS)
+- **Entonces** banco 16; X 0; sigue `Responde2` de B; R5 reinicia en 5 s con nueva generación (ver D-04).
+
+### R-CAC-08 · Fallan los dos
+
+- **Dado** ciclo 1 (Luis vs Carmen), A "No está" y `Responde2` de B
+- **Cuando** el staff manda `ResponderCara(null)`
+- **Entonces** ciclo 2; `BotonesAbiertos` con P1; pareja Ana vs Diana; banco 0; X 0; sin reloj.
+
+- **Dado** el ciclo 3 lo jugaron Beto vs Elena
+- **Cuando** toca la siguiente pareja (en otra ronda o tras un reemplazo)
+- **Entonces** vuelven los capitanes: Luis vs Carmen.
+
+### R-CAC-09 · Tope de 3 ciclos
+
+- **Dado** ronda 1, ciclo 3 con P1, primera vez que se llega al tope en la ronda
+- **Cuando** fallan los dos
+- **Entonces** P1 queda usada y descartada; entra P5 (reemplazo); ciclo 1; `BotonesAbiertos`; banco 0.
+
+- **Dado** ronda 1 con P5, ciclo 3, segunda vez en la ronda
+- **Cuando** fallan los dos
+- **Entonces** estado `EligeControl`; sin reloj.
+
+- **Dado** `EligeControl`
+- **Cuando** el staff manda `AsignarControl(B)`
+- **Entonces** control B; banco 0; estado `Control` / `EsperaYaRepeti`.
+
+### R-CAC-10 · Aciertos al banco, fallos sin X
+
+- **Dado** ronda 3 (×2), A dijo BUÑUELOS y B dijo PONCHE
+- **Cuando** se resuelve el cara a cara
+- **Entonces** banco 80 ((16 + 24) × 2); X 0.
+
+- **Dado** A "No está" en el cara a cara
+- **Entonces** X sigue en 0.
+
+### R-CAC-11 · Reiniciar botones
+
+- **Dado** el staff marcó A por error: `Responde1` de A, R5 corriendo, nada resuelto
+- **Cuando** el staff mantiene pulsado "reiniciar" (`OtraVez`)
+- **Entonces** R5 cancelado; `BotonesAbiertos`; mismo ciclo y misma pareja.
+
+- **Dado** A ya contestó (BUÑUELOS revelada)
+- **Cuando** el staff manda `OtraVez`
+- **Entonces** rechazo `EstadoInvalido`.
+
+### R-CAC-12 · El que gana el control juega
+
+- **Dado** B ganó el control
+- **Entonces** estado `Control` de B en `EsperaYaRepeti`; no existe comando para pasar.
+
+### R-CTL-01 · Rotación continua
+
+- **Dado** ronda 1, `Control` de A, siguiente jugador de A = Luis
+- **Cuando** Luis acierta (`Revelar`), Ana recibe X (`MarcarX`) y Beto acierta
+- **Entonces** los turnos son Luis → Ana → Beto → Luis; el puntero avanza solo con `Revelar` o `MarcarX`.
+
+- **Dado** la ronda 1 terminó con el puntero de A en Ana
+- **Cuando** A vuelve a tener el control en la ronda 3
+- **Entonces** el primer turno es de Ana.
+
+### R-CTL-02 · Equipos de 1 o sin integrantes
+
+- **Dado** A con integrantes [Luis]
+- **Entonces** todos los turnos de A son de Luis.
+
+- **Dado** A sin integrantes registrados
+- **Entonces** el tablero dice "Responde: Los Tamaleros", sin nombre de jugador.
+
+### R-CTL-03 · 5 s desde "Ya repetí"
+
+- **Dado** `EsperaYaRepeti` de Ana
+- **Cuando** pasan 60 s sin comandos
+- **Entonces** no hay reloj ni aviso.
+
+- **Dado** `EsperaYaRepeti` de Ana
+- **Cuando** el staff manda `YaRepeti` en `t = 0`
+- **Entonces** `Reloj5s`; R5 vence en `t = 5`.
+
+### R-CTL-04 · El aviso no marca la X solo
+
+- **Dado** `Reloj5s` de Ana con X 1
+- **Cuando** R5 vence
+- **Entonces** `AvisoTiempo`; X sigue en 1; el staff ve "Dar más tiempo" y "Sí, marcar X"; el tablero muestra 0:00.
+
+- **Dado** `AvisoTiempo`
+- **Cuando** el staff manda `MarcarX`
+- **Entonces** X = 2; turno de Beto en `EsperaYaRepeti`.
+
+- **Dado** `Reloj5s` con 3 s restantes
+- **Cuando** el staff manda `MarcarX`
+- **Entonces** se acepta (X antes del cero) y R5 se cancela.
+
+### R-CTL-05 · "Dar más tiempo" una vez por turno
+
+- **Dado** `AvisoTiempo` de Ana en `t = 5`
+- **Cuando** el staff manda `DarMasTiempo` en `t = 6`
+- **Entonces** `Reloj5s`; R5 vence en `t = 11`.
+
+- **Dado** volvió a vencer en el mismo turno
+- **Cuando** el staff manda `DarMasTiempo`
+- **Entonces** rechazo `EstadoInvalido`. En el turno de Beto vuelve a estar disponible.
+
+### R-CTL-06 · Repetida en un turno
+
+- **Dado** TAMALES revelada, `Reloj5s` de Ana con 2 s, X 1
+- **Cuando** el staff manda `MarcarRepetida` (Ana dijo TAMALES)
+- **Entonces** X 1; banco sin cambio; sigue el turno de Ana; R5 reinicia en 5 s.
+
+### R-CTL-07 · Tercera X, robo
+
+- **Dado** `Control` de A, banco 70 (TAMALES, PONCHE, BUÑUELOS), X 2, `Reloj5s` de Beto
+- **Cuando** el staff manda `MarcarX` en `t = 0`
+- **Entonces** X = 3; R5 cancelado; estado `Robo` de B; R10 vence en `t = 10`; banco 70.
+
+### R-CTL-08 · Todas reveladas
+
+- **Dado** `Control` de A, reveladas 1 a 5 (banco 92), X 2
+- **Cuando** el staff manda `Revelar(6)` (ROMERITOS)
+- **Entonces** banco 100; R5 cancelado; estado `FinRonda` / `PorConfirmar` con propuesta "A se lleva 100"; no hay robo.
+
+### R-ROB-01 · Una respuesta en 10 s
+
+- **Dado** `Robo` de B con R10 corriendo
+- **Cuando** el staff manda `ResponderRobo(4)` y luego otro `ResponderRobo(5)`
+- **Entonces** el primero se acepta; el segundo se rechaza con `EstadoInvalido` (ya es `FinRonda`).
+
+### R-ROB-02 · Sin R5; aviso al vencer
+
+- **Dado** `Robo` de B, R10 desde `t = 0`
+- **Cuando** llega `t = 10`
+- **Entonces** `AvisoRobo`: el staff ve "Acertó / Falló"; nada se decide solo; banco 70.
+
+- **Dado** `Robo` o `AvisoRobo`
+- **Cuando** el staff manda `DarMasTiempo` o `YaRepeti`
+- **Entonces** rechazo `EstadoInvalido`.
+
+### R-ROB-03 · Repetida en el robo
+
+- **Dado** banco 70 con TAMALES, PONCHE y BUÑUELOS reveladas; `Robo` con 6 s restantes
+- **Cuando** el staff manda `RepetidaRobo` (B dijo PONCHE)
+- **Entonces** sigue `Robo`; banco 70; la respuesta única no se gastó; R10 sigue con 6 s, no se reinicia (ver D-05).
+
+### R-ROB-04 · Robo acertado
+
+- **Dado** banco 70, `Robo` de B
+- **Cuando** el staff manda `ResponderRobo(4)` (POZOLE)
+- **Entonces** POZOLE revelada; banco 82; R10 cancelado; `FinRonda` con propuesta "B se lleva 82".
+
+- Variante en ronda 3 (×2): banco 140 → 164 con POZOLE.
+
+### R-ROB-05 · Robo fallado
+
+- **Dado** banco 70, `Robo` de B
+- **Cuando** el staff manda `ResponderRobo(null)`
+- **Entonces** banco 70; R10 cancelado; `FinRonda` con propuesta "A se lleva 70".
+
+### R-BAN-01 · El servidor calcula el banco
+
+- **Dado** ronda 4 (×3), `Control` de A
+- **Cuando** se revelan TAMALES y POZOLE
+- **Entonces** banco 126 ((30 + 12) × 3). Ningún comando trae el monto.
+
+### R-BAN-02 · Confirmar o corregir
+
+- **Dado** `FinRonda` / `PorConfirmar`, propuesta "A se lleva 70", marcador 0 – 0
+- **Cuando** el staff manda `ConfirmarReparto()`
+- **Entonces** marcador 70 – 0; banco 0; estado `Repartida`.
+
+- **Dado** la misma propuesta
+- **Cuando** el staff manda `ConfirmarReparto(B)`
+- **Entonces** marcador 0 – 70 (el monto no cambia).
+
+### R-BAN-03 · Lo que se revela al cerrar vale 0
+
+- **Dado** `Repartida` con marcador 70 – 0 y POZOLE, BOLO/AGUINALDO y ROMERITOS ocultas
+- **Cuando** el staff manda `RevelarRestantes`
+- **Entonces** el tablero las muestra; banco y marcador siguen en 0 y 70 – 0.
+
+### R-BAN-04 · Ajuste de marcador
+
+- **Dado** `Repartida`, marcador 70 – 0
+- **Cuando** el staff manda `AjustarMarcador(B, 10, "PONCHE se contó al equipo equivocado")`
+- **Entonces** marcador 70 – 10; el log guarda equipo, puntos y motivo.
+
+- Con motivo vacío → `DatosInvalidos`. En `Control`, `Robo` o `PorConfirmar` → `EstadoInvalido`.
+
+### R-DES-01 · Desempate con pregunta nueva
+
+- **Dado** ronda 4 repartida, marcador 200 – 200
+- **Cuando** el staff manda `SiguienteRonda`
+- **Entonces** estado `Desempate` con P7 (la reservada), ciclo 1, `BotonesAbiertos`.
+
+### R-DES-02 · Solo decide el ganador
+
+- **Dado** `Desempate` con P7, marcador 200 – 200
+- **Cuando** A dice BUÑUELOS (16) y B dice PONCHE (24)
+- **Entonces** gana B; marcador sigue 200 – 200; no hay banco ni turnos; estado `Terminada` con ganador B.
+
+- Con el atajo: si A dice la #1, gana A sin que B conteste.
+
+### R-DES-03 · Segunda pregunta y sorteo
+
+- **Dado** `Desempate` con P7 y fallan los dos en el ciclo 3
+- **Entonces** segunda pregunta de desempate, ciclo 1 (de dónde sale: ver D-14).
+
+- **Dado** la segunda pregunta también llega al tope
+- **Entonces** estado `Sorteo`.
+
+- **Dado** `Sorteo`
+- **Cuando** el staff manda `LanzarMoneda`
+- **Entonces** el servidor elige un equipo con la fuente de azar inyectada; el tablero anima la moneda; `Terminada` con ese ganador; marcador sin cambio.
+
+### R-PAU-01 · Pausa operativa y del sistema
+
+- **Dado** `Reloj5s` de Ana con 3 s restantes
+- **Cuando** el staff manda `Pausar`
+- **Entonces** `Pausada` (operativa); R5 congelado con 3 s guardados; el tablero muestra "Pausa".
+
+- **Dado** `PausaAutomatica` o `PausaRecuperada`
+- **Cuando** el presentador manda `Reanudar`
+- **Entonces** rechazo `NoPermitido`; solo el staff la quita.
+
+### R-PAU-02 · Relojes al reanudar
+
+- **Dado** `Pausada` con R5 de Ana congelado en 3 s
+- **Cuando** el staff manda `Reanudar` tras 60 s
+- **Entonces** `EsperaYaRepeti` de Ana; sin reloj; el uso de "Dar más tiempo" del turno se conserva.
+
+- **Dado** `Pausada` con R10 congelado en 7 s
+- **Cuando** el staff manda `Reanudar` en `t = 100`
+- **Entonces** `Robo`; R10 vence en `t = 107`.
+
+- **Dado** `Pausada` con R10 congelado en 2 s
+- **Cuando** el staff manda `Reanudar` en `t = 100`
+- **Entonces** R10 vence en `t = 105` (mínimo 5 s).
+
+- **Dado** `Pausada` en `Responde1` o `Responde2` del cara a cara con R5 corriendo
+- **Cuando** el staff manda `Reanudar`
+- **Entonces** R5 arranca de nuevo con 5 s completos (equivale a volver a esperar; ver D-03).
+
+- **Dado** `Pausada` con un aviso pendiente (`AvisoTiempo` o `AvisoRobo`)
+- **Cuando** el staff manda `Reanudar`
+- **Entonces** el aviso sigue igual, sin reloj (ver D-11).
+
+### R-PAU-03 · En pausa no hay botones
+
+- **Dado** cualquier pausa
+- **Cuando** el staff manda `Revelar`, `MarcarX`, `MarcarPrimero` o `Deshacer`
+- **Entonces** rechazo `EstadoInvalido`. Solo se aceptan `Reanudar` y `TerminarPartida`.
+
+### R-PAU-04 · Pausa automática (Navidad: se cae el staff)
+
+- **Dado** `Reloj5s` de Ana con 4 s, y el staff pierde la conexión en `t = 0`
+- **Cuando** llega el fin de la gracia (10 s propuestos, ver D-12) sin reconexión
+- **Entonces** `PausaAutomatica`; relojes congelados con lo que quedaba; el tablero muestra "Pausa: esperando al staff".
+
+- **Dado** `PausaAutomatica` y el staff se reconecta
+- **Entonces** sigue en pausa hasta que el staff manda `Reanudar` (aplica R-PAU-02).
+
+- **Dado** el staff se reconecta antes de la gracia
+- **Entonces** no hay pausa; si un reloj venció mientras tanto, su aviso ya está en la vista del staff.
+
+- Si se cae el presentador, no pasa nada: no conduce en Navidad.
+
+### R-PAU-05 · Pausa recuperada
+
+- **Dado** `Robo` con R10 que vence en `t = 7`, y el servidor se reinicia en `t = 0`
+- **Cuando** arranca y reconstruye la partida desde el log
+- **Entonces** `PausaRecuperada` en menos de 10 s; aunque avance el tiempo, no hay ningún `RelojVencido`.
+
+- **Dado** `PausaRecuperada` en `t = 12`
+- **Cuando** el staff manda `Reanudar`
+- **Entonces** R10 con lo que quedaba según la fecha límite (0 s), con mínimo 5 s → vence en `t = 17`.
+
+### R-DSH-01 · Solo la última acción, en la ronda abierta
+
+- **Dado** `Control` de A, banco 46 (TAMALES y BUÑUELOS), turno de Ana con R5 corriendo
+- **Cuando** el staff manda `Revelar(2)` (PONCHE) y luego `Deshacer`
+- **Entonces** PONCHE vuelve a estar oculta; banco 46; el puntero vuelve a Ana, en `AvisoTiempo` sin reloj (ver D-10).
+
+- **Dado** la ronda 2 acaba de abrirse con `SiguienteRonda`
+- **Cuando** el staff manda `Deshacer`
+- **Entonces** rechazo `EstadoInvalido`: la última acción es de una ronda cerrada.
+
+### R-DSH-02 · No después de un reloj ni de un reparto
+
+- **Dado** 3.ª X en `t = 0` y R10 venció en `t = 10` (`AvisoRobo`)
+- **Cuando** el staff manda `Deshacer`
+- **Entonces** rechazo `EstadoInvalido`.
+
+- **Dado** `Repartida`
+- **Cuando** el staff manda `Deshacer`
+- **Entonces** rechazo `EstadoInvalido`. Para corregir: `AjustarMarcador` (R-BAN-04).
+
+### R-DSH-03 · Cancela los relojes de la acción
+
+- **Dado** X 2, banco 70, el staff manda la 3.ª `MarcarX` en `t = 0` (R10 vence en `t = 10`)
+- **Cuando** el staff manda `Deshacer` en `t = 4`
+- **Entonces** X = 2; estado `Control` de A en `AvisoTiempo` de Beto; banco 70; R10 cancelado (generación nueva). Al avanzar a `t = 30` no hay efecto.
+
+### R-DSH-04 · Aviso de 3 s y sin rehacer
+
+- **Dado** se deshizo `Revelar(2)`
+- **Entonces** tablero, staff y presentador muestran "Se deshizo: Reveló PONCHE" durante 3 s; no existe comando para rehacer.
+
+- **Dado** el último comando aceptado fue un `Deshacer`
+- **Cuando** el staff manda otro `Deshacer`
+- **Entonces** rechazo `EstadoInvalido` (no se encadena; ver D-10).
+
+### R-FIN-01 · Gana el de más puntos
+
+- **Dado** ronda 4 repartida, marcador 250 – 236
+- **Cuando** el staff manda `SiguienteRonda`
+- **Entonces** `Terminada`, ganador A.
+
+- **Dado** marcador 200 – 200 → `Desempate` (R-DES-01).
+
+### R-FIN-02 · Terminar a la mitad
+
+- **Dado** ronda 2 en `Control`, marcador 70 – 40, R5 corriendo
+- **Cuando** el staff confirma `TerminarPartida`
+- **Entonces** `Abandonada`; marcador 70 – 40 guardado; sin ganador; R5 cancelado; fuera del ranking. Cualquier comando posterior → `EstadoInvalido`.
+
+- También se acepta desde cualquier pausa.
+
+## 5. Tablas de decisión
+
+### Cara a cara (y desempate)
+
+"P1" = puntos del primero; "P2" = del rival.
+
+| Primero | Rival | Resultado | Siguiente estado | Regla |
+|---|---|---|---|---|
+| Da la #1 | No contesta | Control del primero | `Control` | R-CAC-04 |
+| En tablero (P1), no #1 | En tablero, P2 > P1 | Control del rival | `Control` | R-CAC-05 |
+| En tablero (P1), no #1 | En tablero, P2 < P1 | Control del primero | `Control` | R-CAC-05 |
+| En tablero, no #1 | Repetida | El rival contesta otra vez, R5 reinicia | `Responde2` | R-CAC-07 |
+| En tablero, no #1 | No está | Control del primero | `Control` | R-CAC-05 |
+| No está | En tablero | Control del rival | `Control` | R-CAC-06 |
+| No está | No está, ciclo 1 o 2 | Ciclo +1, siguiente pareja, misma pregunta | `BotonesAbiertos` | R-CAC-08 |
+| No está | No está, ciclo 3, 1.ª vez en la ronda | Pregunta de reemplazo, ciclo 1 | `BotonesAbiertos` | R-CAC-09 |
+| No está | No está, ciclo 3, 2.ª vez en la ronda | El staff asigna el control | `EligeControl` | R-CAC-09 |
+| No está | No está, sin reemplazo disponible | Elección manual | `PreguntasAgotadas` | R-PRG-03 |
+
+En el desempate, "Control de X" = "X gana la partida" (R-DES-02), y el tope sigue R-DES-03 en lugar de R-CAC-09. Puntos iguales entre dos respuestas distintas: ver D-08.
+
+### Robo
+
+| Respuesta del equipo que roba | Banco | Propuesta de reparto | Regla |
+|---|---|---|---|
+| En tablero y oculta | Banco + puntos × multiplicador | Equipo que roba | R-ROB-04 |
+| Ya revelada | Sin cambio; contesta otra vez; R10 sigue | — (sigue `Robo`) | R-ROB-03 |
+| No está | Sin cambio | Equipo en control | R-ROB-05 |
+| No contestó y venció R10 | Sin cambio; aviso al staff | La decide el staff con `ResponderRobo` | R-ROB-02 |
+
+### Reparto del banco
+
+| Cómo terminó la ronda | Propuesta del servidor | Acción del staff | Efecto en el marcador | Regla |
+|---|---|---|---|---|
+| Todas reveladas con menos de 3 X | Equipo en control | `ConfirmarReparto()` | + banco al equipo en control | R-CTL-08, R-BAN-02 |
+| Robo acertado | Equipo que robó (banco + robada) | `ConfirmarReparto()` | + banco al que robó | R-ROB-04 |
+| Robo fallado | Equipo en control | `ConfirmarReparto()` | + banco al equipo en control | R-ROB-05 |
+| Cualquiera | La de arriba | `ConfirmarReparto(otro)` | + mismo banco al otro equipo | R-BAN-02 |
+| Ya repartida | — | `RevelarRestantes` | Ninguno | R-BAN-03 |
+| Ya repartida | — | `AjustarMarcador(eq, pts, motivo)` | + pts al equipo, con motivo en el log | R-BAN-04 |
+
+### Final
+
+| Situación al confirmar el último reparto y tocar `SiguienteRonda` | Resultado | Regla |
+|---|---|---|
+| A > B | `Terminada`, gana A | R-FIN-01 |
+| A = B | `Desempate` con la pregunta reservada | R-FIN-01, R-DES-01 |
+| Desempate resuelto en la 1.ª o 2.ª pregunta | `Terminada`, gana quien ganó el duelo; marcador igual | R-DES-02 |
+| Desempate: tope en la 2.ª pregunta | `Sorteo` → `LanzarMoneda` → `Terminada` | R-DES-03 |
+| `TerminarPartida` en cualquier momento antes | `Abandonada`, sin ganador | R-FIN-02 |
+
+## 6. Máquina de estados
+
+Aplica las correcciones de la sección 13 del plan y D19: sin empate de 150 ms. Cada flecha lleva su regla.
+
+**Deshacer** (R-DSH-01) regresa al estado anterior a la última acción. Si ese estado tenía un reloj corriendo, se vuelve a su subestado de aviso, sin reloj. Abajo solo se dibujan los casos del plan (`Robo → Control` y salir de `FinRonda` antes de confirmar).
+
+### 6.1 Partida
+
+```mermaid
+stateDiagram-v2
+    [*] --> Preparando
+    Preparando --> Emparejando : CargarConfiguracion · R-PRE-01
+    Emparejando --> Reglas : EmpezarPartida · R-PRE-03, R-PRG-02
+    Reglas --> Ronda : SiguienteRonda · R-GEN-01
+    Ronda --> Ronda : SiguienteRonda, quedan rondas · R-GEN-01
+    Ronda --> Terminada : SiguienteRonda, última ronda sin empate · R-FIN-01
+    Ronda --> Desempate : SiguienteRonda, última ronda con empate · R-FIN-01, R-DES-01
+    Desempate --> Terminada : hay ganador · R-DES-02, R-DES-03
+    Ronda --> PreguntasAgotadas : falta pregunta · R-PRG-03
+    Desempate --> PreguntasAgotadas : falta pregunta · R-PRG-03
+    PreguntasAgotadas --> Ronda : ElegirPregunta · R-PRG-03
+    PreguntasAgotadas --> Desempate : ElegirPregunta · R-PRG-03
+    Terminada --> [*]
+```
+
+### 6.2 Pausas y abandono
+
+`EstadoDeJuego` = `Reglas`, `Ronda`, `Desempate` o `PreguntasAgotadas`. Al reanudar se vuelve al mismo subestado, con R-PAU-02.
+
+```mermaid
+stateDiagram-v2
+    EstadoDeJuego --> Pausada : Pausar · R-PAU-01
+    Pausada --> EstadoDeJuego : Reanudar · R-PAU-02
+    EstadoDeJuego --> PausaAutomatica : staff sin conexión tras la gracia · R-PAU-04
+    PausaAutomatica --> EstadoDeJuego : Reanudar del staff · R-PAU-01, R-PAU-02
+    EstadoDeJuego --> PausaRecuperada : reinicio del servidor · R-PAU-05
+    PausaRecuperada --> EstadoDeJuego : Reanudar del staff · R-PAU-05, R-PAU-02
+    EstadoDeJuego --> Abandonada : TerminarPartida · R-FIN-02
+    Pausada --> Abandonada : TerminarPartida · R-FIN-02
+    PausaAutomatica --> Abandonada : TerminarPartida · R-FIN-02
+    PausaRecuperada --> Abandonada : TerminarPartida · R-FIN-02
+    Abandonada --> [*]
+```
+
+### 6.3 Ronda: cara a cara
+
+```mermaid
+stateDiagram-v2
+    [*] --> BotonesAbiertos
+    BotonesAbiertos --> BotonesAbiertos : OtraVez · R-CAC-02
+    BotonesAbiertos --> Responde1 : MarcarPrimero, arranca R5 · R-CAC-01, R-CAC-03
+    state Responde1 {
+        [*] --> R1Reloj
+        R1Reloj --> R1Aviso : RelojVencido · R-CAC-03
+        R1Aviso --> R1Reloj : DarMasTiempo, una vez · R-CAC-03
+    }
+    Responde1 --> BotonesAbiertos : OtraVez, reiniciar botones · R-CAC-11
+    Responde1 --> Control : ResponderCara la 1, atajo · R-CAC-04
+    Responde1 --> Responde2 : ResponderCara otra · R-CAC-05
+    Responde1 --> Responde2 : ResponderCara No está · R-CAC-05
+    state Responde2 {
+        [*] --> R2Reloj
+        R2Reloj --> R2Aviso : RelojVencido · R-CAC-03
+        R2Aviso --> R2Reloj : DarMasTiempo, una vez · R-CAC-03
+        R2Reloj --> R2Reloj : RepetidaCara · R-CAC-07
+        R2Aviso --> R2Reloj : RepetidaCara · R-CAC-07
+    }
+    Responde2 --> Control : ResponderCara, gana más puntos · R-CAC-05, R-CAC-06
+    Responde2 --> Control : No está y el primero acertó · R-CAC-05
+    Responde2 --> BotonesAbiertos : fallan los dos, ciclo 1 o 2 · R-CAC-08
+    Responde2 --> BotonesAbiertos : fallan los dos, ciclo 3, primera vez · R-CAC-09
+    Responde2 --> EligeControl : fallan los dos, ciclo 3, segunda vez · R-CAC-09
+    Responde2 --> PreguntasAgotadas : sin reemplazo · R-PRG-03
+    EligeControl --> Control : AsignarControl · R-CAC-09
+    PreguntasAgotadas --> BotonesAbiertos : ElegirPregunta · R-PRG-03
+    Control --> [*] : el equipo con control juega · R-CAC-12
+```
+
+### 6.4 Ronda: control, robo y fin de ronda
+
+```mermaid
+stateDiagram-v2
+    [*] --> Control : control ganado · R-CAC-12
+    state Control {
+        [*] --> EsperaYaRepeti
+        EsperaYaRepeti --> Reloj5s : YaRepeti · R-CTL-03
+        Reloj5s --> AvisoTiempo : RelojVencido · R-CTL-04
+        AvisoTiempo --> Reloj5s : DarMasTiempo, una vez por turno · R-CTL-05
+        Reloj5s --> Reloj5s : MarcarRepetida · R-CTL-06
+        AvisoTiempo --> Reloj5s : MarcarRepetida · R-CTL-06
+        Reloj5s --> EsperaYaRepeti : Revelar, quedan ocultas · R-CTL-01
+        AvisoTiempo --> EsperaYaRepeti : Revelar, quedan ocultas · R-CTL-01
+        Reloj5s --> EsperaYaRepeti : MarcarX 1 o 2 antes del cero · R-CTL-07
+        AvisoTiempo --> EsperaYaRepeti : MarcarX 1 o 2 · R-CTL-04
+    }
+    Control --> Robo : MarcarX tercera, arranca R10 · R-CTL-07, R-ROB-01
+    Control --> FinRonda : Revelar la última oculta · R-CTL-08
+    state Robo {
+        [*] --> Reloj10s
+        Reloj10s --> AvisoRobo : RelojVencido · R-ROB-02
+        Reloj10s --> Reloj10s : RepetidaRobo · R-ROB-03
+        AvisoRobo --> AvisoRobo : RepetidaRobo · R-ROB-03
+    }
+    Robo --> FinRonda : ResponderRobo acierto · R-ROB-04
+    Robo --> FinRonda : ResponderRobo No está · R-ROB-05
+    Robo --> Control : Deshacer la tercera X · R-DSH-01, R-DSH-03
+    state FinRonda {
+        [*] --> PorConfirmar
+        PorConfirmar --> Repartida : ConfirmarReparto · R-BAN-02
+        Repartida --> Repartida : RevelarRestantes · R-BAN-03
+        Repartida --> Repartida : AjustarMarcador · R-BAN-04
+    }
+    FinRonda --> Control : Deshacer antes de confirmar · R-DSH-01, R-DSH-02
+    FinRonda --> Robo : Deshacer antes de confirmar · R-DSH-01, R-DSH-02
+    FinRonda --> [*] : SiguienteRonda · R-GEN-01
+```
+
+### 6.5 Desempate
+
+Reutiliza el cara a cara de 6.3. Sale por `Resuelto` o por `Sorteo`.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Duelo1 : SiguienteRonda con empate · R-FIN-01, R-DES-01
+    state "Cara a cara con la pregunta de desempate" as Duelo1
+    state "Cara a cara con la 2.a pregunta" as Duelo2
+    Duelo1 --> Resuelto : alguien gana el duelo · R-DES-02
+    Duelo1 --> Duelo2 : tope de 3 ciclos · R-DES-03
+    Duelo2 --> Resuelto : alguien gana el duelo · R-DES-02
+    Duelo2 --> Sorteo : tope de 3 ciclos · R-DES-03
+    Sorteo --> Resuelto : LanzarMoneda · R-DES-03
+    Resuelto --> [*] : a Terminada · R-FIN-01
+```
+
+## 7. Modo manual (respaldo de Navidad)
+
+El plan lo pide como respaldo obligatorio: **el staff controla todo sin relojes automáticos**. Mientras está activo no se programa ningún R5 ni R10 y nunca llega un `RelojVencido`; todo lo demás sigue estas reglas. Todavía no tiene ID de regla (D-17).
+
+### R-GEN-04 · Modo manual
+
+- **Navidad:** sí. El staff lo activa o lo quita con `CambiarModoManual(activo)` en cualquier fase no terminal.
+- **Dado** el modo manual activo, **cuando** cualquier comando abriría un R5 o un R10, **entonces** no se programa ningún reloj y el tablero no muestra reloj.
+- En modo manual, además, `AsignarControl(equipo)` y `AjustarMarcador` se permiten en cualquier fase no terminal. Todo lo demás sigue estas reglas.
+- Si en `PreguntasAgotadas` no queda ninguna pregunta libre: se sigue con la hoja impresa (runbook).
+
+## Decisiones del integrador (5 dic 2026)
+
+Respuestas a las dudas de la primera versión de este documento. Las tomó el líder técnico para no frenar la construcción; Gilberto puede cambiar cualquiera y se ajusta en un PR.
+
+| # | Decisión |
+|---|---|
+| D-01 | No hay `CargarConfiguracion`. El staff crea la partida desde su celular con `POST /api/partidas` (equipos e integrantes, multiplicadores opcionales); las preguntas salen del CSV del servidor. `Emparejando` y `Reglas` son pantallas, no fases del motor: el motor arranca en `Preparando` |
+| D-02 | `YaRepeti` lo manda el staff |
+| D-03 | Se acepta la propuesta: el R5 del primero arranca con `MarcarPrimero`; el del rival, al resolverse la respuesta del primero; al reanudar, 5 s completos |
+| D-04 | Reinicia a 5 s |
+| D-05 | El R10 sigue corriendo |
+| D-06 | No cuenta. Un solo comando `OtraVez` |
+| D-07 | Por ronda; el staff elige el equipo con `AsignarControl(equipo)` (paso `EligeControl` del cara a cara) |
+| D-08 | El CSV rechaza dos respuestas con los mismos puntos en una pregunta (R-PRG-01). Así no hay empate posible |
+| D-09 | Independientes: el cara a cara tiene su propio puntero por equipo (empieza en el capitán); los turnos siguen el suyo |
+| D-10 | Se acepta la propuesta: vuelve al subestado de espera sin reloj; no se encadena (tras deshacer, hace falta una acción nueva); `Pausar`/`Reanudar` no cuentan |
+| D-11 | Se acepta la propuesta: en toda fase no terminal; el aviso se conserva |
+| D-12 | 10 s |
+| D-13 | `ConfirmarReparto(equipo?)`: sin equipo confirma lo calculado; con equipo, se lo da a ese equipo. El monto se corrige con `AjustarMarcador` |
+| D-14 | Se reservan **2** de desempate al EMPEZAR (rondas + 2 de reemplazo + 2 de desempate). La pareja sigue la fila del cara a cara. El staff toca `LanzarMoneda` y el servidor decide al azar (queda en el log) |
+| D-15 | Se permiten puntos negativos (distintos de 0) con motivo obligatorio; el marcador no baja de 0 |
+| D-16 | En el orden del CSV, saltando las ya jugadas en partidas anteriores del mismo servidor. El CSV no trae `revisada`: todo lo que está en el CSV se considera revisado |
+| D-17 | ID `R-GEN-04` (arriba), comando `CambiarModoManual(activo)` |
+| D-18 | Presentador con PIN. Sin admin en Navidad: los PIN están en el `.env` del servidor. Lo demás, en [08-seguridad.md](08-seguridad.md) y [06-contratos.md](06-contratos.md) |
+| D-19 | Se agregan al código: `Fase.PreguntasAgotadas`, `PasoCara.EligeControl` y `PasoCara.Sorteo`, y los comandos `AsignarControl`, `ElegirPregunta`, `RevelarRestantes`, `LanzarMoneda`, `CambiarModoManual`, y `ConfirmarReparto(equipo?)` |
+
+## Dudas abiertas (historial)
+
+Primera versión de las dudas. Ya están resueltas arriba.
+
+| # | Duda | Propuesta usada |
+|---|---|---|
+| D-01 | R-PRE-01 dice "en el admin", pero en Navidad no hay admin web. ¿Cómo entran equipos, rondas y multiplicadores, y qué dispara `Preparando → Emparejando`? | Un archivo de configuración junto al CSV, comando `CargarConfiguracion` |
+| D-02 | "Ya repetí" lo toca el presentador según el flujo, pero en Navidad el presentador es solo lectura | Lo manda el staff |
+| D-03 | Arranque del R5 del cara a cara: el flujo dice "cuando el presentador termina de repetir la pregunta"; el [ADR 0012](adr/0012-fuente-del-cara-a-cara.md) dice que arranca con `MarcarPrimero`. Para el rival no se dice | Arranca con `MarcarPrimero`; el del rival, al resolverse la respuesta del primero. Al reanudar una pausa, 5 s completos |
+| D-04 | R-CAC-07: "contesta otra vez dentro de sus 5 s, igual que en los turnos". ¿Reinicia a 5 s o sigue con lo que le quedaba? | Reinicia a 5 s, como R-CTL-06 |
+| D-05 | R-ROB-03: ¿qué pasa con el R10 tras una Repetida? | Sigue corriendo, no se reinicia |
+| D-06 | ¿"Otra vez" cuenta como un ciclo para el tope de R-CAC-09? R-CAC-02 y R-CAC-11 se solapan tras D19 | No cuenta. Un solo comando `OtraVez`, como en `Comandos.cs` |
+| D-07 | R-CAC-09 "la segunda vez, el staff elige": ¿segunda vez en la ronda o en la partida? ¿Elige el equipo con el control o la pregunta? | En la ronda; elige el equipo (`AsignarControl`) |
+| D-08 | Dos respuestas distintas con los mismos puntos (el CSV no lo impide). ¿Quién gana el cara a cara? | Sin propuesta. Opciones: gana el primero, o el CSV rechaza puntos repetidos |
+| D-09 | Rotación: ¿el puntero del cara a cara (pregunta 9) es independiente del de los turnos (R-CTL-01)? ¿Quién abre los turnos tras ganar el cara a cara? | Independientes; los turnos siguen su propio puntero |
+| D-10 | Deshacer cuando la acción había cancelado un reloj: ¿a qué subestado se vuelve? ¿Se puede deshacer dos veces seguidas? ¿`Pausar`/`Reanudar` cuentan como "última acción"? | Al subestado de aviso, sin reloj; no se encadena; pausar no cuenta (sin confirmar) |
+| D-11 | Pausa operativa: ¿en qué estados se permite? ¿Un aviso pendiente se conserva al reanudar? | En todo `EstadoDeJuego`; el aviso se conserva |
+| D-12 | En Navidad (sin traspaso), ¿cuánta gracia antes de la pausa automática? D9 fija 10 s solo para el traspaso | 10 s |
+| D-13 | R-BAN-02 "corrige": ¿solo el equipo o también el monto? `ConfirmarReparto` en `Comandos.cs` no lleva equipo | Solo el equipo: `ConfirmarReparto(equipo?)` |
+| D-14 | R-DES-03: ¿de dónde sale la 2.ª pregunta de desempate si solo se reserva 1? ¿Qué pareja juega el desempate? ¿Quién dispara el sorteo? | De los reemplazos que queden; si no hay, `PreguntasAgotadas`. La pareja sigue la fila del cara a cara. El staff toca `LanzarMoneda` |
+| D-15 | R-BAN-04: ¿se permiten puntos negativos? ¿El marcador puede quedar bajo cero? | Sin propuesta |
+| D-16 | R-PRG-02: ¿con qué criterio se reservan las preguntas al EMPEZAR (orden del CSV o al azar)? ¿El CSV trae la columna `revisada`? | Sin propuesta |
+| D-17 | Modo manual: sin ID de regla ni detalle (¿se activa por partida? ¿el tablero muestra relojes?). Y si en `PreguntasAgotadas` no queda ninguna pregunta libre | Asignar un ID (p. ej. `R-GEN-04`) y decidir en el runbook; en el último caso, hoja impresa |
+| D-18 | El plan pide "antes del primer evento real" cosas que dependen del admin (quemar el QR, reemplazar dispositivo). Navidad es el primer evento y no tiene admin. También falta saber si el presentador usa PIN | Ver las preguntas abiertas de [08-seguridad.md](08-seguridad.md) |
+| D-19 | `desync` con el código: el enum `Fase` no tiene `Emparejando`, `Reglas`, `PreguntasAgotadas`, `EligeControl` ni `Sorteo`; faltan los comandos marcados con * en la sección 1 | Ajustar el código a este documento en el PR que implemente cada regla |
