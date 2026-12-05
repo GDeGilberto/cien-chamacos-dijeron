@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { API_JUEGO, ApiSimulada } from '../../core/api-juego';
+import { API_JUEGO } from '../../core/api-juego';
+import { ApiSimulada } from '../../core/simulador/api-simulada';
 import { ConexionJuego } from '../../core/conexion-juego';
 import { TipoComando } from '../../core/contratos';
 import { FUENTE_DE_VISTAS } from '../../core/fuente-de-vistas';
