@@ -1,6 +1,6 @@
 # Contratos entre servidor y pantallas
 
-Versión Navidad. Los tipos viven en C# (`src/Domain/Comandos.cs`, `src/Domain/Vistas.cs`) y se escriben a mano en TypeScript (`web/src/app/core/contratos.ts`). Una prueba compara ambos lados.
+Versión Navidad. Los tipos viven en C# (`src/Domain/Comandos.cs`, `src/Domain/Vistas.cs`) y se escriben a mano en TypeScript (`web/src/app/core/contratos.ts`). Una prueba compara ambos lados: `tests/Api.Tests/ContratosGoldenTests.cs` serializa las tres vistas (con todos sus campos) y un sobre de cada comando con las opciones JSON de producción en `web/src/app/core/contratos.golden.json`, y falla si el archivo cambia. Para aceptar un cambio de contrato: `ACTUALIZAR_GOLDEN=1 dotnet test` y actualizar `contratos.ts` en el mismo PR.
 
 ## Convenciones
 
@@ -118,6 +118,12 @@ Ver `src/Domain/Vistas.cs`. Lo esencial:
 - `VistaStaff.preguntasLibres` (`{ id, categoria, texto }[]`) trae las preguntas que se pueden elegir en `PreguntasAgotadas` (R-PRG-03); vacío en las demás fases. Si viene vacío en esa fase, se sigue con la hoja impresa.
 - `VistaComun.ronda` es null antes de EMPEZAR y trae `numero: 0` en la pantalla "Reglas" (D-28).
 - `VistaComun.reloj`: corriendo trae `venceEpochMs`; en pausa, `restanteMs` (null en la pausa recuperada); con un aviso de tiempo pendiente, `restanteMs: 0` (el tablero muestra 0:00).
+- `VistaComun.ciclo`: ciclo del cara a cara o del desempate (1, 2 o 3); null fuera del cara a cara.
+- `VistaComun.modoManual`: true si está el modo manual (R-GEN-04): no hay relojes ni avisos de tiempo.
+- `VistaComun.preguntaDesempate`: 1 o 2 durante el desempate (también en el sorteo y al terminar por desempate); null fuera de él.
+- `VistaComun.ahoraEpochMs`: hora del servidor al proyectar la vista. El cliente calcula `desfase = ahoraEpochMs - Date.now()` al recibirla y anima el reloj con `venceEpochMs - (Date.now() + desfase)`. Cambia en cada vista, pero no cuenta como cambio: si solo cambió la hora, el servidor no manda vista nueva ni sube el `seq`.
+- `VistaComun.intentos` (`{ equipo, jugador, noEsta, numero, texto, puntos }[]`): lo ya dicho en el cara a cara actual, en orden (primero y rival). `numero`, `texto` y `puntos` solo vienen si esa respuesta está revelada; con "No está", `noEsta: true` y los tres en null. Va a las tres vistas, también al tablero, porque nunca lleva texto oculto. Se vacía al empezar un ciclo nuevo o al ganarse el control; en el desempate queda a la vista al terminar.
+- `IProyector` recibe la hora: `Tablero(estado, ahora)`, `Staff(estado, ahora)`, `Presentador(estado, ahora)`.
 - `VistaPresentador.guion` es el texto "Di esto" del momento.
 
 ## Decisiones de esta versión (respuestas a dudas de los ADR)
