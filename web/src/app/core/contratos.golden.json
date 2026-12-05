@@ -1,0 +1,397 @@
+{
+  "vistas": {
+    "tablero": {
+      "comun": {
+        "partidaId": "partida-golden",
+        "fase": "CaraACara",
+        "ronda": {
+          "numero": 2,
+          "total": 4,
+          "multiplicador": 1
+        },
+        "a": {
+          "nombre": "Los Tamaleros",
+          "puntos": 70,
+          "enControl": false,
+          "jugadorEnTurno": "Ana"
+        },
+        "b": {
+          "nombre": "Las Pozoleras",
+          "puntos": 40,
+          "enControl": true,
+          "jugadorEnTurno": "Diana"
+        },
+        "banco": 16,
+        "xs": 1,
+        "reloj": {
+          "tipo": "CaraACara",
+          "venceEpochMs": 1798142405000,
+          "restanteMs": 3000,
+          "masTiempoUsado": true
+        },
+        "pausa": "Operativa",
+        "ganador": "A",
+        "primeroEnCara": "A",
+        "turnoId": 42,
+        "ciclo": 2,
+        "modoManual": true,
+        "preguntaDesempate": 1,
+        "ahoraEpochMs": 1798142402000,
+        "intentos": [
+          {
+            "equipo": "A",
+            "jugador": "Ana",
+            "noEsta": false,
+            "numero": 3,
+            "texto": "BU\u00D1UELOS",
+            "puntos": 16
+          }
+        ]
+      },
+      "pregunta": {
+        "categoria": "Navidad",
+        "texto": "Nombra algo que se come en una posada mexicana"
+      },
+      "casillas": [
+        {
+          "numero": 1,
+          "revelada": false,
+          "texto": "TAMALES",
+          "puntos": 0
+        },
+        {
+          "numero": 3,
+          "revelada": true,
+          "texto": "BU\u00D1UELOS",
+          "puntos": 16
+        }
+      ],
+      "aviso": "\u00A1Otra vez!"
+    },
+    "staff": {
+      "comun": {
+        "partidaId": "partida-golden",
+        "fase": "CaraACara",
+        "ronda": {
+          "numero": 2,
+          "total": 4,
+          "multiplicador": 1
+        },
+        "a": {
+          "nombre": "Los Tamaleros",
+          "puntos": 70,
+          "enControl": false,
+          "jugadorEnTurno": "Ana"
+        },
+        "b": {
+          "nombre": "Las Pozoleras",
+          "puntos": 40,
+          "enControl": true,
+          "jugadorEnTurno": "Diana"
+        },
+        "banco": 16,
+        "xs": 1,
+        "reloj": {
+          "tipo": "CaraACara",
+          "venceEpochMs": 1798142405000,
+          "restanteMs": 3000,
+          "masTiempoUsado": true
+        },
+        "pausa": "Operativa",
+        "ganador": "A",
+        "primeroEnCara": "A",
+        "turnoId": 42,
+        "ciclo": 2,
+        "modoManual": true,
+        "preguntaDesempate": 1,
+        "ahoraEpochMs": 1798142402000,
+        "intentos": [
+          {
+            "equipo": "A",
+            "jugador": "Ana",
+            "noEsta": false,
+            "numero": 3,
+            "texto": "BU\u00D1UELOS",
+            "puntos": 16
+          }
+        ]
+      },
+      "pregunta": {
+        "categoria": "Navidad",
+        "texto": "Nombra algo que se come en una posada mexicana"
+      },
+      "casillas": [
+        {
+          "numero": 1,
+          "revelada": false,
+          "texto": "TAMALES",
+          "puntos": 0
+        },
+        {
+          "numero": 3,
+          "revelada": true,
+          "texto": "BU\u00D1UELOS",
+          "puntos": 16
+        }
+      ],
+      "comandosPermitidos": [
+        "ResponderCara",
+        "Deshacer"
+      ],
+      "puedeDeshacer": true,
+      "ultimaAccion": "Cara a cara: BU\u00D1UELOS",
+      "aviso": "Se acab\u00F3 el tiempo: \u00BFNo est\u00E1 o Dar m\u00E1s tiempo?",
+      "preguntasLibres": [
+        {
+          "id": "P9",
+          "categoria": "Navidad",
+          "texto": "Nombra algo que se regala en Navidad"
+        }
+      ]
+    },
+    "presentador": {
+      "comun": {
+        "partidaId": "partida-golden",
+        "fase": "CaraACara",
+        "ronda": {
+          "numero": 2,
+          "total": 4,
+          "multiplicador": 1
+        },
+        "a": {
+          "nombre": "Los Tamaleros",
+          "puntos": 70,
+          "enControl": false,
+          "jugadorEnTurno": "Ana"
+        },
+        "b": {
+          "nombre": "Las Pozoleras",
+          "puntos": 40,
+          "enControl": true,
+          "jugadorEnTurno": "Diana"
+        },
+        "banco": 16,
+        "xs": 1,
+        "reloj": {
+          "tipo": "CaraACara",
+          "venceEpochMs": 1798142405000,
+          "restanteMs": 3000,
+          "masTiempoUsado": true
+        },
+        "pausa": "Operativa",
+        "ganador": "A",
+        "primeroEnCara": "A",
+        "turnoId": 42,
+        "ciclo": 2,
+        "modoManual": true,
+        "preguntaDesempate": 1,
+        "ahoraEpochMs": 1798142402000,
+        "intentos": [
+          {
+            "equipo": "A",
+            "jugador": "Ana",
+            "noEsta": false,
+            "numero": 3,
+            "texto": "BU\u00D1UELOS",
+            "puntos": 16
+          }
+        ]
+      },
+      "pregunta": {
+        "categoria": "Navidad",
+        "texto": "Nombra algo que se come en una posada mexicana"
+      },
+      "casillas": [
+        {
+          "numero": 1,
+          "revelada": false,
+          "texto": "TAMALES",
+          "puntos": 0
+        },
+        {
+          "numero": 3,
+          "revelada": true,
+          "texto": "BU\u00D1UELOS",
+          "puntos": 16
+        }
+      ],
+      "guion": "Muy bien, Ana: bu\u00F1uelos, 16 puntos. Las Pozoleras, \u00BFpodr\u00E1 Diana superarlo?",
+      "siguiente": "Repite la respuesta para que el staff la marque."
+    }
+  },
+  "comandos": [
+    {
+      "tipo": "EmpezarPartida",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {}
+    },
+    {
+      "tipo": "SiguienteRonda",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {}
+    },
+    {
+      "tipo": "MarcarPrimero",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {
+        "equipo": "A"
+      }
+    },
+    {
+      "tipo": "OtraVez",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {}
+    },
+    {
+      "tipo": "ResponderCara",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {
+        "numero": 2
+      }
+    },
+    {
+      "tipo": "RepetidaCara",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {}
+    },
+    {
+      "tipo": "AsignarControl",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {
+        "equipo": "A"
+      }
+    },
+    {
+      "tipo": "ElegirPregunta",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {
+        "preguntaId": "P9"
+      }
+    },
+    {
+      "tipo": "LanzarMoneda",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {}
+    },
+    {
+      "tipo": "YaRepeti",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {}
+    },
+    {
+      "tipo": "Revelar",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {
+        "numero": 3
+      }
+    },
+    {
+      "tipo": "MarcarX",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {}
+    },
+    {
+      "tipo": "MarcarRepetida",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {}
+    },
+    {
+      "tipo": "DarMasTiempo",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {}
+    },
+    {
+      "tipo": "ResponderRobo",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {
+        "numero": null
+      }
+    },
+    {
+      "tipo": "RepetidaRobo",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {}
+    },
+    {
+      "tipo": "ConfirmarReparto",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {
+        "equipo": "B"
+      }
+    },
+    {
+      "tipo": "RevelarRestantes",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {}
+    },
+    {
+      "tipo": "AjustarMarcador",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {
+        "equipo": "A",
+        "puntos": 10,
+        "motivo": "PONCHE se cont\u00F3 al equipo equivocado"
+      }
+    },
+    {
+      "tipo": "Pausar",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {}
+    },
+    {
+      "tipo": "Reanudar",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {}
+    },
+    {
+      "tipo": "Deshacer",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {}
+    },
+    {
+      "tipo": "CambiarModoManual",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {
+        "activo": true
+      }
+    },
+    {
+      "tipo": "TerminarPartida",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {}
+    },
+    {
+      "tipo": "RelojVencido",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": null,
+      "payload": {
+        "timerId": "R5",
+        "generacion": 7
+      }
+    }
+  ]
+}

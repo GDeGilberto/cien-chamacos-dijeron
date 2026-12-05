@@ -5,10 +5,10 @@ namespace CienChamacos.Pruebas.Falsos;
 /// <summary>Proyector de mentira: el tablero no recibe texto ni puntos sin revelar.</summary>
 public sealed class ProyectorFalso : IProyector
 {
-    public VistaTablero Tablero(EstadoPartida estado) =>
+    public VistaTablero Tablero(EstadoPartida estado, DateTimeOffset ahora) =>
         new(Comun(estado), Pregunta(estado), Casillas(estado, todo: false), null);
 
-    public VistaStaff Staff(EstadoPartida estado) =>
+    public VistaStaff Staff(EstadoPartida estado, DateTimeOffset ahora) =>
         Construir<VistaStaff>(Comun(estado), Pregunta(estado), Casillas(estado, todo: true), new[] { "MarcarX", "Revelar" }, false, null, null);
 
     /// <summary>
@@ -34,7 +34,7 @@ public sealed class ProyectorFalso : IProyector
         return tipo.IsValueType ? Activator.CreateInstance(tipo) : null;
     }
 
-    public VistaPresentador Presentador(EstadoPartida estado) =>
+    public VistaPresentador Presentador(EstadoPartida estado, DateTimeOffset ahora) =>
         new(Comun(estado), Pregunta(estado), Casillas(estado, todo: true), "Di esto", null);
 
     private static VistaComun Comun(EstadoPartida e) => new(
@@ -49,7 +49,12 @@ public sealed class ProyectorFalso : IProyector
         e.Pausa?.Tipo,
         e.Ganador,
         null,
-        e.TurnoId);
+        e.TurnoId,
+        null,
+        e.ModoManual,
+        null,
+        0,
+        []);
 
     private static PreguntaVista? Pregunta(EstadoPartida e) =>
         e.Pregunta is { } p ? new PreguntaVista(p.Categoria, p.Texto) : null;

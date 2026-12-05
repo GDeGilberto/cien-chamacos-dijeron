@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using CienChamacos.Application;
 using CienChamacos.Domain;
 using CienChamacos.Infrastructure;
@@ -10,7 +11,7 @@ namespace CienChamacos.Api.TiempoReal;
 /// Proyecta el estado a la vista de cada rol y la manda solo al grupo de ese rol (ADR 0009).
 /// Cada rol lleva su propio <c>seq</c>; si la vista de un rol no cambió, no se manda ni avanza su <c>seq</c>.
 /// </summary>
-internal sealed class PublicadorSignalR(IHubContext<HubDeJuego> hub, IProyector proyector) : IPublicadorDeVistas
+internal sealed class PublicadorSignalR(IHubContext<HubDeJuego> hub, IProyector proyector, TimeProvider tiempo) : IPublicadorDeVistas
 {
     public const string EventoVista = "Vista";
     public const string EventoAviso = "Aviso";
@@ -81,15 +82,24 @@ internal sealed class PublicadorSignalR(IHubContext<HubDeJuego> hub, IProyector 
 
     private JsonElement Proyectar(Rol rol, EstadoPartida estado)
     {
+        var ahora = tiempo.GetUtcNow();
         object vista = rol switch
         {
-            Rol.Tablero => proyector.Tablero(estado),
-            Rol.Staff => proyector.Staff(estado),
-            Rol.Presentador => proyector.Presentador(estado),
+            Rol.Tablero => proyector.Tablero(estado, ahora),
+            Rol.Staff => proyector.Staff(estado, ahora),
+            Rol.Presentador => proyector.Presentador(estado, ahora),
             _ => throw new ArgumentOutOfRangeException(nameof(rol), rol, "El sistema no tiene vista"),
         };
         // Se serializa con el tipo concreto: el tablero solo lleva lo que trae VistaTablero.
         return JsonSerializer.SerializeToElement(vista, vista.GetType(), JsonJuego.Opciones);
+    }
+
+    /// <summary>La vista sin <c>comun.ahoraEpochMs</c>: la hora cambia en cada proyección y no cuenta como cambio de vista.</summary>
+    private static JsonNode? SinHora(JsonElement vista)
+    {
+        var nodo = JsonNode.Parse(vista.GetRawText());
+        (nodo?["comun"] as JsonObject)?.Remove("ahoraEpochMs");
+        return nodo;
     }
 
     private SobreVista? Actualizar(string partidaId, Rol rol, EstadoPartida estado)
@@ -99,7 +109,7 @@ internal sealed class PublicadorSignalR(IHubContext<HubDeJuego> hub, IProyector 
         lock (_candado)
         {
             _ultimas.TryGetValue((partidaId, rol), out var ultima);
-            if (ultima is not null && JsonElement.DeepEquals(ultima.Payload, payload))
+            if (ultima is not null && JsonNode.DeepEquals(SinHora(ultima.Payload), SinHora(payload)))
             {
                 return null;
             }

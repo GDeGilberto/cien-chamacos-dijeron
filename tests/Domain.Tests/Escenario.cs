@@ -222,11 +222,11 @@ internal sealed class Juego
 
     public string? JugadorEnTurno => Estado.EnControl is Equipo eq ? Motor.JugadorEnTurno(Estado, eq) : null;
 
-    public VistaTablero Tablero => Proyector.Tablero(Estado);
+    public VistaTablero Tablero => Proyector.Tablero(Estado, Ahora);
 
-    public VistaStaff Staff => Proyector.Staff(Estado);
+    public VistaStaff Staff => Proyector.Staff(Estado, Ahora);
 
-    public VistaPresentador Presentador => Proyector.Presentador(Estado);
+    public VistaPresentador Presentador => Proyector.Presentador(Estado, Ahora);
 
     /// <summary>Hora absoluta del segundo <paramref name="segundos"/> de este escenario.</summary>
     public DateTimeOffset EnSegundo(double segundos) => Ahora.AddSeconds(segundos - T);
