@@ -43,6 +43,14 @@
       }
     </div>
   } @else {
+    @if (enCara()) {
+      <div class="fila">
+        <p class="c-titulo ambar">{{ c.fase === 'Desempate' ? tg.fases.Desempate : tg.fases.CaraACara }}</p>
+        @if (ciclo(); as e) {
+          <span class="pildora c-rotulo">{{ e }}</span>
+        }
+      </div>
+    }
     @if (v.pregunta; as p) {
       <div class="pregunta">
         <p class="c-rotulo ambar">{{ p.categoria }}</p>
@@ -60,6 +68,9 @@
           <app-reloj [reloj]="r" variante="celular" />
         }
       </div>
+    }
+    @if (enCara() && c.intentos.length) {
+      <app-intentos [comun]="c" variante="presentador" />
     }
     @if (responden(); as r) {
       <p class="responden c-subtitulo">{{ r }}</p>

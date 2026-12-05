@@ -6,6 +6,9 @@
       <app-pildora-ronda [ronda]="r" variante="cara" />
     }
   }
+  @if (ciclo(); as e) {
+    <span class="ciclo">{{ e }}</span>
+  }
 </div>
 
 @if (vista().pregunta; as p) {

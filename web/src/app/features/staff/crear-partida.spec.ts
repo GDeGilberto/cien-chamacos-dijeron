@@ -1,0 +1,83 @@
+import { TestBed } from '@angular/core/testing';
+import { API_JUEGO, ApiJuego } from '../../core/api-juego';
+import { PartidaNueva } from '../../core/contratos';
+import { TEXTOS } from '../../core/textos';
+import { CrearPartida, integrantesDe } from './crear-partida';
+
+async function montar(falla = false) {
+  const creadas: PartidaNueva[] = [];
+  const api: Partial<ApiJuego> = {
+    crearPartida: async (nueva) => {
+      if (falla) throw new Error('400');
+      creadas.push(nueva);
+      return 'p9';
+    },
+  };
+  TestBed.configureTestingModule({ imports: [CrearPartida], providers: [{ provide: API_JUEGO, useValue: api }] });
+  const f = TestBed.createComponent(CrearPartida);
+  const ids: string[] = [];
+  f.componentInstance.creada.subscribe((id) => ids.push(id));
+  f.detectChanges();
+  await f.whenStable(); // ngModel escribe su valor inicial en una microtarea
+  const el = f.nativeElement as HTMLElement;
+  // `name` lo consume ngModel (no llega al DOM): se ubican por orden.
+  const escribir = (selector: string, valor: string) => {
+    const [tipo, n] = selector.split(':');
+    const campo = el.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(tipo)[Number(n)];
+    campo.value = valor;
+    campo.dispatchEvent(new Event('input'));
+  };
+  const crear = () =>
+    [...el.querySelectorAll('app-boton-staff button')]
+      .find((b) => b.textContent?.includes(TEXTOS.staff.crearPartida))!
+      .dispatchEvent(new MouseEvent('click', { detail: 0, bubbles: true }));
+  return { f, el, escribir, crear, creadas, ids };
+}
+
+describe('CrearPartida', () => {
+  it('separa integrantes por renglón o coma', () => {
+    expect(integrantesDe('Luis\nAna, Beto\n\n ')).toEqual(['Luis', 'Ana', 'Beto']);
+  });
+
+  it('sin nombres ni integrantes el botón está deshabilitado', async () => {
+    const { el } = await montar();
+    const boton = [...el.querySelectorAll('app-boton-staff button')].find((b) => b.textContent?.includes(TEXTOS.staff.crearPartida));
+    expect((boton as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('manda equipos, integrantes y multiplicadores, y avisa el id creado', async () => {
+    const { f, escribir, crear, creadas, ids } = await montar();
+    escribir('input:0', ' Los Tamaleros ');
+    escribir('textarea:0', 'Luis\nAna');
+    escribir('input:1', 'Las Pozoleras');
+    escribir('textarea:1', 'Carmen');
+    f.detectChanges();
+    await f.whenStable();
+    f.detectChanges();
+    crear();
+    await f.whenStable();
+    expect(creadas).toEqual([
+      {
+        equipoA: { nombre: 'Los Tamaleros', integrantes: ['Luis', 'Ana'] },
+        equipoB: { nombre: 'Las Pozoleras', integrantes: ['Carmen'] },
+        multiplicadores: [1, 1, 2, 3],
+      },
+    ]);
+    expect(ids).toEqual(['p9']);
+  });
+
+  it('si el servidor rechaza, lo dice', async () => {
+    const { f, el, escribir, crear } = await montar(true);
+    escribir('input:0', 'A');
+    escribir('textarea:0', 'x');
+    escribir('input:1', 'B');
+    escribir('textarea:1', 'y');
+    f.detectChanges();
+    await f.whenStable();
+    f.detectChanges();
+    crear();
+    await f.whenStable();
+    f.detectChanges();
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(TEXTOS.staff.errorCrear);
+  });
+});

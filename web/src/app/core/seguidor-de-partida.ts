@@ -16,12 +16,17 @@ export class SeguidorDePartida {
   private temporizador: ReturnType<typeof setTimeout> | null = null;
   private rol: RolPantalla = 'Tablero';
   private fija: string | null = null;
+  private destruido = false;
+  private turno = 0;
 
   /** null = todavía no sabemos; '' = no hay partida. */
   readonly partidaId = signal<string | null>(null);
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.detener());
+    inject(DestroyRef).onDestroy(() => {
+      this.destruido = true;
+      this.detener();
+    });
   }
 
   /** `fija`: id que manda la URL (`?partida=`) o que acaba de crear el staff. */
@@ -34,18 +39,26 @@ export class SeguidorDePartida {
   /** El staff acaba de crear una partida: úsala ya, sin esperar al siguiente sondeo. */
   usar(partidaId: string) {
     this.fija = partidaId;
+    this.partidaId.set(partidaId);
+    void this.conexion.iniciar(this.rol, partidaId);
     void this.revisar();
   }
 
   private async revisar() {
     this.detener();
-    let id: string | null = this.fija;
+    if (this.destruido) return;
+    // Cada revisión invalida a las anteriores que sigan esperando la red: nunca hay dos cadenas.
+    const turno = ++this.turno;
+    const conocida = this.partidaId() || null;
+    let id: string | null = this.fija ?? conocida;
     try {
       const actual = await this.api.partidaActual();
-      if (actual) id = actual;
+      // Si no hay partida activa (por ejemplo, la actual ya terminó) se queda en la que se ve.
+      id = actual ?? conocida ?? this.fija;
     } catch {
-      // Sin servidor: seguimos con lo que haya.
+      // Falla de red: se conserva la partida que ya se seguía (no se "pierde" la pantalla).
     }
+    if (this.destruido || turno !== this.turno) return;
     if (id && id !== this.partidaId()) {
       this.partidaId.set(id);
       void this.conexion.iniciar(this.rol, id);

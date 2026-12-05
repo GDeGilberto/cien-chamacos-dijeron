@@ -9,7 +9,8 @@ import {
   TipoComando,
   VistasPorRol,
 } from './contratos';
-import { EstadoTransporte, FUENTE_DE_VISTAS } from './fuente-de-vistas';
+import { ErrorDelServidor, EstadoTransporte, FUENTE_DE_VISTAS } from './fuente-de-vistas';
+import { RelojServidor } from './reloj-servidor';
 import { TEXTOS, textoRechazo } from './textos';
 import { nuevoCommandId } from './uuid';
 
@@ -23,6 +24,11 @@ export const DURACION_AVISO_MS = 3000;
 const MAX_INTENTOS = 30;
 const REINTENTO_UNIRSE_MS = 2000;
 
+/** Espera entre reintentos de un comando: 300 ms y luego el doble, hasta 2 s. */
+export function esperaEntreIntentos(intento: number): number {
+  return Math.min(2000, 300 * 2 ** intento);
+}
+
 /**
  * Conexión de una pantalla con la partida: recibe vistas, manda comandos.
  * - Descarta vistas con `seq` menor o igual al último.
@@ -34,6 +40,9 @@ const REINTENTO_UNIRSE_MS = 2000;
 @Injectable()
 export class ConexionJuego implements OnDestroy {
   private readonly fuente = inject(FUENTE_DE_VISTAS);
+  private readonly relojServidor = inject(RelojServidor);
+  private destruido = false;
+  private temporizadorUnirse: ReturnType<typeof setTimeout> | null = null;
 
   private rol: RolPantalla | null = null;
   private partidaId: string | null = null;
@@ -49,6 +58,8 @@ export class ConexionJuego implements OnDestroy {
   readonly sobre = signal<SobreVista | null>(null);
   readonly pendiente = signal<{ tipo: TipoComando; commandId: string } | null>(null);
   readonly aviso = signal<AvisoPantalla | null>(null);
+  /** `Unirse` respondió NoPermitido: la sesión ya no vale (hay que volver a pedir el PIN). */
+  readonly sinPermiso = signal(false);
 
   readonly seq = computed(() => this.sobre()?.seq ?? null);
   readonly reconectando = computed(
@@ -92,6 +103,8 @@ export class ConexionJuego implements OnDestroy {
     if (!completa && mismaEpoca && sobre.seq <= this.ultimoSeq) return false;
     this.ultimaEpoca = sobre.epoca;
     this.ultimoSeq = sobre.seq;
+    const ahora = sobre.payload.comun.ahoraEpochMs;
+    if (typeof ahora === 'number') this.relojServidor.conVista(ahora);
     this.sobre.set(sobre);
     return true;
   }
@@ -113,7 +126,13 @@ export class ConexionJuego implements OnDestroy {
         this.mostrarAviso({ tipo: 'Rechazado', titulo: t.titulo, detalle: t.detalle });
       }
       return resultado;
-    } catch {
+    } catch (e) {
+      if (e instanceof ErrorDelServidor) {
+        this.mostrarAviso({ tipo: 'Error', titulo: TEXTOS.errorServidor, detalle: e.message });
+        // "Primero llama a Unirse": el servidor perdió nuestra conexión al grupo; nos volvemos a unir.
+        if (/unirse/i.test(e.message)) void this.unirse();
+        return null;
+      }
       this.mostrarAviso({ tipo: 'Error', titulo: TEXTOS.errorRed.titulo, detalle: TEXTOS.errorRed.detalle });
       return null;
     } finally {
@@ -126,6 +145,8 @@ export class ConexionJuego implements OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destruido = true;
+    if (this.temporizadorUnirse) clearTimeout(this.temporizadorUnirse);
     this.liberarEsperas();
     if (this.temporizadorAviso) clearTimeout(this.temporizadorAviso);
     void this.fuente.desconectar();
@@ -135,15 +156,22 @@ export class ConexionJuego implements OnDestroy {
 
   private async enviarConReintento(sobre: SobreComando): Promise<ResultadoComando> {
     let ultimoError: unknown;
-    for (let intento = 0; intento < MAX_INTENTOS; intento++) {
+    for (let intento = 0; intento < MAX_INTENTOS && !this.destruido; intento++) {
       try {
         return await this.fuente.enviar(sobre);
       } catch (e) {
+        // Lo que el servidor decidió no cambia por insistir; solo se reintenta la red (o si el servidor lo pide).
+        if (e instanceof ErrorDelServidor && !e.reintentable) throw e;
         ultimoError = e;
+        await this.esperar(esperaEntreIntentos(intento));
         await this.esperarConexion();
       }
     }
     throw ultimoError;
+  }
+
+  private esperar(ms: number): Promise<void> {
+    return new Promise((r) => setTimeout(r, ms));
   }
 
   /** Resuelve cuando hay transporte conectado (no exige la vista nueva: el reintento es del mismo comando). */
@@ -169,16 +197,25 @@ export class ConexionJuego implements OnDestroy {
   }
 
   private async unirse() {
-    if (!this.partidaId || !this.rol) return;
+    if (this.temporizadorUnirse) clearTimeout(this.temporizadorUnirse);
+    this.temporizadorUnirse = null;
+    if (!this.partidaId || !this.rol || this.destruido) return;
+    const partida = this.partidaId;
     this.esperandoVistaNueva.set(true);
     try {
-      const sobre = await this.fuente.unirse(this.partidaId, this.rol);
+      const sobre = await this.fuente.unirse(partida, this.rol);
+      if (this.destruido || partida !== this.partidaId) return;
       // La vista de Unirse es la completa: siempre reemplaza a la actual.
       this.recibir(sobre, true);
       this.esperandoVistaNueva.set(false);
-    } catch {
-      // Sigue bloqueado y vuelve a intentar en un momento.
-      setTimeout(() => void this.unirse(), REINTENTO_UNIRSE_MS);
+    } catch (e) {
+      if (this.destruido || partida !== this.partidaId) return;
+      if (e instanceof ErrorDelServidor && e.codigo === 'NoPermitido') {
+        this.sinPermiso.set(true);
+        return;
+      }
+      // Sigue bloqueado y vuelve a intentar en un momento (una sola cadena de reintentos).
+      this.temporizadorUnirse = setTimeout(() => void this.unirse(), REINTENTO_UNIRSE_MS);
     }
   }
 

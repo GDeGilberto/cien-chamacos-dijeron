@@ -22,7 +22,7 @@ import { TEXTOS } from '../../core/textos';
     :host(.v-celular) .ronda { font-size: 20px; }
     :host(.v-celular) .mult { padding: 0 12px; font-size: 27px; }
     :host(.v-presentador) { gap: 6px; padding: 4px 14px; border: 2px solid var(--color-cream-400); background: #fff; }
-    :host(.v-presentador) .ronda, :host(.v-presentador) .mult { padding: 0; font: 800 15px/1.2 var(--fuente-texto); color: var(--color-plum-900); background: none; }
+    :host(.v-presentador) .ronda, :host(.v-presentador) .mult { padding: 0; font: 800 16px/1.2 var(--fuente-texto); color: var(--color-plum-900); background: none; }
     :host(.v-presentador) .mult { color: var(--color-amber-600); }
   `,
 })

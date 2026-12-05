@@ -18,7 +18,7 @@
   --color-navy-950: #0e1329;
   --color-navy-900: #141a38;
   --color-navy-800: #1b2347;
-  --color-navy-600: #44538f;
+  --color-navy-600: #6170b0; /* Figma #44538f: subido a 3:1 como borde (WCAG 1.4.11) */
   --color-navy-500: #5a607f;
   --color-gold-600: #ff9f1c;
   --color-gold-500: #ffc62e;
@@ -33,15 +33,15 @@
   --color-red-400: #ff6b78;
   --color-red-300: #ff8a96;
   --color-red-100: #ffe1e1;
-  --color-orange-500: #e8700f;
+  --color-orange-500: #c25700; /* Figma #e8700f: texto blanco AA */
   --color-orange-700: #a84300;
-  --color-teal-500: #12a092;
+  --color-teal-500: #0e857a; /* Figma #12a092: texto blanco AA */
   --color-teal-700: #0a6b73;
   --color-cream-50: #fff8e6;
   --color-cream-100: #fff4d6;
-  --color-cream-400: #e0be75;
+  --color-cream-400: #9c7d30; /* Figma #e0be75: borde 3:1 sobre crema */
   --color-cream-500: #c9b98a;
-  --color-amber-600: #b35a00;
+  --color-amber-600: #a65300; /* Figma #b35a00: 4.5:1 sobre crema */
   --color-plum-900: #2b1b4a;
   --color-plum-600: #5b4b8a;
   --color-neutral-0: #ffffff;
@@ -76,9 +76,9 @@
   --efecto-oro-sombra: #8a4a00;
   --efecto-casilla-oculta: linear-gradient(180deg, #1c2fa8, #0e1a6b);
   --efecto-casilla-sombra: #070a40;
-  --efecto-x: linear-gradient(180deg, #ff5a6a, #ff3b4e);
-  --efecto-equipo-a: linear-gradient(180deg, #e8700f, #a84300);
-  --efecto-equipo-b: linear-gradient(180deg, #12a092, #0a6b73);
+  --efecto-x: linear-gradient(180deg, #d62839, #b8141f); /* Figma #ff5a6a→#ff3b4e: texto blanco AA */
+  --efecto-equipo-a: linear-gradient(180deg, #c25700, #a84300);
+  --efecto-equipo-b: linear-gradient(180deg, #0e857a, #0a6b73);
   --efecto-pregunta: linear-gradient(180deg, #3b1fb5, #1c1170);
   --efecto-ya: linear-gradient(180deg, #ff6b7b, #c4162e);
   --efecto-fondo-tablero: radial-gradient(
@@ -119,7 +119,7 @@
 
 [data-theme='tablero'] {
   @include rol(
-    --color-indigo-950, --color-indigo-900, --color-indigo-800, --color-blue-600, --color-neutral-0,
+    --color-indigo-950, --color-indigo-900, --color-indigo-800, --color-blue-400, --color-neutral-0,
     --color-blue-200, --color-gold-500, --color-red-500, --color-green-500, --color-gold-600
   );
 }

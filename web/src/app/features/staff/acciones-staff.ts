@@ -23,9 +23,9 @@ export class AccionesStaff {
     return this.pendiente()?.tipo === tipo;
   }
 
-  /** Deshabilitado: sin conexión, esperando vista nueva o con otro comando en vuelo. */
+  /** Deshabilitado: no permitido, sin conexión, esperando vista nueva o con otro comando en vuelo. */
   deshabilitado(tipo: TipoComando): boolean {
-    return this.bloqueado() || (!!this.pendiente() && !this.esperando(tipo));
+    return !this.puede(tipo) || this.bloqueado() || (!!this.pendiente() && !this.esperando(tipo));
   }
 
   enviar<T extends TipoComando>(tipo: T, payload: PayloadsComando[T]) {

@@ -5,8 +5,10 @@ import { VistaPresentador } from '../../core/contratos';
 import { PROVEEDORES_CONEXION } from '../../core/proveedores';
 import { SeguidorDePartida } from '../../core/seguidor-de-partida';
 import { TEXTOS } from '../../core/textos';
+import { vigilarPermiso } from '../../core/vigilar-permiso';
 import { Aviso } from '../../shared/ui/aviso';
 import { Casilla } from '../../shared/ui/casilla';
+import { etiquetaDeCiclo, Intentos } from '../../shared/ui/intentos';
 import { ContadorX } from '../../shared/ui/contador-x';
 import { Marcador } from '../../shared/ui/marcador';
 import { PildoraRonda } from '../../shared/ui/pildora-ronda';
@@ -18,7 +20,7 @@ import { Reloj } from '../../shared/ui/reloj';
  */
 @Component({
   selector: 'app-presentador',
-  imports: [Aviso, Casilla, ContadorX, Marcador, PildoraRonda, Reloj],
+  imports: [Aviso, Casilla, ContadorX, Intentos, Marcador, PildoraRonda, Reloj],
   providers: [PROVEEDORES_CONEXION, SeguidorDePartida],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { 'data-theme': 'presentador' },
@@ -31,6 +33,7 @@ export class PantallaPresentador implements OnInit {
   private readonly ruta = inject(ActivatedRoute);
   protected readonly t = TEXTOS.presentador;
   protected readonly tc = TEXTOS.conexion;
+  protected readonly tg = TEXTOS;
   protected readonly pestana = signal<'pregunta' | 'lista'>('pregunta');
 
   protected readonly vista = computed(() => this.conexion.vista<'Presentador'>() as VistaPresentador | null);
@@ -49,10 +52,19 @@ export class PantallaPresentador implements OnInit {
     if (c.fase === 'Robo') return this.t.roban((c.a.enControl ? c.b : c.a).nombre.toUpperCase());
     return null;
   });
+  protected readonly ciclo = computed(() => etiquetaDeCiclo(this.comun()));
+  protected readonly enCara = computed(() => {
+    const f = this.comun()?.fase;
+    return f === 'CaraACara' || f === 'Desempate';
+  });
   protected readonly bancoBase = computed(() => {
     const c = this.comun();
     return c ? Math.round(c.banco / (c.ronda?.multiplicador ?? 1)) : 0;
   });
+
+  constructor() {
+    vigilarPermiso('Presentador');
+  }
 
   ngOnInit(): void {
     this.seguidor.iniciar('Presentador', this.ruta.snapshot.queryParamMap.get('partida'));

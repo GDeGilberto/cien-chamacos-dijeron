@@ -15,13 +15,13 @@ export const MANTENER_MS = 800;
       type="button"
       [disabled]="deshabilitado()"
       (pointerdown)="empezar($event)"
-      (pointerup)="cancelar()"
-      (pointerleave)="cancelar()"
-      (pointercancel)="cancelar()"
+      (pointerup)="soltar()"
+      (pointerleave)="soltar()"
+      (pointercancel)="soltar()"
       (keydown.enter)="empezarTeclado($event)"
       (keydown.space)="empezarTeclado($event)"
-      (keyup.enter)="cancelar()"
-      (keyup.space)="cancelar()"
+      (keyup.enter)="soltar()"
+      (keyup.space)="soltar()"
       (contextmenu)="$event.preventDefault()"
     >
       <span class="relleno" aria-hidden="true"></span>
@@ -37,7 +37,7 @@ export const MANTENER_MS = 800;
       -webkit-touch-callout: none;
     }
     button:disabled { opacity: var(--opacity-disabled); cursor: not-allowed; }
-    .relleno { position: absolute; inset: 0; background: var(--color-red-500); transform: scaleX(0); transform-origin: left; }
+    .relleno { position: absolute; inset: 0; background: var(--color-red-700); transform: scaleX(0); transform-origin: left; }
     .texto { position: relative; }
     :host(.cargando) .relleno { transform: scaleX(1); transition: transform var(--motion-hold) linear; }
     :host(.listo) .relleno { transform: scaleX(1); }
@@ -51,6 +51,9 @@ export class BotonMantener implements OnDestroy {
   protected readonly cargando = signal(false);
   protected readonly listo = signal(false);
   private temporizador: ReturnType<typeof setTimeout> | null = null;
+  private temporizadorListo: ReturnType<typeof setTimeout> | null = null;
+  /** Tras completar, hay que soltar antes de volver a empezar: mantener pulsado no repite la acción. */
+  private esperaSoltar = false;
 
   protected empezar(e: PointerEvent) {
     if (e.button !== 0) return;
@@ -59,19 +62,27 @@ export class BotonMantener implements OnDestroy {
 
   protected empezarTeclado(e: Event) {
     e.preventDefault();
-    if (!this.temporizador) this.arrancar();
+    // La repetición automática del teclado no cuenta como otra pulsación.
+    if ((e as KeyboardEvent).repeat || this.temporizador) return;
+    this.arrancar();
+  }
+
+  protected soltar() {
+    this.esperaSoltar = false;
+    this.cancelar();
   }
 
   private arrancar() {
-    if (this.deshabilitado()) return;
+    if (this.deshabilitado() || this.esperaSoltar) return;
     this.cancelar();
     this.cargando.set(true);
     this.temporizador = setTimeout(() => {
       this.temporizador = null;
       this.cargando.set(false);
       this.listo.set(true);
+      this.esperaSoltar = true;
       this.completar.emit();
-      setTimeout(() => this.listo.set(false), 600);
+      this.temporizadorListo = setTimeout(() => this.listo.set(false), 600);
     }, MANTENER_MS);
   }
 
@@ -83,5 +94,6 @@ export class BotonMantener implements OnDestroy {
 
   ngOnDestroy(): void {
     this.cancelar();
+    if (this.temporizadorListo) clearTimeout(this.temporizadorListo);
   }
 }

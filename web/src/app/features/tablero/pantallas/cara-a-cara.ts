@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { CasillaVista, Equipo, VistaTablero } from '../../../core/contratos';
 import { TEXTOS } from '../../../core/textos';
 import { Casilla } from '../../../shared/ui/casilla';
+import { etiquetaDeCiclo } from '../../../shared/ui/intentos';
 import { Foquitos } from '../../../shared/ui/foquitos';
 import { PildoraRonda } from '../../../shared/ui/pildora-ronda';
 import { Reloj } from '../../../shared/ui/reloj';
@@ -25,6 +26,11 @@ export class CaraACaraTablero {
   protected readonly t = TEXTOS.tablero;
   protected readonly comun = computed(() => this.vista().comun);
   protected readonly desempate = computed(() => this.comun().fase === 'Desempate');
+  /** "CICLO 2 DE 3" (P-TAB-12) o "PREGUNTA 1 DE 2" en el desempate. Desde el ciclo 2: el 1 no se anuncia. */
+  protected readonly ciclo = computed(() => {
+    const c = this.comun();
+    return c.fase === 'Desempate' || (c.ciclo ?? 1) > 1 ? etiquetaDeCiclo(c) : null;
+  });
   /** Mitad y mitad: 1-3 a la izquierda, 4-6 a la derecha (como en Figma). */
   protected readonly columnas = computed((): [CasillaVista[], CasillaVista[]] => {
     const c = this.vista().casillas;

@@ -1,12 +1,26 @@
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr';
 import { AvisoServidor, ResultadoComando, RolPantalla, SobreComando, SobreVista } from './contratos';
-import { FuenteDeVistas, OyenteDeVistas } from './fuente-de-vistas';
+import { ErrorDelServidor, FuenteDeVistas, OyenteDeVistas } from './fuente-de-vistas';
 
 const RUTA_HUB = '/hub/juego';
 
 /** Espera entre reintentos: 0.5 s, 1 s, 2 s y luego cada 3 s, para siempre (la red del evento es local). */
 export function esperaReintento(intento: number): number {
   return [500, 1000, 2000][intento] ?? 3000;
+}
+
+/**
+ * Traduce el error de `invoke`. Un `HubException` del servidor llega como
+ * "… HubException: NoPermitido: …": es una decisión, no una caída de red. Lo demás se deja igual.
+ */
+export function traducirError(e: unknown): unknown {
+  const mensaje = e instanceof Error ? e.message : String(e);
+  const i = mensaje.indexOf('HubException:');
+  if (i < 0) return e;
+  const detalle = mensaje.slice(i + 'HubException:'.length).trim();
+  const codigo = /^([A-Za-z]+):/.exec(detalle)?.[1] ?? null;
+  const reintentable = /intenta otra vez/i.test(detalle);
+  return new ErrorDelServidor(detalle, codigo, reintentable);
 }
 
 /** Transporte real: hub SignalR `/hub/juego` (docs/06-contratos.md). */
@@ -36,7 +50,9 @@ export class FuenteSignalR implements FuenteDeVistas {
   }
 
   unirse(partidaId: string, rol: RolPantalla): Promise<SobreVista> {
-    return this.hub().invoke<SobreVista>('Unirse', partidaId, rol);
+    return this.hub()
+      .invoke<SobreVista>('Unirse', partidaId, rol)
+      .catch((e: unknown) => Promise.reject(traducirError(e)));
   }
 
   enviar(sobre: SobreComando): Promise<ResultadoComando> {
@@ -44,7 +60,7 @@ export class FuenteSignalR implements FuenteDeVistas {
     if (hub.state !== HubConnectionState.Connected) {
       return Promise.reject(new Error('Sin conexión'));
     }
-    return hub.invoke<ResultadoComando>('Enviar', sobre);
+    return hub.invoke<ResultadoComando>('Enviar', sobre).catch((e: unknown) => Promise.reject(traducirError(e)));
   }
 
   async desconectar(): Promise<void> {

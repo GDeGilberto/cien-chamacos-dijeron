@@ -3,6 +3,7 @@ import { CasillaVista, Equipo, rival } from '../../core/contratos';
 import { TEXTOS } from '../../core/textos';
 import { BotonMantener } from '../../shared/ui/boton-mantener';
 import { BotonStaff } from '../../shared/ui/boton-staff';
+import { etiquetaDeCiclo, Intentos } from '../../shared/ui/intentos';
 import { Reloj } from '../../shared/ui/reloj';
 import { AccionesStaff } from './acciones-staff';
 import { CabeceraStaff } from './cabecera-staff';
@@ -17,7 +18,7 @@ export type PasoCaraStaff = 'boton' | 'responde' | 'elige' | 'sorteo';
  */
 @Component({
   selector: 'app-cara-staff',
-  imports: [BotonStaff, BotonMantener, Reloj, CabeceraStaff, ListaRespuestas, PieStaff],
+  imports: [BotonStaff, BotonMantener, Intentos, Reloj, CabeceraStaff, ListaRespuestas, PieStaff],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './cara-staff.html',
   styleUrl: './cara-staff.scss',
@@ -28,6 +29,8 @@ export class CaraStaff {
   protected readonly elegido = signal<number | null>(null);
 
   protected readonly desempate = computed(() => this.a.comun()?.fase === 'Desempate');
+  protected readonly resumen = TEXTOS.resumen;
+  protected readonly ciclo = computed(() => etiquetaDeCiclo(this.a.comun()));
   protected readonly paso = computed<PasoCaraStaff>(() => {
     if (this.a.puede('ResponderCara')) return 'responde';
     if (this.a.puede('MarcarPrimero')) return 'boton';
@@ -47,14 +50,26 @@ export class CaraStaff {
   });
   protected readonly respuestaUno = computed(() => this.a.vista()?.casillas.find((c) => c.numero === 1) ?? null);
 
+  protected readonly marcado = signal<Equipo | null>(null);
+
+  /** Un segundo toque mientras el primero espera no borra el indicador del primero. */
   protected async elegir(c: CasillaVista) {
+    if (this.a.pendiente()) return;
     this.elegido.set(c.numero);
     if (c.revelada) await this.a.enviar('RepetidaCara', {});
     else await this.a.enviar('ResponderCara', { numero: c.numero });
     this.elegido.set(null);
   }
 
-  protected marcar(equipo: Equipo) {
-    void this.a.enviar('MarcarPrimero', { equipo });
+  protected noEsta() {
+    if (this.a.pendiente()) return;
+    void this.a.enviar('ResponderCara', { numero: null });
+  }
+
+  protected async marcar(equipo: Equipo) {
+    if (this.a.pendiente()) return;
+    this.marcado.set(equipo);
+    await this.a.enviar('MarcarPrimero', { equipo });
+    this.marcado.set(null);
   }
 }

@@ -114,7 +114,7 @@
 
 @if (modal(); as m) {
   <div class="velo">
-    <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="modal-titulo" aria-describedby="modal-pregunta">
+    <div class="modal" appDialogo (cerrar)="ocultarModal()" role="alertdialog" aria-modal="true" aria-labelledby="modal-titulo" aria-describedby="modal-pregunta">
       <p id="modal-titulo" class="c-subtitulo rojo">{{ m.titulo }}</p>
       <p id="modal-pregunta" class="c-cuerpo-grande">{{ m.pregunta }}</p>
       @if (a.puede('DarMasTiempo')) {
@@ -135,7 +135,7 @@
 
 @if (c?.pausa; as pausa) {
   <div class="velo pausa" role="dialog" aria-modal="true" aria-labelledby="pausa-titulo">
-    <div class="modal">
+    <div class="modal" appDialogo>
       <p id="pausa-titulo" class="c-titulo amarillo">{{ t.pausaTitulo }}</p>
       <p class="c-cuerpo gris-texto">{{ pausa === 'Operativa' ? t.pausaDetalle : t.pausaSistemaDetalle }}</p>
       @if (a.puede('Reanudar')) {

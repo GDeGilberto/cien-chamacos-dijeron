@@ -28,7 +28,8 @@ export const TEXTOS = {
       detalle: 'Se necesitan rondas + 2 de reemplazo + 2 de desempate. Carga más en el CSV.',
     },
   } satisfies Record<CodigoRechazo, { titulo: string; detalle: string }>,
-  errorRed: { titulo: 'SIN RESPUESTA DEL SERVIDOR', detalle: 'Se reintentará al reconectar.' },
+  errorRed: { titulo: 'SIN RESPUESTA DEL SERVIDOR', detalle: 'Se reintentó y no hubo respuesta. Revisa la red.' },
+  errorServidor: 'EL SERVIDOR NO LO ACEPTÓ',
   pin: {
     titulo: 'ENTRA CON TU PIN',
     instruccion: (rol: string) => `Escribe el PIN de ${rol} que te dieron`,
@@ -170,6 +171,7 @@ export const TEXTOS = {
     terminarTitulo: '¿TERMINAR LA PARTIDA?',
     terminarDetalle: 'Se guarda el marcador actual. No se puede deshacer.',
     siTerminar: 'SÍ, TERMINAR',
+    mantenerTerminar: 'MANTÉN PULSADO: TERMINAR',
     seguirJugando: 'SEGUIR JUGANDO',
     pausaTitulo: 'PARTIDA EN PAUSA',
     pausaDetalle: 'El tablero muestra "Pausa". Relojes detenidos.',
@@ -225,6 +227,15 @@ export const TEXTOS = {
     presentadorDetalle: 'El celular con el guion',
     demo: 'Modo demostración: un servidor simulado en este navegador.',
   },
+  ciclo: (n: number) => `CICLO ${n} DE 3`,
+  preguntaDesempate: (n: number) => `PREGUNTA ${n} DE 2`,
+  /** "LUIS (LOS TAMALEROS) DIJO" */
+  intentoQuien: (jugador: string, equipo: string) => `${jugador} (${equipo}) DIJO`,
+  /** "PONCHE · 24 PUNTOS", "NO ESTÁ" o, si no se puede decir (respuesta oculta), "UNA RESPUESTA". */
+  intentoQue: (i: { noEsta: boolean; texto: string | null; puntos: number | null }) =>
+    i.noEsta ? 'NO ESTÁ' : i.texto !== null ? `${i.texto} · ${i.puntos ?? 0} PUNTOS` : 'UNA RESPUESTA',
+  resumen: 'RESUMEN',
+  rondasJugadas: (n: number) => (n === 1 ? '1 ronda' : `${n} rondas`),
   ronda: (numero: number, total: number) => `RONDA ${numero} DE ${total}`,
   rondaCorta: (numero: number, total: number) => `RONDA ${numero}/${total}`,
   multiplicador: (m: number) => `×${m}`,

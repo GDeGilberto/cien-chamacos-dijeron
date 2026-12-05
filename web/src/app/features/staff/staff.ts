@@ -5,8 +5,10 @@ import { ConexionJuego } from '../../core/conexion-juego';
 import { PROVEEDORES_CONEXION } from '../../core/proveedores';
 import { SeguidorDePartida } from '../../core/seguidor-de-partida';
 import { TEXTOS } from '../../core/textos';
+import { vigilarPermiso } from '../../core/vigilar-permiso';
 import { Aviso } from '../../shared/ui/aviso';
 import { BotonStaff } from '../../shared/ui/boton-staff';
+import { Dialogo } from '../../shared/ui/dialogo';
 import { PildoraRonda } from '../../shared/ui/pildora-ronda';
 import { AccionesStaff } from './acciones-staff';
 import { CaraStaff } from './cara-staff';
@@ -26,6 +28,7 @@ export type PantallaStaffId = 'cargando' | 'crear' | 'lista' | 'cara' | 'ronda' 
     FormsModule,
     Aviso,
     BotonStaff,
+    Dialogo,
     PildoraRonda,
     CrearPartida,
     CaraStaff,
@@ -52,6 +55,8 @@ export class PantallaStaff implements OnInit {
   /** El staff pidió otra partida desde el final (P-STF-15 → P-STF-02). */
   protected readonly creandoOtra = signal(false);
   protected readonly idPregunta = signal('');
+  /** Escape esconde el aviso de tiempo hasta el siguiente turno (sigue decidiendo el staff con los botones). */
+  private readonly modalOculto = signal<number | null>(null);
 
   protected readonly pantalla = computed<PantallaStaffId>(() => {
     const id = this.seguidor.partidaId();
@@ -92,7 +97,7 @@ export class PantallaStaff implements OnInit {
   /** P-STF-05 / P-STF-09: el reloj venció y el servidor pide decidir. */
   protected readonly modal = computed(() => {
     const v = this.a.vista();
-    if (!v?.aviso || v.comun.pausa || !this.tiempoVencido()) return null;
+    if (!v?.aviso || v.comun.pausa || !this.tiempoVencido() || this.modalOculto() === v.comun.turnoId) return null;
     const fase = v.comun.fase;
     if (this.a.puede('MarcarX')) return { titulo: v.aviso, pregunta: this.t.aplicarX(this.enControl().toUpperCase()), tipo: 'MarcarX' as const };
     if (fase === 'Robo' && this.a.puede('ResponderRobo')) return { titulo: v.aviso, pregunta: this.t.marcarNoEsta, tipo: 'ResponderRobo' as const };
@@ -105,8 +110,16 @@ export class PantallaStaff implements OnInit {
     return c ? (c.a.enControl ? c.a.nombre : c.b.nombre) : '';
   }
 
+  constructor() {
+    vigilarPermiso('Staff');
+  }
+
   ngOnInit(): void {
     this.seguidor.iniciar('Staff', this.ruta.snapshot.queryParamMap.get('partida'));
+  }
+
+  protected ocultarModal() {
+    this.modalOculto.set(this.a.comun()?.turnoId ?? null);
   }
 
   protected creada(id: string) {
