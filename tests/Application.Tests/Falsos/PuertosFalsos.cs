@@ -1,0 +1,129 @@
+using System.Collections.Concurrent;
+using CienChamacos.Application;
+using CienChamacos.Domain;
+
+namespace CienChamacos.Pruebas.Falsos;
+
+/// <summary>Anota en orden lo que hacen los puertos, para verificar guardar → relojes → publicar.</summary>
+public sealed class Bitacora
+{
+    private readonly ConcurrentQueue<string> _pasos = new();
+
+    public IReadOnlyList<string> Pasos => [.. _pasos];
+
+    public void Anotar(string paso) => _pasos.Enqueue(paso);
+}
+
+public sealed class LogEnMemoria(Bitacora? bitacora = null) : ILogDeEventos
+{
+    private readonly Lock _candado = new();
+    private readonly Dictionary<string, (ConfigPartida Config, IReadOnlyList<Pregunta> Preguntas, List<EventoJuego> Eventos, Fase Fase)> _partidas = [];
+
+    public bool FallarAlAgregar { get; set; }
+
+    public IReadOnlyList<EventoJuego> Eventos(string partidaId)
+    {
+        lock (_candado)
+        {
+            return [.. _partidas[partidaId].Eventos];
+        }
+    }
+
+    public Task CrearPartidaAsync(string partidaId, ConfigPartida config, IReadOnlyList<Pregunta> preguntas, CancellationToken ct)
+    {
+        lock (_candado)
+        {
+            _partidas.Add(partidaId, (config, preguntas, [], Fase.Preparando));
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task AgregarAsync(string partidaId, long versionEsperada, IReadOnlyList<EventoJuego> eventos, Fase fase, CancellationToken ct)
+    {
+        if (FallarAlAgregar)
+        {
+            throw new IOException("disco lleno (simulado)");
+        }
+
+        lock (_candado)
+        {
+            var partida = _partidas[partidaId];
+            if (partida.Eventos.Count != versionEsperada)
+            {
+                throw new InvalidOperationException("versión inesperada");
+            }
+
+            partida.Eventos.AddRange(eventos);
+            _partidas[partidaId] = partida with { Fase = fase };
+        }
+
+        bitacora?.Anotar("guardar");
+        return Task.CompletedTask;
+    }
+
+    public Task<PartidaGuardada?> LeerAsync(string partidaId, CancellationToken ct)
+    {
+        lock (_candado)
+        {
+            return Task.FromResult(_partidas.TryGetValue(partidaId, out var p)
+                ? new PartidaGuardada(partidaId, p.Config, p.Preguntas, [.. p.Eventos])
+                : null);
+        }
+    }
+
+    public Task<IReadOnlyList<string>> PartidasActivasAsync(CancellationToken ct)
+    {
+        lock (_candado)
+        {
+            IReadOnlyList<string> activas = [.. _partidas.Where(p => p.Value.Fase is not (Fase.Terminada or Fase.Abandonada)).Select(p => p.Key)];
+            return Task.FromResult(activas);
+        }
+    }
+
+    public Task<bool> ComandoYaProcesadoAsync(string partidaId, Guid commandId, CancellationToken ct)
+    {
+        lock (_candado)
+        {
+            return Task.FromResult(_partidas[partidaId].Eventos.Any(e => e.CommandId == commandId));
+        }
+    }
+}
+
+public sealed class PublicadorEspia(Bitacora? bitacora = null) : IPublicadorDeVistas
+{
+    private readonly ConcurrentQueue<EstadoPartida> _publicados = new();
+
+    public IReadOnlyList<EstadoPartida> Publicados => [.. _publicados];
+
+    public Task PublicarAsync(string partidaId, EstadoPartida estado, CancellationToken ct)
+    {
+        _publicados.Enqueue(estado);
+        bitacora?.Anotar("publicar");
+        return Task.CompletedTask;
+    }
+}
+
+public sealed class RelojesEspia(Bitacora? bitacora = null) : IProgramadorDeRelojes
+{
+    private readonly ConcurrentQueue<OrdenReloj> _ordenes = new();
+
+    public IReadOnlyList<OrdenReloj> Ordenes => [.. _ordenes];
+
+    public void Aplicar(string partidaId, IReadOnlyList<OrdenReloj> ordenes)
+    {
+        foreach (var orden in ordenes)
+        {
+            _ordenes.Enqueue(orden);
+        }
+
+        bitacora?.Anotar("relojes");
+    }
+
+    public void CancelarTodos(string partidaId) => bitacora?.Anotar("cancelar");
+}
+
+public sealed class FuenteFija(IReadOnlyList<Pregunta> preguntas) : IFuenteDePreguntas
+{
+    public Task<IReadOnlyList<Pregunta>> CargarAsync(CancellationToken ct) => Task.FromResult(preguntas);
+}

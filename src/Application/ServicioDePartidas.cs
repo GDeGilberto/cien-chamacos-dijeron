@@ -27,6 +27,7 @@ public sealed partial class ServicioDePartidas(
 
     /// <summary>Vida del servicio: lo que ya entró al actor se termina aunque quien lo pidió deje de esperar.</summary>
     private readonly CancellationTokenSource _vida = new();
+    private int _desechado;
 
     public async Task<string> CrearAsync(ConfigPartida config, CancellationToken ct)
     {
@@ -217,6 +218,11 @@ public sealed partial class ServicioDePartidas(
 
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref _desechado, 1) == 1)
+        {
+            return;
+        }
+
         await _vida.CancelAsync();
         foreach (var actor in _actores.Values)
         {
