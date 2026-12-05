@@ -1,0 +1,50 @@
+<div class="fondo" aria-hidden="true" (click)="cerrar()"></div>
+<div class="hoja" role="dialog" aria-modal="true" aria-labelledby="hoja-titulo">
+  <span class="asa" aria-hidden="true"></span>
+  @switch (vista()) {
+    @case ('menu') {
+      <h2 id="hoja-titulo" class="c-rotulo">{{ t.masAccionesTitulo }}</h2>
+      <ul>
+        @if (a.puede('AjustarMarcador')) {
+          <li><button type="button" class="opcion c-cuerpo-grande" (click)="vista.set('ajustar')">{{ t.ajustarPuntos }}</button></li>
+        }
+        @if (a.puede('CambiarModoManual')) {
+          <li>
+            <button type="button" class="opcion c-cuerpo-grande" role="switch" [attr.aria-checked]="modoManual()" [disabled]="a.deshabilitado('CambiarModoManual')" (click)="alternarManual()">
+              {{ t.modoManual }} <span class="interruptor" [class.on]="modoManual()" aria-hidden="true"></span>
+            </button>
+          </li>
+        }
+        @if (a.puede('Pausar')) {
+          <li><button type="button" class="opcion c-cuerpo-grande" [disabled]="a.deshabilitado('Pausar')" (click)="enviarYcerrar(a.enviar('Pausar', {}))">{{ t.pausar }}</button></li>
+        }
+        @if (a.puede('TerminarPartida')) {
+          <li><button type="button" class="opcion peligro c-cuerpo-grande" (click)="vista.set('terminar')">{{ t.terminar }}</button></li>
+        }
+      </ul>
+      <app-boton-staff tipo="secundario" (pulsar)="cerrar()">{{ t.cerrar }}</app-boton-staff>
+    }
+    @case ('ajustar') {
+      <h2 id="hoja-titulo" class="c-subtitulo">{{ t.ajustarTitulo }}</h2>
+      <div class="equipos" role="radiogroup" [attr.aria-label]="t.ajustarTitulo">
+        @for (e of ['A', 'B']; track e) {
+          <button type="button" role="radio" class="eq c-cuerpo" [class.sel]="equipoAjuste() === e" [attr.aria-checked]="equipoAjuste() === e" (click)="equipoAjuste.set($any(e))">
+            {{ a.nombre($any(e)) }} · {{ a.equipo($any(e)).puntos }}
+          </button>
+        }
+      </div>
+      <label class="c-nota" for="ajuste-puntos">{{ t.puntos }}</label>
+      <input id="ajuste-puntos" class="c-cuerpo-grande" type="number" inputmode="numeric" [ngModel]="puntosAjuste()" (ngModelChange)="puntosAjuste.set($event)" />
+      <label class="c-nota" for="ajuste-motivo">{{ t.motivo }}</label>
+      <input id="ajuste-motivo" class="c-cuerpo-grande" maxlength="80" [ngModel]="motivoAjuste()" (ngModelChange)="motivoAjuste.set($event)" />
+      <app-boton-staff tipo="siguiente" [esperando]="a.esperando('AjustarMarcador')" [deshabilitado]="!ajusteValido() || a.deshabilitado('AjustarMarcador')" (pulsar)="ajustar()">{{ t.guardarAjuste }}</app-boton-staff>
+      <app-boton-staff tipo="secundario" (pulsar)="vista.set('menu')">{{ t.volver }}</app-boton-staff>
+    }
+    @case ('terminar') {
+      <h2 id="hoja-titulo" class="c-titulo rojo">{{ t.terminarTitulo }}</h2>
+      <p class="c-cuerpo detalle">{{ t.terminarDetalle }}</p>
+      <app-boton-staff tipo="peligro" [esperando]="a.esperando('TerminarPartida')" [deshabilitado]="a.deshabilitado('TerminarPartida')" (pulsar)="enviarYcerrar(a.enviar('TerminarPartida', {}))">{{ t.siTerminar }}</app-boton-staff>
+      <app-boton-staff tipo="secundario" (pulsar)="vista.set('menu')">{{ t.seguirJugando }}</app-boton-staff>
+    }
+  }
+</div>

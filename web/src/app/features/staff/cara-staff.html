@@ -1,0 +1,121 @@
+@let comun = a.comun()!;
+@switch (paso()) {
+  @case ('boton') {
+    <p class="fase c-subtitulo">
+      {{ desempate() ? t.desempate : t.caraACara }} · {{ t.quienFuePrimero }}
+    </p>
+    <app-cabecera-staff />
+    @if (respuestaUno(); as uno) {
+      <div class="tarjeta">
+        <p class="c-rotulo">{{ t.respuestaUno }}</p>
+        <p class="uno c-titulo">{{ uno.texto }} {{ uno.puntos }}</p>
+      </div>
+    }
+    <p class="ayuda c-cuerpo">{{ t.elQueGane }}<br />{{ t.tocaEquipo }}</p>
+    <div class="equipos">
+      <app-boton-staff
+        tipo="equipo-a"
+        tamano="grande"
+        [esperando]="a.esperando('MarcarPrimero')"
+        [deshabilitado]="a.deshabilitado('MarcarPrimero')"
+        (pulsar)="marcar('A')"
+        >{{ comun.a.nombre }}<small class="c-cuerpo">{{ comun.a.jugadorEnTurno }}</small></app-boton-staff
+      >
+      <app-boton-staff
+        tipo="equipo-b"
+        tamano="grande"
+        [esperando]="a.esperando('MarcarPrimero')"
+        [deshabilitado]="a.deshabilitado('MarcarPrimero')"
+        (pulsar)="marcar('B')"
+        >{{ comun.b.nombre }}<small class="c-cuerpo">{{ comun.b.jugadorEnTurno }}</small></app-boton-staff
+      >
+    </div>
+    <app-pie-staff>
+      @if (a.puede('OtraVez')) {
+        <app-boton-staff
+          class="crece"
+          tipo="accion"
+          icono="deshacer"
+          [esperando]="a.esperando('OtraVez')"
+          [deshabilitado]="a.deshabilitado('OtraVez')"
+          (pulsar)="a.enviar('OtraVez', {})"
+          >{{ t.otraVez }}</app-boton-staff
+        >
+      }
+    </app-pie-staff>
+  }
+
+  @case ('responde') {
+    <div class="titulo">
+      <h1 class="c-titulo">{{ desempate() ? t.desempate : t.caraACara }}</h1>
+      @if (comun.reloj; as r) {
+        <app-reloj [reloj]="r" variante="celular" />
+      }
+    </div>
+    @if (responde(); as e) {
+      <div class="tarjeta naranja">
+        <p class="c-rotulo">{{ contestaRival() ? t.contestaRival : t.presionoPrimero }}</p>
+        <p class="c-subtitulo">{{ a.nombre(e) }} · {{ jugador() }}</p>
+      </div>
+    }
+    <p class="instruccion c-rotulo">{{ t.queRespondio(jugador().toUpperCase()) }}</p>
+    <app-lista-respuestas
+      [casillas]="a.vista()!.casillas"
+      [puedeOculta]="a.puede('ResponderCara')"
+      [puedeRevelada]="a.puede('RepetidaCara')"
+      [bloqueada]="a.bloqueado() || !!a.pendiente()"
+      [esperandoNumero]="elegido()"
+      (elegir)="elegir($event)"
+    />
+    @if (contestaRival()) {
+      <p class="c-nota ayuda">{{ t.repetidaAyuda }}</p>
+    }
+    <div class="acciones">
+      <app-boton-staff
+        tipo="peligro"
+        [esperando]="a.esperando('ResponderCara') && elegido() === null"
+        [deshabilitado]="a.deshabilitado('ResponderCara')"
+        (pulsar)="a.enviar('ResponderCara', { numero: null })"
+        >{{ t.noEsta }}</app-boton-staff
+      >
+      @if (a.puede('OtraVez')) {
+        <app-boton-mantener [texto]="t.reiniciar" [deshabilitado]="a.deshabilitado('OtraVez')" (completar)="a.enviar('OtraVez', {})" />
+      }
+    </div>
+    <app-pie-staff />
+  }
+
+  @case ('elige') {
+    <h1 class="c-titulo amarillo">{{ t.quienControl }}</h1>
+    <p class="c-cuerpo ayuda">{{ t.quienControlDetalle }}</p>
+    <app-cabecera-staff />
+    <div class="equipos">
+      @for (e of ['A', 'B']; track e) {
+        <app-boton-staff
+          [tipo]="e === 'A' ? 'equipo-a' : 'equipo-b'"
+          tamano="grande"
+          [esperando]="a.esperando('AsignarControl')"
+          [deshabilitado]="a.deshabilitado('AsignarControl')"
+          (pulsar)="a.enviar('AsignarControl', { equipo: $any(e) })"
+          >{{ a.nombre($any(e)) }}</app-boton-staff
+        >
+      }
+    </div>
+    <app-pie-staff />
+  }
+
+  @case ('sorteo') {
+    <h1 class="c-titulo amarillo">{{ t.desempate }}</h1>
+    <app-cabecera-staff />
+    <p class="c-cuerpo-grande ayuda">{{ t.sorteoDetalle }}</p>
+    <app-boton-staff
+      tipo="siguiente"
+      tamano="grande"
+      [esperando]="a.esperando('LanzarMoneda')"
+      [deshabilitado]="a.deshabilitado('LanzarMoneda')"
+      (pulsar)="a.enviar('LanzarMoneda', {})"
+      >{{ t.sorteo }}</app-boton-staff
+    >
+    <app-pie-staff />
+  }
+}

@@ -1,0 +1,39 @@
+<h1 class="c-titulo">{{ t.nuevaPartida }}</h1>
+<form (ngSubmit)="crear()">
+  @for (eq of [{ n: 1, nombre: nombreA, integrantes: integrantesA, clase: 'a' }, { n: 2, nombre: nombreB, integrantes: integrantesB, clase: 'b' }]; track eq.n) {
+    <fieldset>
+      <legend class="c-rotulo">{{ t.equipo(eq.n) }}</legend>
+      <label class="campo">
+        <span class="muestra" [class]="eq.clase" aria-hidden="true"></span>
+        <span class="solo-lectores">{{ t.nombreEquipo }} {{ eq.n }}</span>
+        <input class="c-cuerpo-grande" [name]="'nombre' + eq.n" [ngModel]="eq.nombre()" (ngModelChange)="eq.nombre.set($event)" required maxlength="30" autocomplete="off" />
+      </label>
+      <label class="c-nota etiqueta" [for]="'integrantes' + eq.n">{{ t.integrantes }}</label>
+      <textarea class="c-cuerpo" [id]="'integrantes' + eq.n" [name]="'integrantes' + eq.n" rows="3" [ngModel]="eq.integrantes()" (ngModelChange)="eq.integrantes.set($event)"></textarea>
+    </fieldset>
+  }
+
+  <div class="rondas">
+    <span class="c-rotulo">{{ t.rondas }}</span>
+    <div class="contador">
+      <button type="button" class="paso" aria-label="Menos rondas" (click)="cambiarRondas(-1)">−</button>
+      <span class="cifra" aria-live="polite">{{ multiplicadores().length }}</span>
+      <button type="button" class="paso" aria-label="Más rondas" (click)="cambiarRondas(1)">+</button>
+    </div>
+  </div>
+
+  <p class="c-rotulo">{{ t.multiplicador }}</p>
+  <div class="mults">
+    @for (m of multiplicadores(); track $index) {
+      <button type="button" class="mult" [class.alto]="m > 1" [attr.aria-label]="'Ronda ' + ($index + 1) + ', por ' + m" (click)="rotarMultiplicador($index)">
+        <span class="c-nota">R{{ $index + 1 }}</span>
+        <span class="x">×{{ m }}</span>
+      </button>
+    }
+  </div>
+
+  @if (error(); as e) {
+    <p class="c-cuerpo error" role="alert">{{ e }}</p>
+  }
+  <app-boton-staff tipo="siguiente" [esperando]="enviando()" [deshabilitado]="!valido()" (pulsar)="crear()">{{ t.crearPartida }}</app-boton-staff>
+</form>

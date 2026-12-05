@@ -1,0 +1,70 @@
+import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { API_JUEGO } from '../../core/api-juego';
+import { PartidaNueva } from '../../core/contratos';
+import { TEXTOS } from '../../core/textos';
+import { BotonStaff } from '../../shared/ui/boton-staff';
+
+const MULTIPLICADORES = [1, 2, 3];
+const POR_DEFECTO = [1, 1, 2, 3];
+
+export function integrantesDe(texto: string): string[] {
+  return texto
+    .split(/[\n,]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/** P-STF-02 Nueva partida: nombres de equipos e integrantes y multiplicadores (POST /api/partidas). */
+@Component({
+  selector: 'app-crear-partida',
+  imports: [FormsModule, BotonStaff],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './crear-partida.html',
+  styleUrl: './crear-partida.scss',
+})
+export class CrearPartida {
+  private readonly api = inject(API_JUEGO);
+  protected readonly t = TEXTOS.staff;
+  readonly creada = output<string>();
+
+  protected readonly nombreA = signal('Los Tamaleros');
+  protected readonly nombreB = signal('Las Pozoleras');
+  protected readonly integrantesA = signal('Luis\nAna\nBeto');
+  protected readonly integrantesB = signal('Carmen\nDiana\nElena');
+  protected readonly multiplicadores = signal<number[]>([...POR_DEFECTO]);
+  protected readonly enviando = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly valido = computed(() => !!this.nombreA().trim() && !!this.nombreB().trim());
+
+  protected cambiarRondas(delta: number) {
+    this.multiplicadores.update((m) => {
+      const n = Math.min(8, Math.max(1, m.length + delta));
+      return n > m.length ? [...m, ...Array(n - m.length).fill(1)] : m.slice(0, n);
+    });
+  }
+
+  protected rotarMultiplicador(i: number) {
+    this.multiplicadores.update((m) =>
+      m.map((v, j) => (j === i ? MULTIPLICADORES[(MULTIPLICADORES.indexOf(v) + 1) % MULTIPLICADORES.length] : v)),
+    );
+  }
+
+  protected async crear() {
+    if (!this.valido() || this.enviando()) return;
+    const nueva: PartidaNueva = {
+      equipoA: { nombre: this.nombreA().trim(), integrantes: integrantesDe(this.integrantesA()) },
+      equipoB: { nombre: this.nombreB().trim(), integrantes: integrantesDe(this.integrantesB()) },
+      multiplicadores: this.multiplicadores(),
+    };
+    this.enviando.set(true);
+    this.error.set(null);
+    try {
+      this.creada.emit(await this.api.crearPartida(nueva));
+    } catch {
+      this.error.set(this.t.errorCrear);
+    } finally {
+      this.enviando.set(false);
+    }
+  }
+}

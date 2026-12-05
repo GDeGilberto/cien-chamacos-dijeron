@@ -1,0 +1,113 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 100dvh;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: max(14px, env(safe-area-inset-top)) 14px calc(22px + env(safe-area-inset-bottom));
+  background: var(--bg-base);
+  color: var(--text-primary);
+}
+.estado {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+.estado .c-rotulo {
+  color: var(--text-success);
+}
+.gris {
+  filter: grayscale(1);
+}
+.espacio {
+  flex: 1;
+}
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.apagado {
+  opacity: 0.45;
+}
+.flotante {
+  position: sticky;
+  top: 8px;
+  z-index: 30;
+}
+.cargando {
+  padding: 40px 0;
+  color: var(--text-secondary);
+  text-align: center;
+}
+.amarillo {
+  color: var(--text-accent);
+}
+.rojo {
+  color: var(--text-danger);
+}
+.gris-texto {
+  color: var(--text-secondary);
+}
+.equipos-lista {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.eq {
+  padding: 14px 10px;
+  border-radius: var(--radius-lg);
+  text-align: center;
+}
+.eq.a {
+  background: var(--efecto-equipo-a);
+}
+.eq.b {
+  background: var(--efecto-equipo-b);
+}
+.campo {
+  min-height: 48px;
+  padding: 0 14px;
+  border: 2px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  color: var(--text-primary);
+  background: var(--color-indigo-950);
+}
+.velo {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(0 0 0 / 70%);
+}
+.modal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(100%, 440px);
+  padding: 18px 16px;
+  border: 3px solid var(--color-red-500);
+  border-radius: 18px;
+  background: var(--color-navy-900);
+  text-align: center;
+}
+.pausa .modal {
+  border-color: var(--color-gold-500);
+}
+
+.libres {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.libres small {
+  display: block;
+  color: var(--text-secondary);
+}

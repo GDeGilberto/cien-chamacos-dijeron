@@ -1,0 +1,57 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.estado {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.espacio {
+  flex: 1;
+}
+.banco {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px;
+  border-radius: var(--radius-lg);
+  color: var(--color-indigo-900);
+  background: var(--efecto-oro);
+}
+.cifra {
+  font: 400 40px/1.2 var(--fuente-titulo);
+}
+.fase {
+  padding: 8px 14px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(90deg, var(--color-orange-500), var(--color-orange-700));
+  box-shadow: 0 4px 0 var(--efecto-casilla-sombra);
+  font-size: 19px;
+  text-align: center;
+}
+.robo {
+  background: linear-gradient(90deg, var(--color-teal-500), var(--color-teal-700));
+}
+.turno {
+  color: var(--text-accent);
+}
+.resalta {
+  outline: 3px dashed var(--color-green-500);
+  outline-offset: 4px;
+  border-radius: var(--radius-lg);
+}
+.dos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.crece {
+  flex: 1;
+}
+.ayuda,
+.ultimo {
+  color: var(--text-secondary);
+  text-align: center;
+}

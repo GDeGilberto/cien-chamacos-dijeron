@@ -1,0 +1,44 @@
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { ConexionJuego } from '../../core/conexion-juego';
+import { Equipo, PayloadsComando, TipoComando, VistaStaff } from '../../core/contratos';
+
+/** Lo que necesitan las piezas del staff: qué se puede tocar, qué está esperando y cómo mandar. */
+@Injectable()
+export class AccionesStaff {
+  private readonly conexion = inject(ConexionJuego);
+
+  readonly vista = computed(() => this.conexion.vista<'Staff'>() as VistaStaff | null);
+  readonly comun = computed(() => this.vista()?.comun ?? null);
+  readonly bloqueado = this.conexion.bloqueado;
+  readonly pendiente = this.conexion.pendiente;
+  /** Hoja de "Más acciones" (P-STF-20). */
+  readonly masAbierto = signal(false);
+
+  /** El staff solo muestra los botones de `comandosPermitidos`. La pantalla no decide reglas. */
+  puede(tipo: TipoComando): boolean {
+    return this.vista()?.comandosPermitidos.includes(tipo) ?? false;
+  }
+
+  esperando(tipo: TipoComando): boolean {
+    return this.pendiente()?.tipo === tipo;
+  }
+
+  /** Deshabilitado: sin conexión, esperando vista nueva o con otro comando en vuelo. */
+  deshabilitado(tipo: TipoComando): boolean {
+    return this.bloqueado() || (!!this.pendiente() && !this.esperando(tipo));
+  }
+
+  enviar<T extends TipoComando>(tipo: T, payload: PayloadsComando[T]) {
+    return this.conexion.enviar(tipo, payload);
+  }
+
+  nombre(e: Equipo): string {
+    const c = this.comun();
+    return c ? (e === 'A' ? c.a : c.b).nombre : '';
+  }
+
+  equipo(e: Equipo) {
+    const c = this.comun()!;
+    return e === 'A' ? c.a : c.b;
+  }
+}

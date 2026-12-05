@@ -1,0 +1,114 @@
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
+import { ConexionJuego } from '../../core/conexion-juego';
+import { PROVEEDORES_CONEXION } from '../../core/proveedores';
+import { SeguidorDePartida } from '../../core/seguidor-de-partida';
+import { TEXTOS } from '../../core/textos';
+import { Aviso } from '../../shared/ui/aviso';
+import { BotonStaff } from '../../shared/ui/boton-staff';
+import { PildoraRonda } from '../../shared/ui/pildora-ronda';
+import { AccionesStaff } from './acciones-staff';
+import { CaraStaff } from './cara-staff';
+import { CrearPartida } from './crear-partida';
+import { FinRondaStaff } from './fin-ronda-staff';
+import { FinalStaff } from './final-staff';
+import { HojaAcciones } from './hoja-acciones';
+import { PieStaff } from './pie-staff';
+import { RondaStaff } from './ronda-staff';
+
+export type PantallaStaffId = 'cargando' | 'crear' | 'lista' | 'cara' | 'ronda' | 'fin' | 'agotadas' | 'final';
+
+/** `/staff`: el celular que controla la partida. Solo muestra los botones de `comandosPermitidos`. */
+@Component({
+  selector: 'app-staff',
+  imports: [
+    FormsModule,
+    Aviso,
+    BotonStaff,
+    PildoraRonda,
+    CrearPartida,
+    CaraStaff,
+    RondaStaff,
+    FinRondaStaff,
+    FinalStaff,
+    HojaAcciones,
+    PieStaff,
+  ],
+  providers: [PROVEEDORES_CONEXION, SeguidorDePartida, AccionesStaff],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { 'data-theme': 'staff' },
+  templateUrl: './staff.html',
+  styleUrl: './staff.scss',
+})
+export class PantallaStaff implements OnInit {
+  protected readonly a = inject(AccionesStaff);
+  protected readonly conexion = inject(ConexionJuego);
+  private readonly seguidor = inject(SeguidorDePartida);
+  private readonly ruta = inject(ActivatedRoute);
+  protected readonly t = TEXTOS.staff;
+  protected readonly tc = TEXTOS.conexion;
+
+  /** El staff pidió otra partida desde el final (P-STF-15 → P-STF-02). */
+  protected readonly creandoOtra = signal(false);
+  protected readonly idPregunta = signal('');
+
+  protected readonly pantalla = computed<PantallaStaffId>(() => {
+    const id = this.seguidor.partidaId();
+    const c = this.a.comun();
+    if (this.creandoOtra() || id === '') return 'crear';
+    if (id === null || !c) return 'cargando';
+    switch (c.fase) {
+      case 'Preparando':
+        return 'lista';
+      case 'CaraACara':
+      case 'Desempate':
+        return 'cara';
+      case 'Control':
+      case 'Robo':
+        return 'ronda';
+      case 'FinRonda':
+        return 'fin';
+      case 'PreguntasAgotadas':
+        return 'agotadas';
+      case 'Terminada':
+      case 'Abandonada':
+        return 'final';
+    }
+  });
+
+  /** P-STF-05 / P-STF-09: el reloj venció y el servidor pide decidir. */
+  protected readonly modal = computed(() => {
+    const v = this.a.vista();
+    if (!v?.aviso || v.comun.pausa) return null;
+    const fase = v.comun.fase;
+    if (this.a.puede('MarcarX')) return { titulo: v.aviso, pregunta: this.t.aplicarX(this.enControl().toUpperCase()), tipo: 'MarcarX' as const };
+    if (fase === 'Robo' && this.a.puede('ResponderRobo')) return { titulo: v.aviso, pregunta: this.t.marcarNoEsta, tipo: 'ResponderRobo' as const };
+    if (this.a.puede('ResponderCara')) return { titulo: v.aviso, pregunta: this.t.marcarNoEsta, tipo: 'ResponderCara' as const };
+    return null;
+  });
+
+  private enControl(): string {
+    const c = this.a.comun();
+    return c ? (c.a.enControl ? c.a.nombre : c.b.nombre) : '';
+  }
+
+  ngOnInit(): void {
+    this.seguidor.iniciar('Staff', this.ruta.snapshot.queryParamMap.get('partida'));
+  }
+
+  protected creada(id: string) {
+    this.creandoOtra.set(false);
+    this.seguidor.usar(id);
+  }
+
+  protected confirmarModal(tipo: 'MarcarX' | 'ResponderRobo' | 'ResponderCara') {
+    if (tipo === 'MarcarX') void this.a.enviar('MarcarX', {});
+    else void this.a.enviar(tipo, { numero: null });
+  }
+
+  protected elegirPregunta() {
+    const id = this.idPregunta().trim();
+    if (id) void this.a.enviar('ElegirPregunta', { preguntaId: id });
+  }
+}

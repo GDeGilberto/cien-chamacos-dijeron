@@ -1,0 +1,156 @@
+@let c = a.comun();
+<header class="estado" [class.apagado]="conexion.reconectando()">
+  <img src="/assets/punto-en-linea.svg" alt="" width="12" height="12" [class.gris]="conexion.transporte() !== 'conectado'" />
+  <span class="c-rotulo">{{ t.rol }} · {{ conexion.transporte() === 'conectado' ? tc.enLinea : tc.sinConectar }}</span>
+  <span class="espacio"></span>
+  @if (c?.ronda; as r) {
+    <app-pildora-ronda [ronda]="r" variante="celular" />
+  }
+</header>
+
+@if (conexion.reconectando()) {
+  <app-aviso class="flotante" [aviso]="{ tipo: 'Reconectando', titulo: tc.reconectando, detalle: tc.reconectandoDetalle }" />
+} @else if (conexion.aviso(); as aviso) {
+  <app-aviso class="flotante" [aviso]="aviso" />
+}
+
+<main [class.apagado]="conexion.reconectando()" [attr.inert]="conexion.reconectando() ? '' : null">
+  @switch (pantalla()) {
+    @case ('cargando') {
+      <p class="cargando c-cuerpo-grande" role="status">{{ tc.sinConectar }}…</p>
+    }
+    @case ('crear') {
+      <app-crear-partida (creada)="creada($event)" />
+    }
+    @case ('lista') {
+      <h1 class="c-titulo amarillo">{{ c!.ronda?.numero === 0 ? t.reglasEnPantalla : t.listaParaEmpezar }}</h1>
+      @if (c!.ronda?.numero === 0) {
+        <p class="c-cuerpo gris-texto">{{ t.reglasDetalle }}</p>
+      }
+      <div class="equipos-lista">
+        <div class="eq a">
+          <p class="c-subtitulo">{{ c!.a.nombre }}</p>
+          <p class="c-cuerpo">{{ c!.a.jugadorEnTurno }}</p>
+        </div>
+        <div class="eq b">
+          <p class="c-subtitulo">{{ c!.b.nombre }}</p>
+          <p class="c-cuerpo">{{ c!.b.jugadorEnTurno }}</p>
+        </div>
+      </div>
+      @if (a.puede('EmpezarPartida')) {
+        <app-boton-staff
+          tipo="siguiente"
+          tamano="grande"
+          [esperando]="a.esperando('EmpezarPartida')"
+          [deshabilitado]="a.deshabilitado('EmpezarPartida')"
+          (pulsar)="a.enviar('EmpezarPartida', {})"
+          >{{ t.empezarPartida }}</app-boton-staff
+        >
+      }
+      @if (a.puede('SiguienteRonda')) {
+        <app-boton-staff
+          tipo="siguiente"
+          tamano="grande"
+          [esperando]="a.esperando('SiguienteRonda')"
+          [deshabilitado]="a.deshabilitado('SiguienteRonda')"
+          (pulsar)="a.enviar('SiguienteRonda', {})"
+          >{{ t.siguiente }}</app-boton-staff
+        >
+      }
+      <app-pie-staff />
+    }
+    @case ('cara') {
+      <app-cara-staff />
+    }
+    @case ('ronda') {
+      <app-ronda-staff />
+    }
+    @case ('fin') {
+      <app-fin-ronda-staff />
+    }
+    @case ('agotadas') {
+      <h1 class="c-titulo amarillo">{{ t.preguntasAgotadas }}</h1>
+      @let libres = a.vista()?.preguntasLibres ?? [];
+      @if (libres.length) {
+        <p class="c-cuerpo gris-texto">{{ t.preguntasAgotadasDetalle }}</p>
+        <ul class="libres">
+          @for (q of libres; track q.id) {
+            <li>
+              <app-boton-staff
+                tipo="secundario"
+                [esperando]="a.esperando('ElegirPregunta') && idPregunta() === q.id"
+                [deshabilitado]="a.deshabilitado('ElegirPregunta') || !a.puede('ElegirPregunta')"
+                (pulsar)="idPregunta.set(q.id); elegirPregunta()"
+                ><small class="c-nota">{{ q.categoria }}</small>{{ q.texto }}</app-boton-staff
+              >
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="c-cuerpo gris-texto">{{ t.sinPreguntasLibres }}</p>
+      }
+      <label class="c-nota gris-texto" for="id-pregunta">{{ t.idPregunta }}</label>
+      <input id="id-pregunta" class="c-cuerpo-grande campo" autocomplete="off" [ngModel]="idPregunta()" (ngModelChange)="idPregunta.set($event)" />
+      @if (a.puede('ElegirPregunta')) {
+        <app-boton-staff
+          tipo="siguiente"
+          [esperando]="a.esperando('ElegirPregunta')"
+          [deshabilitado]="!idPregunta().trim() || a.deshabilitado('ElegirPregunta')"
+          (pulsar)="elegirPregunta()"
+          >{{ t.elegirPregunta }}</app-boton-staff
+        >
+      }
+      <app-pie-staff />
+    }
+    @case ('final') {
+      <app-final-staff (nuevaPartida)="creandoOtra.set(true)" />
+    }
+  }
+</main>
+
+@if (modal(); as m) {
+  <div class="velo">
+    <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="modal-titulo" aria-describedby="modal-pregunta">
+      <p id="modal-titulo" class="c-subtitulo rojo">{{ m.titulo }}</p>
+      <p id="modal-pregunta" class="c-cuerpo-grande">{{ m.pregunta }}</p>
+      @if (a.puede('DarMasTiempo')) {
+        <app-boton-staff
+          tipo="secundario"
+          [esperando]="a.esperando('DarMasTiempo')"
+          [deshabilitado]="a.deshabilitado('DarMasTiempo')"
+          (pulsar)="a.enviar('DarMasTiempo', {})"
+          >{{ t.darMasTiempo }}</app-boton-staff
+        >
+      }
+      <app-boton-staff tipo="peligro" [esperando]="a.esperando(m.tipo)" [deshabilitado]="a.deshabilitado(m.tipo)" (pulsar)="confirmarModal(m.tipo)">{{
+        m.tipo === 'MarcarX' ? t.siMarcarX : t.siNoEsta
+      }}</app-boton-staff>
+    </div>
+  </div>
+}
+
+@if (c?.pausa; as pausa) {
+  <div class="velo pausa" role="dialog" aria-modal="true" aria-labelledby="pausa-titulo">
+    <div class="modal">
+      <p id="pausa-titulo" class="c-titulo amarillo">{{ t.pausaTitulo }}</p>
+      <p class="c-cuerpo gris-texto">{{ pausa === 'Operativa' ? t.pausaDetalle : t.pausaSistemaDetalle }}</p>
+      @if (a.puede('Reanudar')) {
+        <app-boton-staff
+          tipo="siguiente"
+          tamano="grande"
+          [esperando]="a.esperando('Reanudar')"
+          [deshabilitado]="a.deshabilitado('Reanudar')"
+          (pulsar)="a.enviar('Reanudar', {})"
+          >{{ t.reanudar }}</app-boton-staff
+        >
+      }
+      @if (a.puede('TerminarPartida')) {
+        <app-boton-staff tipo="fantasma" (pulsar)="a.masAbierto.set(true)">{{ t.masAccionesTitulo }}</app-boton-staff>
+      }
+    </div>
+  </div>
+}
+
+@if (a.masAbierto()) {
+  <app-hoja-acciones />
+}

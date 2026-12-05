@@ -1,0 +1,82 @@
+@let comun = a.comun()!;
+<div class="estado">
+  <app-contador-x [xs]="comun.xs" variante="celular" />
+  <span class="espacio"></span>
+  @if (comun.reloj; as r) {
+    <app-reloj [reloj]="r" variante="celular" />
+  }
+  <div class="banco">
+    <span class="c-cuerpo">{{ bancoBase() }} ×{{ comun.ronda?.multiplicador ?? 1 }}</span>
+    <span class="cifra">{{ comun.banco }}</span>
+  </div>
+</div>
+
+@if (robo()) {
+  <p class="fase robo c-subtitulo">{{ t.robo(nombreCorto(a.nombre(ladron()))) }}</p>
+} @else {
+  <p class="fase c-subtitulo">{{ t.juego(nombreCorto(a.nombre(enControl())), comun.xs) }}</p>
+}
+<app-cabecera-staff />
+<p class="turno c-rotulo">{{ t.turnoDe(jugador().toUpperCase()) }}</p>
+
+<app-lista-respuestas
+  [class.resalta]="marcandoAcierto()"
+  [casillas]="a.vista()!.casillas"
+  [puedeOculta]="robo() ? a.puede('ResponderRobo') : a.puede('Revelar')"
+  [puedeRevelada]="robo() ? a.puede('RepetidaRobo') : a.puede('MarcarRepetida')"
+  [bloqueada]="a.bloqueado() || !!a.pendiente()"
+  [esperandoNumero]="elegido()"
+  (elegir)="elegir($event)"
+/>
+
+@if (robo()) {
+  <div class="dos">
+    <app-boton-staff tipo="exito" icono="palomita" [deshabilitado]="a.deshabilitado('ResponderRobo')" (pulsar)="marcandoAcierto.set(true)">{{
+      t.acierto
+    }}</app-boton-staff>
+    <app-boton-staff
+      tipo="peligro"
+      icono="tache"
+      [esperando]="a.esperando('ResponderRobo') && elegido() === null"
+      [deshabilitado]="a.deshabilitado('ResponderRobo')"
+      (pulsar)="a.enviar('ResponderRobo', { numero: null })"
+      >{{ t.fallo }}</app-boton-staff
+    >
+  </div>
+  <p class="c-nota ayuda">{{ t.aciertoAyuda }}</p>
+  <app-pie-staff />
+} @else {
+  @if (a.puede('YaRepeti')) {
+    <app-boton-staff
+      tipo="siguiente"
+      [esperando]="a.esperando('YaRepeti')"
+      [deshabilitado]="a.deshabilitado('YaRepeti')"
+      (pulsar)="a.enviar('YaRepeti', {})"
+      >{{ t.yaRepeti }}</app-boton-staff
+    >
+  } @else if (a.puede('DarMasTiempo')) {
+    <app-boton-staff
+      tipo="secundario"
+      [esperando]="a.esperando('DarMasTiempo')"
+      [deshabilitado]="a.deshabilitado('DarMasTiempo')"
+      (pulsar)="a.enviar('DarMasTiempo', {})"
+      >{{ t.darMasTiempo }}</app-boton-staff
+    >
+  }
+  <app-pie-staff>
+    @if (a.puede('MarcarX')) {
+      <app-boton-staff
+        class="crece"
+        tipo="peligro"
+        icono="tache"
+        [esperando]="a.esperando('MarcarX')"
+        [deshabilitado]="a.deshabilitado('MarcarX')"
+        (pulsar)="a.enviar('MarcarX', {})"
+        >{{ t.marcarX }}</app-boton-staff
+      >
+    }
+  </app-pie-staff>
+}
+@if (a.vista()?.ultimaAccion; as ultima) {
+  <p class="c-cuerpo ultimo">{{ t.ultimo(ultima) }}</p>
+}

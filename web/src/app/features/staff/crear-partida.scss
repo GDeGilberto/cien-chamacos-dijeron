@@ -1,0 +1,132 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+h1 {
+  font-size: 40px;
+}
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+legend {
+  margin-bottom: 8px;
+  color: var(--text-secondary);
+}
+.campo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  border: 2px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-indigo-950);
+}
+.muestra {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+.muestra.a {
+  background: var(--efecto-equipo-a);
+}
+.muestra.b {
+  background: var(--efecto-equipo-b);
+}
+input,
+textarea {
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  color: var(--text-primary);
+  background: transparent;
+}
+textarea {
+  padding: 10px 14px;
+  border: 2px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-indigo-950);
+  resize: vertical;
+}
+input:focus {
+  outline: none;
+}
+.campo:focus-within {
+  outline: 3px solid var(--color-cyan-400);
+}
+.etiqueta {
+  color: var(--text-secondary);
+}
+.rondas {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.rondas .c-rotulo,
+form > .c-rotulo {
+  color: var(--text-secondary);
+}
+.contador {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.paso {
+  width: 52px;
+  height: 52px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-blue-700);
+  font: 700 32px/1 var(--fuente-texto);
+  cursor: pointer;
+}
+.cifra {
+  min-width: 40px;
+  font: 400 56px/1 var(--fuente-titulo);
+  color: var(--text-accent);
+  text-align: center;
+}
+.mults {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.mult {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 84px;
+  padding: 6px;
+  border: 2px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-navy-800);
+  cursor: pointer;
+}
+.mult .c-nota {
+  color: var(--text-secondary);
+}
+.x {
+  font: 400 40px/1.1 var(--fuente-titulo);
+}
+.alto {
+  border-color: var(--color-gold-300);
+  color: var(--color-indigo-900);
+  background: var(--efecto-oro);
+}
+.alto .c-nota {
+  color: var(--color-indigo-900);
+}
+.error {
+  color: var(--text-danger);
+}
