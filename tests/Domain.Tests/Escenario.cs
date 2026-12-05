@@ -164,8 +164,14 @@ internal sealed class Juego
         return this;
     }
 
+    /// <summary>Manda el comando como la pantalla: con el turnoId de la última vista si no trae uno (ADR 0010).</summary>
     public Decision Manda(Comando comando)
     {
+        if (comando.TurnoId is null && comando is not RelojVencido)
+        {
+            comando = comando with { TurnoId = Estado.TurnoId };
+        }
+
         AntesDeMandar?.Invoke(this, comando);
         var decision = Motor.Decidir(Estado, comando, Ahora);
         Registrar(decision);

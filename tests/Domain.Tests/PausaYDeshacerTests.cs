@@ -29,9 +29,13 @@ public class PausaTests
         j.Rechazado(C.Reanudar() with { Rol = Rol.Presentador }, CodigoRechazo.NoPermitido);
         j.Rechazado(C.Reanudar() with { Rol = Rol.Sistema }, CodigoRechazo.NoPermitido);
 
-        j.Recupera();
-        Assert.Equal(TipoPausa.Recuperada, j.Estado.Pausa!.Tipo);
-        j.Rechazado(C.Reanudar() with { Rol = Rol.Presentador }, CodigoRechazo.NoPermitido);
+        j.Recupera(); // ya estaba en pausa: se conserva la del sistema
+        Assert.Empty(j.Ultima.Eventos);
+        Assert.Equal(TipoPausa.Sistema, j.Estado.Pausa!.Tipo);
+
+        var k = Juego.EnRonda1().Recupera();
+        Assert.Equal(TipoPausa.Recuperada, k.Estado.Pausa!.Tipo);
+        k.Rechazado(C.Reanudar() with { Rol = Rol.Presentador }, CodigoRechazo.NoPermitido);
 
         j.Y(C.Reanudar());
         Assert.Null(j.Estado.Pausa);
@@ -234,7 +238,7 @@ public class DeshacerTests
 
         j.Y(C.Deshacer());
 
-        Assert.Equal("Se deshizo: Reveló PONCHE", j.Tablero.Aviso);
+        Assert.Equal("Se deshizo la última acción", j.Tablero.Aviso); // el tablero no ve el detalle (ADR 0009)
         Assert.Equal("Se deshizo: Reveló PONCHE", j.Staff.Aviso);
         Assert.Equal("Se deshizo: Reveló PONCHE", j.Presentador.Siguiente);
         Assert.False(j.Staff.PuedeDeshacer);

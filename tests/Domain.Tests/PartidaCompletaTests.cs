@@ -13,8 +13,9 @@ public partial class PartidaCompletaTests
     {
         j.Y(C.Empezar()).Y(C.Siguiente());
 
-        // Ronda 1 (×1): "Otra vez", aviso del R5, más tiempo, atajo de la #1. A se lleva 30 tras un robo fallado.
-        j.Y(C.OtraVez()).En(0).Y(C.Primero(Equipo.A)).Vence().Y(C.MasTiempo()).Y(C.Cara(1));
+        // Ronda 1 (×1): "Otra vez", aviso del R5, más tiempo, atajo de la #1 (deshecho y repetido).
+        // A se lleva 30 tras un robo fallado.
+        j.Y(C.OtraVez()).En(0).Y(C.Primero(Equipo.A)).Vence().Y(C.MasTiempo()).Y(C.Cara(1)).Y(C.Deshacer()).Y(C.Cara(1));
         j.Y(C.YaRepeti()).Y(C.X()).Y(C.YaRepeti()).Vence().Y(C.MasTiempo()).Y(C.Repetida()).Y(C.X());
         j.Y(C.X()).Vence().Y(C.Robo(null)).Y(C.Confirmar()).Y(C.Restantes()).Y(C.Siguiente());
 
@@ -24,7 +25,7 @@ public partial class PartidaCompletaTests
         j.Y(C.RepetidaRobo()).Y(C.Robo(null)).Y(C.Confirmar()).Y(C.Siguiente());
 
         // Ronda 3 (×2): A con TAMALES y PONCHE = 108; reinicio del servidor durante el robo.
-        j.Y(C.Primero(Equipo.A)).Y(C.Cara(1)).Y(C.Revelar(2)).Y(C.X()).Y(C.X()).Y(C.X());
+        j.Y(C.Primero(Equipo.A)).Y(C.Cara(1)).Y(C.Revelar(2)).Y(C.Deshacer()).Y(C.Revelar(2)).Y(C.X()).Y(C.X()).Y(C.X());
         j.Recupera().Y(C.Reanudar()).Y(C.Robo(null)).Y(C.Confirmar()).Y(C.Siguiente());
 
         // Ronda 4 (×3): B dice PONCHE, A dice POZOLE: control B con 108. Empate 138 – 138.
@@ -83,18 +84,17 @@ public partial class PartidaCompletaTests
     public void Anti_fuga_el_tablero_nunca_trae_respuestas_sin_revelar()
     {
         var j = Juego.Nuevo(preguntas: Datos.BancoCentinela());
-        var permitidas = new HashSet<string>();
+        var vistas = new HashSet<string>();
         var revisadas = 0;
         void Revisar(Juego x)
         {
+            // Solo se permiten las reveladas AHORA: tras un Deshacer, la respuesta vuelve a estar oculta.
             var e = x.Estado;
-            foreach (var r in e.Pregunta?.Respuestas ?? [])
-            {
-                if (e.Reveladas.Contains(r.Numero) || e.RestantesReveladas)
-                {
-                    permitidas.Add(r.Texto);
-                }
-            }
+            var permitidas = (e.Pregunta?.Respuestas ?? [])
+                .Where(r => e.Reveladas.Contains(r.Numero) || e.RestantesReveladas)
+                .Select(r => r.Texto)
+                .ToHashSet();
+            vistas.UnionWith(permitidas);
 
             var json = JsonSerializer.Serialize(x.Tablero);
             foreach (Match m in Centinela().Matches(json))
@@ -117,7 +117,7 @@ public partial class PartidaCompletaTests
         Jugar(j);
 
         Assert.True(revisadas >= 140, $"revisadas = {revisadas}");
-        Assert.Contains("ZZZ-P1-R6", permitidas); // las restantes de la ronda 1 se revelaron (R-BAN-03)
+        Assert.Contains("ZZZ-P1-R6", vistas); // las restantes de la ronda 1 se revelaron (R-BAN-03)
     }
 
     [Fact]
@@ -128,10 +128,18 @@ public partial class PartidaCompletaTests
         j.AntesDeMandar = (x, comando) =>
         {
             var permitidos = x.Staff.ComandosPermitidos;
+            var turnoDeLaVista = x.Staff.Comun.TurnoId;
             foreach (var candidato in Proyector.Candidatos(x.Estado))
             {
-                var aceptado = x.Motor.Decidir(x.Estado, candidato, x.Ahora).Aceptado;
+                var aceptado = x.Motor.Decidir(x.Estado, candidato with { TurnoId = turnoDeLaVista }, x.Ahora).Aceptado;
                 Assert.Equal(aceptado, permitidos.Contains(candidato.GetType().Name));
+
+                // Con el turno de una vista vieja, lo que estaba permitido se rechaza como obsoleto (ADR 0010).
+                var viejo = x.Motor.Decidir(x.Estado, candidato with { TurnoId = turnoDeLaVista - 1 }, x.Ahora);
+                if (aceptado)
+                {
+                    Assert.Equal(CodigoRechazo.TurnoObsoleto, viejo.Rechazo?.Codigo);
+                }
             }
 
             if (comando.Rol == Rol.Staff)
