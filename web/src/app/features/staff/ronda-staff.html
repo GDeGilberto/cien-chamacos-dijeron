@@ -29,7 +29,7 @@
   (elegir)="elegir($event)"
 />
 
-@if (robo()) {
+@if (robo() && a.puede('ResponderRobo')) {
   <div class="dos">
     <app-boton-staff tipo="exito" icono="palomita" [deshabilitado]="a.deshabilitado('ResponderRobo')" (pulsar)="marcandoAcierto.set(true)">{{
       t.acierto
@@ -44,6 +44,8 @@
     >
   </div>
   <p class="c-nota ayuda">{{ t.aciertoAyuda }}</p>
+  <app-pie-staff />
+} @else if (robo()) {
   <app-pie-staff />
 } @else {
   @if (a.puede('YaRepeti')) {

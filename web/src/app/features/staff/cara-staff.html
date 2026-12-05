@@ -12,24 +12,26 @@
       </div>
     }
     <p class="ayuda c-cuerpo">{{ t.elQueGane }}<br />{{ t.tocaEquipo }}</p>
-    <div class="equipos">
-      <app-boton-staff
-        tipo="equipo-a"
-        tamano="grande"
-        [esperando]="a.esperando('MarcarPrimero')"
-        [deshabilitado]="a.deshabilitado('MarcarPrimero')"
-        (pulsar)="marcar('A')"
-        >{{ comun.a.nombre }}<small class="c-cuerpo">{{ comun.a.jugadorEnTurno }}</small></app-boton-staff
-      >
-      <app-boton-staff
-        tipo="equipo-b"
-        tamano="grande"
-        [esperando]="a.esperando('MarcarPrimero')"
-        [deshabilitado]="a.deshabilitado('MarcarPrimero')"
-        (pulsar)="marcar('B')"
-        >{{ comun.b.nombre }}<small class="c-cuerpo">{{ comun.b.jugadorEnTurno }}</small></app-boton-staff
-      >
-    </div>
+    @if (a.puede('MarcarPrimero')) {
+      <div class="equipos">
+        <app-boton-staff
+          tipo="equipo-a"
+          tamano="grande"
+          [esperando]="a.esperando('MarcarPrimero') && marcado() === 'A'"
+          [deshabilitado]="a.deshabilitado('MarcarPrimero')"
+          (pulsar)="marcar('A')"
+          >{{ comun.a.nombre }}<small class="c-cuerpo">{{ comun.a.jugadorEnTurno }}</small></app-boton-staff
+        >
+        <app-boton-staff
+          tipo="equipo-b"
+          tamano="grande"
+          [esperando]="a.esperando('MarcarPrimero') && marcado() === 'B'"
+          [deshabilitado]="a.deshabilitado('MarcarPrimero')"
+          (pulsar)="marcar('B')"
+          >{{ comun.b.nombre }}<small class="c-cuerpo">{{ comun.b.jugadorEnTurno }}</small></app-boton-staff
+        >
+      </div>
+    }
     <app-pie-staff>
       @if (a.puede('OtraVez')) {
         <app-boton-staff
@@ -75,7 +77,7 @@
         tipo="peligro"
         [esperando]="a.esperando('ResponderCara') && elegido() === null"
         [deshabilitado]="a.deshabilitado('ResponderCara')"
-        (pulsar)="a.enviar('ResponderCara', { numero: null })"
+        (pulsar)="noEsta()"
         >{{ t.noEsta }}</app-boton-staff
       >
       @if (a.puede('OtraVez')) {

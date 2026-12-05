@@ -39,7 +39,9 @@ export class RondaStaff {
     return Math.round(c.banco / (c.ronda?.multiplicador ?? 1));
   });
 
+  /** Un segundo toque mientras el primero espera no borra el indicador del primero. */
   protected async elegir(c: CasillaVista) {
+    if (this.a.pendiente()) return;
     this.elegido.set(c.numero);
     if (this.robo()) {
       if (c.revelada) await this.a.enviar('RepetidaRobo', {});

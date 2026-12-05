@@ -47,14 +47,26 @@ export class CaraStaff {
   });
   protected readonly respuestaUno = computed(() => this.a.vista()?.casillas.find((c) => c.numero === 1) ?? null);
 
+  protected readonly marcado = signal<Equipo | null>(null);
+
+  /** Un segundo toque mientras el primero espera no borra el indicador del primero. */
   protected async elegir(c: CasillaVista) {
+    if (this.a.pendiente()) return;
     this.elegido.set(c.numero);
     if (c.revelada) await this.a.enviar('RepetidaCara', {});
     else await this.a.enviar('ResponderCara', { numero: c.numero });
     this.elegido.set(null);
   }
 
-  protected marcar(equipo: Equipo) {
-    void this.a.enviar('MarcarPrimero', { equipo });
+  protected noEsta() {
+    if (this.a.pendiente()) return;
+    void this.a.enviar('ResponderCara', { numero: null });
+  }
+
+  protected async marcar(equipo: Equipo) {
+    if (this.a.pendiente()) return;
+    this.marcado.set(equipo);
+    await this.a.enviar('MarcarPrimero', { equipo });
+    this.marcado.set(null);
   }
 }
