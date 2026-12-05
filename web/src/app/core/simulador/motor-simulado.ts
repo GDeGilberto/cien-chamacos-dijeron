@@ -1,0 +1,786 @@
+// Motor SIMULADO para desarrollo y demos. No es el motor real (src/Domain):
+// sigue las reglas a grandes rasgos para que las pantallas tengan algo que mostrar.
+import {
+  CasillaVista,
+  Equipo,
+  EquipoVista,
+  Fase,
+  FASES_TERMINALES,
+  PartidaNueva,
+  PasoCara,
+  PasoControl,
+  PayloadsComando,
+  PreguntaLibreVista,
+  ResultadoComando,
+  RelojVista,
+  rival,
+  SobreComando,
+  TipoComando,
+  TipoPausa,
+  TipoReloj,
+  VistaComun,
+  VistaPresentador,
+  VistaStaff,
+  VistaTablero,
+} from '../contratos';
+import { INDICE_DESEMPATE, INDICE_REEMPLAZO, PREGUNTAS_DEMO, PreguntaSim } from './preguntas-demo';
+
+const R5 = 5000;
+const R10 = 10000;
+const MAS_TIEMPO = 5000;
+
+export interface RelojSim {
+  tipo: TipoReloj;
+  vence: number | null;
+  restante: number | null;
+  masTiempo: boolean;
+  vencido: boolean;
+  generacion: number;
+}
+
+export interface CaraSim {
+  paso: PasoCara;
+  primero: Equipo | null;
+  /** Puntos que sacó el primero; null = "No está" o todavía no responde. */
+  puntosPrimero: number | null;
+  ciclo: number;
+  topes: number;
+}
+
+export interface EstadoSim {
+  partidaId: string;
+  equipos: Record<Equipo, { nombre: string; integrantes: string[] }>;
+  multiplicadores: number[];
+  preguntas: PreguntaSim[];
+  fase: Fase;
+  /** 0 antes de la ronda 1. Con `empezada`, la pantalla "Reglas" (D-28). */
+  ronda: number;
+  empezada: boolean;
+  pregunta: number | null;
+  reemplazosUsados: number;
+  desempatePregunta: number;
+  reveladas: number[];
+  valeCero: number[];
+  xs: number;
+  banco: number;
+  enControl: Equipo | null;
+  marcador: Record<Equipo, number>;
+  cara: CaraSim | null;
+  pasoControl: PasoControl | null;
+  turno: Record<Equipo, number>;
+  filaCara: Record<Equipo, number>;
+  reloj: RelojSim | null;
+  pausa: TipoPausa | null;
+  ganador: Equipo | null;
+  modoManual: boolean;
+  reparto: { calculado: Equipo; confirmado: boolean } | null;
+  turnoId: number;
+  version: number;
+  ultimaAccion: string | null;
+  aviso: string | null;
+  anterior: EstadoSim | null;
+}
+
+export interface Decision {
+  estado: EstadoSim;
+  resultado: ResultadoComando;
+  avisoDeshacer?: string;
+}
+
+/** Comandos que no dependen del turno: no se rechazan por TurnoObsoleto. */
+const SIN_TURNO: TipoComando[] = ['Pausar', 'Reanudar', 'TerminarPartida', 'CambiarModoManual', 'Deshacer'];
+/** Comandos que no se pueden deshacer ni dejan algo que deshacer. */
+const NO_DESHACIBLES: TipoComando[] = [
+  'Pausar',
+  'Reanudar',
+  'CambiarModoManual',
+  'Deshacer',
+  'ConfirmarReparto',
+  'RevelarRestantes',
+  'AjustarMarcador',
+  'SiguienteRonda',
+  'EmpezarPartida',
+  'TerminarPartida',
+  'LanzarMoneda',
+  'RelojVencido',
+];
+
+export function crearEstado(partidaId: string, nueva: PartidaNueva, preguntas = PREGUNTAS_DEMO): EstadoSim {
+  return {
+    partidaId,
+    equipos: {
+      A: { nombre: nueva.equipoA.nombre, integrantes: [...nueva.equipoA.integrantes] },
+      B: { nombre: nueva.equipoB.nombre, integrantes: [...nueva.equipoB.integrantes] },
+    },
+    multiplicadores: nueva.multiplicadores?.length ? [...nueva.multiplicadores] : [1, 1, 2, 3],
+    preguntas,
+    fase: 'Preparando',
+    ronda: 0,
+    empezada: false,
+    pregunta: null,
+    reemplazosUsados: 0,
+    desempatePregunta: 0,
+    reveladas: [],
+    valeCero: [],
+    xs: 0,
+    banco: 0,
+    enControl: null,
+    marcador: { A: 0, B: 0 },
+    cara: null,
+    pasoControl: null,
+    turno: { A: 0, B: 0 },
+    filaCara: { A: 0, B: 0 },
+    reloj: null,
+    pausa: null,
+    ganador: null,
+    modoManual: false,
+    reparto: null,
+    turnoId: 1,
+    version: 0,
+    ultimaAccion: null,
+    aviso: null,
+    anterior: null,
+  };
+}
+
+// ---------- Ayudas ----------
+
+const terminal = (e: EstadoSim) => FASES_TERMINALES.includes(e.fase);
+const enCara = (e: EstadoSim) => e.fase === 'CaraACara' || e.fase === 'Desempate';
+const mult = (e: EstadoSim) => (e.fase === 'Desempate' ? 1 : (e.multiplicadores[e.ronda - 1] ?? 1));
+const preguntaActual = (e: EstadoSim): PreguntaSim | null => (e.pregunta === null ? null : e.preguntas[e.pregunta]);
+
+function jugador(e: EstadoSim, equipo: Equipo, indice: number): string | null {
+  const lista = e.equipos[equipo].integrantes;
+  return lista.length ? lista[indice % lista.length] : null;
+}
+
+/** Quién está respondiendo en el cara a cara ahora (primero o rival). */
+function respondeEnCara(e: EstadoSim): Equipo | null {
+  if (!e.cara?.primero) return null;
+  return e.cara.paso === 'RespondeRival' ? rival(e.cara.primero) : e.cara.primero;
+}
+
+function jugadorEnTurno(e: EstadoSim, equipo: Equipo): string | null {
+  if (enCara(e) || e.fase === 'Preparando') return jugador(e, equipo, e.filaCara[equipo]);
+  if (e.fase === 'Control' && e.enControl === equipo) return jugador(e, equipo, e.turno[equipo]);
+  if (e.fase === 'Robo' && e.enControl && rival(e.enControl) === equipo) return jugador(e, equipo, e.turno[equipo]);
+  return null;
+}
+
+function nuevoReloj(e: EstadoSim, tipo: TipoReloj, ahora: number, ms: number): RelojSim | null {
+  if (e.modoManual) return null;
+  return { tipo, vence: ahora + ms, restante: null, masTiempo: false, vencido: false, generacion: e.version + 1 };
+}
+
+function respuesta(e: EstadoSim, numero: number) {
+  return preguntaActual(e)?.respuestas.find((r) => r.numero === numero) ?? null;
+}
+
+function revelar(e: EstadoSim, numero: number, sumar = true): number {
+  const r = respuesta(e, numero);
+  if (!r || e.reveladas.includes(numero)) return 0;
+  e.reveladas.push(numero);
+  if (sumar) e.banco += r.puntos * mult(e);
+  return r.puntos;
+}
+
+function todasReveladas(e: EstadoSim): boolean {
+  return (preguntaActual(e)?.respuestas.length ?? 0) === e.reveladas.length;
+}
+
+function abrirCara(e: EstadoSim, pregunta: number, ciclo = 1, topes = 0) {
+  e.pregunta = pregunta;
+  e.reveladas = [];
+  e.valeCero = [];
+  e.banco = 0;
+  e.xs = 0;
+  e.enControl = null;
+  e.pasoControl = null;
+  e.reloj = null;
+  e.reparto = null;
+  e.cara = { paso: 'EsperandoBoton', primero: null, puntosPrimero: null, ciclo, topes };
+}
+
+function abrirRonda(e: EstadoSim) {
+  e.ronda += 1;
+  e.fase = 'CaraACara';
+  const indice = e.ronda - 1;
+  if (indice >= INDICE_REEMPLAZO) {
+    e.fase = 'PreguntasAgotadas';
+    e.pregunta = null;
+    e.cara = null;
+    return;
+  }
+  abrirCara(e, indice);
+}
+
+function ganaControl(e: EstadoSim, equipo: Equipo) {
+  e.fase = 'Control';
+  e.enControl = equipo;
+  e.pasoControl = 'EsperaYaRepeti';
+  e.cara = null;
+  e.reloj = null;
+  e.xs = 0;
+  if (todasReveladas(e)) cerrarRonda(e, equipo);
+}
+
+function cerrarRonda(e: EstadoSim, calculado: Equipo) {
+  e.fase = 'FinRonda';
+  e.reloj = null;
+  e.pasoControl = null;
+  e.reparto = { calculado, confirmado: false };
+}
+
+function ganaDesempate(e: EstadoSim, equipo: Equipo) {
+  e.fase = 'Terminada';
+  e.ganador = equipo;
+  e.cara = null;
+  e.reloj = null;
+}
+
+/** Fallaron los dos: siguiente pareja o tope de ciclos (R-CAC-08, R-CAC-09, R-DES-03). */
+function fallanLosDos(e: EstadoSim) {
+  const cara = e.cara!;
+  e.filaCara.A += 1;
+  e.filaCara.B += 1;
+  e.reloj = null;
+  if (cara.ciclo < 3) {
+    e.cara = { ...cara, paso: 'EsperandoBoton', primero: null, puntosPrimero: null, ciclo: cara.ciclo + 1 };
+    return;
+  }
+  if (e.fase === 'Desempate') {
+    if (e.desempatePregunta === 1) {
+      e.desempatePregunta = 2;
+      abrirCara(e, INDICE_DESEMPATE + 1);
+    } else {
+      e.cara = { ...cara, paso: 'Sorteo', primero: null };
+    }
+    return;
+  }
+  if (cara.topes === 0 && e.reemplazosUsados < 2) {
+    e.reemplazosUsados += 1;
+    abrirCara(e, INDICE_REEMPLAZO + e.reemplazosUsados - 1, 1, 1);
+    return;
+  }
+  e.cara = { ...cara, paso: 'EligeControl', primero: null };
+}
+
+// ---------- Permisos ----------
+
+export function permitidos(e: EstadoSim): TipoComando[] {
+  if (terminal(e)) return [];
+  if (e.pausa) return ['Reanudar', 'TerminarPartida'];
+  const lista: TipoComando[] = [];
+  const reloj = e.reloj;
+  const masTiempo = !!reloj && !reloj.masTiempo && reloj.vence !== null;
+  switch (e.fase) {
+    case 'Preparando':
+      lista.push(e.empezada ? 'SiguienteRonda' : 'EmpezarPartida');
+      break;
+    case 'CaraACara':
+    case 'Desempate': {
+      const paso = e.cara?.paso;
+      if (paso === 'EsperandoBoton') lista.push('MarcarPrimero', 'OtraVez');
+      if (paso === 'RespondePrimero') lista.push('ResponderCara', 'OtraVez');
+      if (paso === 'RespondeRival') lista.push('ResponderCara', 'RepetidaCara');
+      if ((paso === 'RespondePrimero' || paso === 'RespondeRival') && masTiempo) lista.push('DarMasTiempo');
+      if (paso === 'EligeControl') lista.push('AsignarControl');
+      if (paso === 'Sorteo') lista.push('LanzarMoneda');
+      break;
+    }
+    case 'Control':
+      if (e.pasoControl === 'EsperaYaRepeti') lista.push('YaRepeti');
+      lista.push('Revelar', 'MarcarX', 'MarcarRepetida');
+      if (masTiempo) lista.push('DarMasTiempo');
+      break;
+    case 'Robo':
+      lista.push('ResponderRobo', 'RepetidaRobo');
+      break;
+    case 'FinRonda':
+      if (!e.reparto?.confirmado) lista.push('ConfirmarReparto');
+      else {
+        if (todasReveladas(e) === false) lista.push('RevelarRestantes');
+        lista.push('AjustarMarcador', 'SiguienteRonda');
+      }
+      break;
+    case 'PreguntasAgotadas':
+      lista.push('ElegirPregunta');
+      break;
+  }
+  if (e.modoManual && !lista.includes('AsignarControl') && e.fase !== 'Preparando') lista.push('AsignarControl');
+  if (e.modoManual && !lista.includes('AjustarMarcador') && e.fase !== 'Preparando') lista.push('AjustarMarcador');
+  if (puedeDeshacer(e)) lista.push('Deshacer');
+  lista.push('Pausar', 'CambiarModoManual', 'TerminarPartida');
+  return lista;
+}
+
+export function puedeDeshacer(e: EstadoSim): boolean {
+  return !!e.anterior && !e.pausa && !terminal(e) && !(e.fase === 'FinRonda' && e.reparto?.confirmado);
+}
+
+// ---------- Decidir ----------
+
+const aceptado = (version: number): ResultadoComando => ({ aceptado: true, rechazo: null, version });
+
+export function decidir(estado: EstadoSim, sobre: SobreComando, ahora: number): Decision {
+  const rechazar = (codigo: 'EstadoInvalido' | 'TurnoObsoleto' | 'DatosInvalidos', mensaje: string): Decision => ({
+    estado,
+    resultado: { aceptado: false, rechazo: { codigo, mensaje }, version: estado.version },
+  });
+  const tipo = sobre.tipo;
+  if (!SIN_TURNO.includes(tipo) && sobre.turnoId !== null && sobre.turnoId !== estado.turnoId) {
+    return rechazar('TurnoObsoleto', 'El turno cambió');
+  }
+  if (!permitidos(estado).includes(tipo)) return rechazar('EstadoInvalido', `${tipo} no aplica en ${estado.fase}`);
+
+  let e: EstadoSim;
+  let avisoDeshacer: string | undefined;
+  if (tipo === 'Deshacer') {
+    e = deshacer(estado, ahora);
+    avisoDeshacer = `SE DESHIZO: ${(estado.ultimaAccion ?? 'LA ÚLTIMA ACCIÓN').toUpperCase()}`;
+  } else {
+    e = structuredClone({ ...estado, anterior: null });
+    e.aviso = null;
+    const error = aplicar(e, tipo, sobre.payload as PayloadsComando[TipoComando], ahora);
+    if (error) return rechazar('DatosInvalidos', error);
+    const conservaDeshacer = tipo === 'Pausar' || tipo === 'Reanudar' || tipo === 'CambiarModoManual';
+    e.anterior = conservaDeshacer ? estado.anterior : NO_DESHACIBLES.includes(tipo) ? null : estado;
+  }
+  e.version = estado.version + 1;
+  if (!['Pausar', 'Reanudar', 'CambiarModoManual'].includes(tipo)) e.turnoId = estado.turnoId + 1;
+  return { estado: e, resultado: aceptado(e.version), avisoDeshacer };
+}
+
+/** R-DSH-01 a 03 y D-10: vuelve al estado anterior; si tenía reloj, al subestado de aviso sin reloj. No se encadena. */
+function deshacer(estado: EstadoSim, ahora: number): EstadoSim {
+  const e: EstadoSim = structuredClone({ ...estado.anterior!, anterior: null });
+  e.pausa = estado.pausa;
+  e.modoManual = estado.modoManual;
+  e.ultimaAccion = null;
+  e.aviso = null;
+  if (e.reloj) {
+    if (e.reloj.tipo === 'Turno') {
+      e.reloj = null;
+      e.pasoControl = 'EsperaYaRepeti';
+    } else {
+      e.reloj = { ...e.reloj, vence: ahora, restante: null, vencido: true };
+    }
+  }
+  return e;
+}
+
+/** `RelojVencido` del sistema: el staff recibe el aviso; nada se decide solo (R-CAC-03, R-CTL-04, R-ROB-02). */
+export function vencerReloj(estado: EstadoSim, generacion: number): EstadoSim | null {
+  const r = estado.reloj;
+  if (!r || r.vencido || r.generacion !== generacion || estado.pausa) return null;
+  const e: EstadoSim = structuredClone({ ...estado, anterior: null });
+  e.reloj = { ...r, vencido: true };
+  const equipo =
+    e.fase === 'Robo' ? rival(e.enControl!) : e.fase === 'Control' ? e.enControl : respondeEnCara(e);
+  const quien = equipo ? (jugadorEnTurno(e, equipo) ?? e.equipos[equipo].nombre) : 'Nadie';
+  e.aviso =
+    e.fase === 'Robo'
+      ? `${e.equipos[rival(e.enControl!)].nombre} no respondieron en 10 segundos`
+      : `${quien} no respondió en 5 segundos`;
+  e.version += 1;
+  return e;
+}
+
+/** Pausa del sistema (se cayó el staff, R-PAU-04). Solo para demos. */
+export function pausaDelSistema(estado: EstadoSim, ahora: number, tipo: TipoPausa = 'Sistema'): EstadoSim {
+  const e: EstadoSim = structuredClone({ ...estado, anterior: estado.anterior });
+  e.pausa = tipo;
+  congelarReloj(e, ahora);
+  e.version += 1;
+  return e;
+}
+
+/** Aplica el comando sobre `e` (ya clonado). Devuelve un mensaje si los datos no sirven. */
+function aplicar(e: EstadoSim, tipo: TipoComando, payload: PayloadsComando[TipoComando], ahora: number): string | null {
+  const nombre = (q: Equipo) => e.equipos[q].nombre;
+  switch (tipo) {
+    case 'EmpezarPartida':
+      // Queda en Preparando con ronda 0: pantalla "Reglas" (D-28). SiguienteRonda abre la ronda 1.
+      e.empezada = true;
+      e.ultimaAccion = 'Empezó la partida';
+      return null;
+    case 'MarcarPrimero': {
+      const { equipo } = payload as PayloadsComando['MarcarPrimero'];
+      e.cara = { ...e.cara!, paso: 'RespondePrimero', primero: equipo, puntosPrimero: null };
+      e.reloj = nuevoReloj(e, 'CaraACara', ahora, R5);
+      e.ultimaAccion = `${nombre(equipo)} ganaron el botón`;
+      return null;
+    }
+    case 'OtraVez':
+      e.cara = { ...e.cara!, paso: 'EsperandoBoton', primero: null, puntosPrimero: null };
+      e.reloj = null;
+      e.ultimaAccion = 'Otra vez';
+      return null;
+    case 'ResponderCara': {
+      const { numero } = payload as PayloadsComando['ResponderCara'];
+      if (numero !== null && !respuesta(e, numero)) return 'Esa respuesta no existe';
+      if (numero !== null && e.reveladas.includes(numero)) return 'Ya está revelada: usa Repetida';
+      const cara = e.cara!;
+      const quien = respondeEnCara(e)!;
+      const puntos = numero === null ? null : revelar(e, numero, e.fase !== 'Desempate');
+      e.ultimaAccion = numero === null ? `${nombre(quien)}: no está` : `${nombre(quien)}: ${respuesta(e, numero)!.texto}`;
+      if (cara.paso === 'RespondePrimero') {
+        if (numero === 1) {
+          if (e.fase === 'Desempate') ganaDesempate(e, quien);
+          else ganaControl(e, quien);
+          return null;
+        }
+        e.cara = { ...cara, paso: 'RespondeRival', puntosPrimero: puntos };
+        e.reloj = nuevoReloj(e, 'CaraACara', ahora, R5);
+        return null;
+      }
+      const primero = cara.primero!;
+      const pPrimero = cara.puntosPrimero;
+      if (pPrimero === null && puntos === null) {
+        fallanLosDos(e);
+        return null;
+      }
+      const ganador = (puntos ?? -1) > (pPrimero ?? -1) ? quien : primero;
+      if (e.fase === 'Desempate') ganaDesempate(e, ganador);
+      else ganaControl(e, ganador);
+      return null;
+    }
+    case 'RepetidaCara':
+      e.reloj = nuevoReloj(e, 'CaraACara', ahora, R5);
+      e.ultimaAccion = 'Repetida: responde otra vez';
+      return null;
+    case 'AsignarControl': {
+      const { equipo } = payload as PayloadsComando['AsignarControl'];
+      ganaControl(e, equipo);
+      e.ultimaAccion = `Control a ${nombre(equipo)}`;
+      return null;
+    }
+    case 'ElegirPregunta': {
+      const { preguntaId } = payload as PayloadsComando['ElegirPregunta'];
+      const indice = e.preguntas.findIndex((q) => q.id === preguntaId);
+      if (indice < 0) return 'No existe esa pregunta';
+      e.fase = 'CaraACara';
+      abrirCara(e, indice);
+      return null;
+    }
+    case 'LanzarMoneda': {
+      const equipo: Equipo = Math.floor(ahora / 7) % 2 === 0 ? 'A' : 'B';
+      ganaDesempate(e, equipo);
+      e.ultimaAccion = `Volado: ganan ${nombre(equipo)}`;
+      return null;
+    }
+    case 'YaRepeti':
+      e.pasoControl = 'Respondiendo';
+      e.reloj = nuevoReloj(e, 'Turno', ahora, R5);
+      e.ultimaAccion = 'Ya repitió: corren 5 s';
+      return null;
+    case 'Revelar': {
+      const { numero } = payload as PayloadsComando['Revelar'];
+      const r = respuesta(e, numero);
+      if (!r) return 'Esa respuesta no existe';
+      if (e.reveladas.includes(numero)) return 'Ya está revelada';
+      revelar(e, numero);
+      const equipo = e.enControl!;
+      e.turno[equipo] += 1;
+      e.pasoControl = 'EsperaYaRepeti';
+      e.reloj = null;
+      e.ultimaAccion = `Reveló ${r.texto} +${r.puntos * mult(e)}`;
+      if (todasReveladas(e)) cerrarRonda(e, equipo);
+      return null;
+    }
+    case 'MarcarX': {
+      const equipo = e.enControl!;
+      e.xs += 1;
+      e.turno[equipo] += 1;
+      e.ultimaAccion = `X a ${nombre(equipo)}`;
+      if (e.xs >= 3) {
+        e.fase = 'Robo';
+        e.pasoControl = null;
+        e.reloj = nuevoReloj(e, 'Robo', ahora, R10);
+      } else {
+        e.pasoControl = 'EsperaYaRepeti';
+        e.reloj = null;
+      }
+      return null;
+    }
+    case 'MarcarRepetida':
+      if (e.pasoControl === 'Respondiendo') e.reloj = nuevoReloj(e, 'Turno', ahora, R5);
+      e.ultimaAccion = 'Repetida: responde otra vez';
+      return null;
+    case 'DarMasTiempo': {
+      const reloj = e.reloj!;
+      reloj.vence = Math.max(reloj.vence ?? ahora, ahora) + MAS_TIEMPO;
+      reloj.vencido = false;
+      reloj.masTiempo = true;
+      reloj.generacion = e.version + 1;
+      e.ultimaAccion = 'Más tiempo (+5 s)';
+      return null;
+    }
+    case 'ResponderRobo': {
+      const { numero } = payload as PayloadsComando['ResponderRobo'];
+      if (numero !== null && !respuesta(e, numero)) return 'Esa respuesta no existe';
+      if (numero !== null && e.reveladas.includes(numero)) return 'Ya está revelada: usa Repetida';
+      const ladron = rival(e.enControl!);
+      if (numero !== null) {
+        revelar(e, numero);
+        e.ultimaAccion = `Robo acertado: ${respuesta(e, numero)!.texto}`;
+        cerrarRonda(e, ladron);
+      } else {
+        e.ultimaAccion = 'Robo fallado';
+        cerrarRonda(e, e.enControl!);
+      }
+      return null;
+    }
+    case 'RepetidaRobo':
+      e.ultimaAccion = 'Repetida en el robo';
+      return null;
+    case 'ConfirmarReparto': {
+      const { equipo } = payload as PayloadsComando['ConfirmarReparto'];
+      const destino = equipo ?? e.reparto!.calculado;
+      e.marcador[destino] += e.banco;
+      e.reparto = { calculado: destino, confirmado: true };
+      e.ultimaAccion = `${e.banco} a ${nombre(destino)}`;
+      return null;
+    }
+    case 'RevelarRestantes':
+      for (const r of preguntaActual(e)?.respuestas ?? []) {
+        if (!e.reveladas.includes(r.numero)) {
+          e.reveladas.push(r.numero);
+          e.valeCero.push(r.numero);
+        }
+      }
+      e.ultimaAccion = 'Reveló las restantes';
+      return null;
+    case 'AjustarMarcador': {
+      const { equipo, puntos, motivo } = payload as PayloadsComando['AjustarMarcador'];
+      if (!motivo?.trim() || !Number.isFinite(puntos) || puntos === 0) return 'Faltan puntos o motivo';
+      e.marcador[equipo] = Math.max(0, e.marcador[equipo] + puntos);
+      e.ultimaAccion = `Ajuste ${puntos > 0 ? '+' : ''}${puntos} a ${nombre(equipo)}`;
+      return null;
+    }
+    case 'SiguienteRonda':
+      if (e.ronda < e.multiplicadores.length) {
+        abrirRonda(e);
+      } else if (e.marcador.A === e.marcador.B) {
+        e.fase = 'Desempate';
+        e.desempatePregunta = 1;
+        abrirCara(e, INDICE_DESEMPATE);
+      } else {
+        e.fase = 'Terminada';
+        e.ganador = e.marcador.A > e.marcador.B ? 'A' : 'B';
+      }
+      e.ultimaAccion = null;
+      return null;
+    case 'Pausar':
+      e.pausa = 'Operativa';
+      congelarReloj(e, ahora);
+      return null;
+    case 'Reanudar':
+      e.pausa = null;
+      reanudarReloj(e, ahora);
+      return null;
+    case 'Deshacer':
+    case 'RelojVencido':
+      return null;
+    case 'TerminarPartida':
+      e.fase = 'Abandonada';
+      e.reloj = null;
+      e.pausa = null;
+      return null;
+    case 'CambiarModoManual': {
+      const { activo } = payload as PayloadsComando['CambiarModoManual'];
+      e.modoManual = activo;
+      if (activo) e.reloj = null;
+      e.ultimaAccion = activo ? 'Modo manual activado' : 'Modo manual desactivado';
+      return null;
+    }
+  }
+}
+
+function congelarReloj(e: EstadoSim, ahora: number) {
+  const r = e.reloj;
+  if (r && r.vence !== null && !r.vencido) {
+    r.restante = Math.max(0, r.vence - ahora);
+    r.vence = null;
+  }
+}
+
+/** R-PAU-02 y D-03: el turno vuelve a esperar "Ya repetí"; el robo sigue con mínimo 5 s; el cara a cara, 5 s completos. */
+function reanudarReloj(e: EstadoSim, ahora: number) {
+  const r = e.reloj;
+  if (!r || r.vencido) return;
+  if (r.tipo === 'Turno') {
+    e.reloj = null;
+    e.pasoControl = 'EsperaYaRepeti';
+  } else if (r.tipo === 'Robo') {
+    r.vence = ahora + Math.max(r.restante ?? 0, R5);
+    r.restante = null;
+  } else {
+    r.vence = ahora + R5;
+    r.restante = null;
+  }
+}
+
+// ---------- Proyección a vistas (lo que haría IProyector) ----------
+
+function equipoVista(e: EstadoSim, q: Equipo): EquipoVista {
+  return {
+    nombre: e.equipos[q].nombre,
+    puntos: e.marcador[q],
+    enControl: e.enControl === q && (e.fase === 'Control' || e.fase === 'Robo' || e.fase === 'FinRonda'),
+    jugadorEnTurno: jugadorEnTurno(e, q),
+  };
+}
+
+function relojVista(e: EstadoSim): RelojVista | null {
+  const r = e.reloj;
+  if (!r) return null;
+  return {
+    tipo: r.tipo,
+    venceEpochMs: r.vence,
+    restanteMs: r.vence === null ? (r.restante ?? 0) : r.vencido ? 0 : null,
+    masTiempoUsado: r.masTiempo,
+  };
+}
+
+export function vistaComun(e: EstadoSim): VistaComun {
+  const total = e.multiplicadores.length;
+  return {
+    partidaId: e.partidaId,
+    fase: e.fase,
+    ronda:
+      e.ronda > 0
+        ? { numero: Math.min(e.ronda, total), total, multiplicador: mult(e) }
+        : e.empezada
+          ? { numero: 0, total, multiplicador: 1 }
+          : null,
+    a: equipoVista(e, 'A'),
+    b: equipoVista(e, 'B'),
+    banco: e.banco,
+    xs: e.xs,
+    reloj: relojVista(e),
+    pausa: e.pausa,
+    ganador: e.ganador,
+    primeroEnCara: enCara(e) ? (e.cara?.primero ?? null) : null,
+    turnoId: e.turnoId,
+  };
+}
+
+function casillas(e: EstadoSim, ocultar: boolean): CasillaVista[] {
+  return (preguntaActual(e)?.respuestas ?? []).map((r) => {
+    const revelada = e.reveladas.includes(r.numero);
+    const visible = revelada || !ocultar;
+    return {
+      numero: r.numero,
+      revelada,
+      texto: visible ? r.texto : null,
+      puntos: visible ? (e.valeCero.includes(r.numero) ? 0 : r.puntos) : null,
+    };
+  });
+}
+
+function preguntaVista(e: EstadoSim, paraTablero: boolean) {
+  const q = preguntaActual(e);
+  if (!q) return null;
+  // El tablero solo muestra la pregunta cuando ya se leyó (después de MarcarPrimero).
+  if (paraTablero && enCara(e) && (e.cara?.paso === 'EsperandoBoton' || !e.cara)) return null;
+  return { categoria: q.categoria, texto: q.texto };
+}
+
+export function vistaTablero(e: EstadoSim): VistaTablero {
+  const aviso = e.cara?.paso === 'EligeControl' ? 'EL STAFF ELIGE QUIÉN SE QUEDA EL CONTROL' : null;
+  return { comun: vistaComun(e), pregunta: preguntaVista(e, true), casillas: casillas(e, true), aviso };
+}
+
+export function vistaStaff(e: EstadoSim): VistaStaff {
+  return {
+    comun: vistaComun(e),
+    pregunta: preguntaVista(e, false),
+    casillas: casillas(e, false),
+    comandosPermitidos: permitidos(e),
+    puedeDeshacer: puedeDeshacer(e),
+    ultimaAccion: e.ultimaAccion,
+    aviso: e.reloj?.vencido ? e.aviso : null,
+    preguntasLibres: e.fase === 'PreguntasAgotadas' ? preguntasLibres(e) : [],
+  };
+}
+
+function preguntasLibres(e: EstadoSim): PreguntaLibreVista[] {
+  return e.preguntas
+    .filter((_, i) => i >= e.multiplicadores.length && i !== e.pregunta)
+    .map((q) => ({ id: q.id, categoria: q.categoria, texto: q.texto }));
+}
+
+export function vistaPresentador(e: EstadoSim): VistaPresentador {
+  const [guion, siguiente] = guionDe(e);
+  return { comun: vistaComun(e), pregunta: preguntaVista(e, false), casillas: casillas(e, false), guion, siguiente };
+}
+
+function guionDe(e: EstadoSim): [string, string | null] {
+  const n = (q: Equipo) => e.equipos[q].nombre;
+  const q = preguntaActual(e);
+  if (e.pausa) return ['Los relojes están detenidos. Platica con el público mientras el staff reanuda.', null];
+  switch (e.fase) {
+    case 'Preparando':
+      if (e.empezada)
+        return [
+          'Las reglas: el capitán que gane el botón responde primero. Con 3 errores el otro equipo puede robar. ¡Las últimas rondas valen doble y triple!',
+          'Cuando el staff toque SIGUIENTE empieza la ronda 1.',
+        ];
+      return [
+        `¡Bienvenidos! Hoy juegan ${n('A')} contra ${n('B')}. ¡Capitanes al frente!`,
+        'Cuando el staff toque EMPEZAR, explica las reglas.',
+      ];
+    case 'CaraACara':
+    case 'Desempate': {
+      const cara = e.cara!;
+      const previo = e.fase === 'Desempate' ? '¡Empate! Pregunta nueva, un representante por equipo. ' : '';
+      if (cara.paso === 'EsperandoBoton')
+        return [
+          `${previo}Escuchen bien: “${q?.texto ?? ''}”. ¡Al botón!`,
+          'Léela cuando los capitanes estén listos. Al ganar el botón, se muestra en el tablero.',
+        ];
+      if (cara.paso === 'Sorteo') return ['¡Seguimos empatados! Lo decide un volado.', 'El staff lanza la moneda.'];
+      if (cara.paso === 'EligeControl')
+        return ['¡Nadie le atinó! El staff decide quién se queda con el control.', null];
+      const quien = respondeEnCara(e)!;
+      const jugadorQ = jugadorEnTurno(e, quien) ?? n(quien);
+      if (cara.paso === 'RespondePrimero')
+        return [`¡${n(quien)} ganaron el botón! ${jugadorQ}, ¿qué respondes?`, `Si no está la #1, contesta ${n(rival(quien))}.`];
+      return [`${jugadorQ}, ¿puedes superarlo?`, 'Gana el control la respuesta de más puntos.'];
+    }
+    case 'Control': {
+      const equipo = e.enControl!;
+      const j = jugadorEnTurno(e, equipo) ?? n(equipo);
+      if (e.xs === 2)
+        return [`¡Dos errores! ${j}, piénsalo bien. ${n(rival(equipo))}, prepárense para robar.`, null];
+      if (e.pasoControl === 'Respondiendo')
+        return ['Espera en silencio. Si contesta, dile al staff cuál respuesta es.', null];
+      const faltan = (q?.respuestas.length ?? 0) - e.reveladas.length;
+      return [`${j}, repite la pregunta y responde. Quedan ${faltan} respuestas.`, 'El staff toca “Ya repitió” y corren 5 s.'];
+    }
+    case 'Robo': {
+      const ladron = rival(e.enControl!);
+      return [
+        `¡Robo! ${n(ladron)}, pónganse de acuerdo: una sola respuesta.`,
+        `Si aciertan, se llevan ${e.banco} más su respuesta.`,
+      ];
+    }
+    case 'FinRonda': {
+      const destino = e.reparto!.calculado;
+      return [`¡${n(destino)} se llevan ${e.banco} puntos!`, e.ronda < e.multiplicadores.length ? 'Sigue la próxima ronda.' : 'Viene el resultado final.'];
+    }
+    case 'PreguntasAgotadas':
+      return ['Un momento: elegimos otra pregunta.', null];
+    case 'Terminada': {
+      const g = e.ganador!;
+      return [
+        `¡Y los ganadores son ${n(g)} con ${e.marcador[g]} puntos! Un aplauso también para ${n(rival(g))}.`,
+        'El staff decide si sigue otra partida.',
+      ];
+    }
+    case 'Abandonada':
+      return ['La partida terminó. ¡Gracias por jugar!', null];
+  }
+}

@@ -1,0 +1,226 @@
+// Espejo a mano de los records C# (src/Domain/Vistas.cs, Comandos.cs, Estado.cs, Modelo.cs, Motor.cs).
+// Contrato: docs/06-contratos.md. JSON en camelCase; los enums viajan como texto.
+// Si cambias algo aquí, cambia también el lado C# (una prueba compara ambos lados).
+
+// ---------- Enums (uniones de texto) ----------
+
+export type Equipo = 'A' | 'B';
+
+export type Rol = 'Tablero' | 'Staff' | 'Presentador' | 'Sistema';
+
+/** Roles que tienen pantalla (los que llaman `Unirse`). */
+export type RolPantalla = Exclude<Rol, 'Sistema'>;
+
+export type Fase =
+  | 'Preparando'
+  | 'CaraACara'
+  | 'Control'
+  | 'Robo'
+  | 'FinRonda'
+  | 'Desempate'
+  | 'PreguntasAgotadas'
+  | 'Terminada'
+  | 'Abandonada';
+
+export type PasoCara = 'EsperandoBoton' | 'RespondePrimero' | 'RespondeRival' | 'EligeControl' | 'Sorteo';
+
+export type PasoControl = 'EsperaYaRepeti' | 'Respondiendo';
+
+export type TipoPausa = 'Operativa' | 'Sistema' | 'Recuperada';
+
+export type TipoReloj = 'CaraACara' | 'Turno' | 'Robo';
+
+export type CodigoRechazo =
+  | 'NoPermitido'
+  | 'EstadoInvalido'
+  | 'TurnoObsoleto'
+  | 'DatosInvalidos'
+  | 'PreguntasInsuficientes';
+
+/** Cómo se decidió el ganador (Eventos.cs). */
+export type FormaDeGanar = 'Puntos' | 'Desempate' | 'Moneda';
+
+/** De dónde salió una pregunta nueva a mitad de ronda o desempate (Eventos.cs). */
+export type OrigenPregunta = 'Reemplazo' | 'Desempate' | 'Elegida';
+
+export const FASES_TERMINALES: readonly Fase[] = ['Terminada', 'Abandonada'];
+
+// ---------- Vistas (Vistas.cs) ----------
+
+/** En el tablero, `texto` y `puntos` son null si no está revelada. */
+export interface CasillaVista {
+  numero: number;
+  revelada: boolean;
+  texto: string | null;
+  puntos: number | null;
+}
+
+export interface EquipoVista {
+  nombre: string;
+  puntos: number;
+  enControl: boolean;
+  jugadorEnTurno: string | null;
+}
+
+/**
+ * `venceEpochMs` es la fecha límite del servidor (ms UTC). En pausa es null y `restanteMs` dice lo que quedaba
+ * (null en la pausa recuperada). Con un aviso de tiempo pendiente, `restanteMs: 0` (se muestra 0:00).
+ */
+export interface RelojVista {
+  tipo: TipoReloj;
+  venceEpochMs: number | null;
+  restanteMs: number | null;
+  masTiempoUsado: boolean;
+}
+
+export interface RondaVista {
+  numero: number;
+  total: number;
+  multiplicador: number;
+}
+
+export interface PreguntaVista {
+  categoria: string;
+  texto: string;
+}
+
+/** Pregunta libre que el staff puede elegir en PreguntasAgotadas (R-PRG-03). */
+export interface PreguntaLibreVista {
+  id: string;
+  categoria: string;
+  texto: string;
+}
+
+export interface VistaComun {
+  partidaId: string;
+  fase: Fase;
+  /** null antes de EMPEZAR; `numero: 0` = pantalla "Reglas" (fase Preparando ya empezada, D-28). */
+  ronda: RondaVista | null;
+  a: EquipoVista;
+  b: EquipoVista;
+  banco: number;
+  xs: number;
+  reloj: RelojVista | null;
+  pausa: TipoPausa | null;
+  ganador: Equipo | null;
+  primeroEnCara: Equipo | null;
+  turnoId: number;
+}
+
+export interface VistaTablero {
+  comun: VistaComun;
+  pregunta: PreguntaVista | null;
+  casillas: CasillaVista[];
+  aviso: string | null;
+}
+
+export interface VistaStaff {
+  comun: VistaComun;
+  pregunta: PreguntaVista | null;
+  casillas: CasillaVista[];
+  comandosPermitidos: TipoComando[];
+  puedeDeshacer: boolean;
+  ultimaAccion: string | null;
+  aviso: string | null;
+  /** Solo en PreguntasAgotadas; vacío en las demás fases. */
+  preguntasLibres: PreguntaLibreVista[];
+}
+
+export interface VistaPresentador {
+  comun: VistaComun;
+  pregunta: PreguntaVista | null;
+  casillas: CasillaVista[];
+  guion: string;
+  siguiente: string | null;
+}
+
+export interface VistasPorRol {
+  Tablero: VistaTablero;
+  Staff: VistaStaff;
+  Presentador: VistaPresentador;
+}
+
+/** Evento `Vista` del hub. `seq` es propio de cada rol y crece de uno en uno. */
+export interface SobreVista<R extends RolPantalla = RolPantalla> {
+  tipo: R;
+  seq: number;
+  payload: VistasPorRol[R];
+}
+
+/** Evento `Aviso` del hub (dura 3 s en pantalla, R-DSH-04). */
+export interface AvisoServidor {
+  tipo: 'Deshacer' | 'Rechazado';
+  texto: string;
+}
+
+// ---------- Comandos (Comandos.cs) ----------
+
+export interface PayloadsComando {
+  EmpezarPartida: Record<string, never>;
+  SiguienteRonda: Record<string, never>;
+  TerminarPartida: Record<string, never>;
+  CambiarModoManual: { activo: boolean };
+  MarcarPrimero: { equipo: Equipo };
+  OtraVez: Record<string, never>;
+  ResponderCara: { numero: number | null };
+  RepetidaCara: Record<string, never>;
+  AsignarControl: { equipo: Equipo };
+  ElegirPregunta: { preguntaId: string };
+  LanzarMoneda: Record<string, never>;
+  YaRepeti: Record<string, never>;
+  Revelar: { numero: number };
+  MarcarX: Record<string, never>;
+  MarcarRepetida: Record<string, never>;
+  DarMasTiempo: Record<string, never>;
+  ResponderRobo: { numero: number | null };
+  RepetidaRobo: Record<string, never>;
+  ConfirmarReparto: { equipo?: Equipo };
+  RevelarRestantes: Record<string, never>;
+  AjustarMarcador: { equipo: Equipo; puntos: number; motivo: string };
+  Pausar: Record<string, never>;
+  Reanudar: Record<string, never>;
+  Deshacer: Record<string, never>;
+  RelojVencido: { timerId: string; generacion: number };
+}
+
+export type TipoComando = keyof PayloadsComando;
+
+/** Sobre concreto `{ tipo, payload }` (SignalR no manda el discriminador polimórfico). */
+export interface SobreComando<T extends TipoComando = TipoComando> {
+  tipo: T;
+  /** uuid generado por la pantalla; se reintenta con el mismo. */
+  commandId: string;
+  /** El de la última vista (sube varias veces por comando: manda siempre el más reciente). */
+  turnoId: number | null;
+  payload: PayloadsComando[T];
+}
+
+export interface Rechazo {
+  codigo: CodigoRechazo;
+  mensaje: string;
+}
+
+export interface ResultadoComando {
+  aceptado: boolean;
+  rechazo: Rechazo | null;
+  version: number;
+}
+
+// ---------- REST ----------
+
+export interface EquipoNuevo {
+  nombre: string;
+  integrantes: string[];
+}
+
+export interface PartidaNueva {
+  equipoA: EquipoNuevo;
+  equipoB: EquipoNuevo;
+  multiplicadores?: number[];
+}
+
+export interface PartidaCreada {
+  partidaId: string;
+}
+
+export const rival = (equipo: Equipo): Equipo => (equipo === 'A' ? 'B' : 'A');
