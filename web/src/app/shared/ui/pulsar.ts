@@ -1,22 +1,39 @@
-import { Directive, output } from '@angular/core';
+import { Directive, OnDestroy, output } from '@angular/core';
+import { DetectorDeToque } from './toque';
 
 /**
- * Dispara en `pointerdown` (botón principal) y en el click de teclado (Enter/Espacio, `detail === 0`).
- * El staff necesita respuesta inmediata al tocar; el click normal llega tarde en celular.
+ * Dispara al soltar si el dedo no se movió más de 10 px (no al hacer scroll sobre la lista),
+ * y con el click de teclado (Enter/Espacio, `detail === 0`).
  */
 @Directive({
   selector: '[appPulsar]',
-  host: { '(pointerdown)': 'abajo($event)', '(click)': 'click($event)' },
+  host: {
+    '(pointerdown)': 'abajo($event)',
+    '(pointermove)': 'toque.mover($event)',
+    '(pointerup)': 'arriba($event)',
+    '(pointercancel)': 'toque.cancelar()',
+    '(click)': 'click($event)',
+  },
 })
-export class Pulsar {
+export class Pulsar implements OnDestroy {
   readonly appPulsar = output<void>();
+  protected readonly toque = new DetectorDeToque();
 
   protected abajo(e: PointerEvent) {
-    if (e.button !== 0 || (e.currentTarget as HTMLButtonElement).disabled) return;
-    this.appPulsar.emit();
+    if ((e.currentTarget as HTMLButtonElement).disabled) return;
+    this.toque.abajo(e);
+  }
+
+  protected arriba(e: PointerEvent) {
+    if ((e.currentTarget as HTMLButtonElement).disabled) return void this.toque.cancelar();
+    if (this.toque.arriba(e)) this.appPulsar.emit();
   }
 
   protected click(e: MouseEvent) {
     if (e.detail === 0) this.appPulsar.emit();
+  }
+
+  ngOnDestroy(): void {
+    this.toque.cancelar();
   }
 }
