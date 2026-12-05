@@ -7,7 +7,8 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "lint": "ng lint"
+    "lint": "ng lint",
+    "capturas": "node scripts/capturas.mjs"
   },
   "private": true,
   "packageManager": "npm@11.20.0",
@@ -30,6 +31,7 @@
     "angular-eslint": "22.8.0",
     "eslint": "^10.14.0",
     "jsdom": "^31.0.0",
+    "playwright": "^1.65.2",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",
     "typescript-eslint": "8.72.2",
