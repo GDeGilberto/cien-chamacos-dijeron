@@ -36,7 +36,7 @@ Versión Navidad. Los tipos viven en C# (`src/Domain/Comandos.cs`, `src/Domain/V
 interface SobreComando {
   tipo: string;            // nombre del record C#: "MarcarPrimero", "Revelar", ...
   commandId: string;       // uuid generado por la pantalla; se reintenta con el mismo
-  turnoId: number | null;  // el que traía la última vista
+  turnoId: number | null;  // el que traía la última vista; obligatorio salvo en Pausar, Reanudar, TerminarPartida y CambiarModoManual (D-35)
   payload: object;         // { equipo: "A" } | { numero: 3 } | {}
 }
 interface ResultadoComando {
@@ -68,10 +68,10 @@ Todos los manda el **staff**, salvo `RelojVencido` (sistema). El presentador es 
 | `ResponderCara` | `{ numero: number \| null }` | CaraACara · Responde*, Desempate | R-CAC-03 a 06, 08 |
 | `RepetidaCara` | — | CaraACara · Responde* | R-CAC-07 |
 | `YaRepeti` | — | Control · EsperaYaRepeti | R-CTL-03 |
-| `Revelar` | `{ numero }` | Control · Respondiendo (o EsperaYaRepeti) | R-CTL-01, 08 |
-| `MarcarX` | — | Control | R-CTL-07 |
-| `MarcarRepetida` | — | Control | R-CTL-06 |
-| `DarMasTiempo` | — | Con reloj de turno o cara a cara | R-CTL-05, R-CAC-03 |
+| `Revelar` | `{ numero }` | Control · Respondiendo (o EsperaYaRepeti, D-25) | R-CTL-01, 08 |
+| `MarcarX` | — | Control (cualquier subestado, D-25) | R-CTL-07 |
+| `MarcarRepetida` | — | Control · Respondiendo | R-CTL-06 |
+| `DarMasTiempo` | — | Aviso de tiempo del turno o del cara a cara, una vez (D-24) | R-CTL-05, R-CAC-03 |
 | `ResponderRobo` | `{ numero: number \| null }` | Robo | R-ROB-01, 04, 05 |
 | `RepetidaRobo` | — | Robo | R-ROB-03 |
 | `AsignarControl` | `{ equipo }` | CaraACara · EligeControl (o cualquiera en modo manual) | R-CAC-09, R-GEN-04 |
@@ -80,12 +80,18 @@ Todos los manda el **staff**, salvo `RelojVencido` (sistema). El presentador es 
 | `CambiarModoManual` | `{ activo }` | No terminal | R-GEN-04 |
 | `ConfirmarReparto` | `{ equipo?: "A" \| "B" }` | FinRonda | R-BAN-02 |
 | `RevelarRestantes` | — | FinRonda | R-BAN-03 |
-| `AjustarMarcador` | `{ equipo, puntos, motivo }` | FinRonda | R-BAN-04 |
-| `SiguienteRonda` | — | FinRonda (ya confirmado) | R-GEN-01 |
-| `Pausar` / `Reanudar` | — | No terminal | R-PAU-01 a 03, 05 |
+| `AjustarMarcador` | `{ equipo, puntos, motivo }` | FinRonda · Repartida (o no terminal en modo manual) | R-BAN-04, R-GEN-04 |
+| `SiguienteRonda` | — | Preparando ya empezada, o FinRonda ya confirmado | R-GEN-01 |
+| `Pausar` / `Reanudar` | — | No terminal, con la primera ronda ya abierta. `Pausar` con rol `Sistema` = pausa automática (D-21) | R-PAU-01 a 05 |
 | `Deshacer` | — | Ronda abierta | R-DSH-01 a 04 |
 | `TerminarPartida` | — | No terminal | R-FIN-02 |
-| `RelojVencido` | `{ timerId, generacion }` | Con reloj | ADR 0004 |
+| `RelojVencido` | `{ timerId, generacion }` | Con reloj. Uno viejo se acepta sin eventos (D-22) | ADR 0004 |
+
+Relojes: `timerId` es `"R5"` (cara a cara y turno) o `"R10"` (robo). La generación crece en toda la partida.
+
+## Eventos del log
+
+Los define `src/Domain/Eventos.cs` (records que heredan de `EventoJuego`, solo propiedades `init` con tipos simples, enums y listas). Se guardan como JSON con su nombre de tipo y reconstruyen el estado con `IMotor.Aplicar`. Cada acción deshacible empieza con `AccionRegistrada` y `Deshacer` agrega el compensatorio `AccionDeshecha` (ADR 0003). Los relojes del motor salen como `OrdenReloj` y también quedan en el log como `RelojIniciado` y `RelojCancelado`.
 
 ## Códigos de rechazo
 
@@ -94,7 +100,7 @@ Todos los manda el **staff**, salvo `RelojVencido` (sistema). El presentador es 
 | `NoPermitido` | Ese rol no puede mandar ese comando | — (no debería verse: el botón no existe) |
 | `EstadoInvalido` | No aplica en la fase actual | "Esa acción ya no aplica" |
 | `TurnoObsoleto` | El turno cambió mientras tocabas | "Esa acción ya no aplica" (componente Aviso · celular) |
-| `DatosInvalidos` | Número de respuesta inexistente, motivo vacío | "Revisa los datos" |
+| `DatosInvalidos` | Número de respuesta inexistente, motivo vacío, comando de juego sin `turnoId` (D-35) | "Revisa los datos" |
 | `PreguntasInsuficientes` | Faltan preguntas para empezar | "Faltan preguntas para empezar" |
 
 Un `commandId` repetido no es error: devuelve el mismo resultado que la primera vez.
@@ -105,7 +111,10 @@ Ver `src/Domain/Vistas.cs`. Lo esencial:
 
 - `VistaTablero.casillas[i].texto` y `.puntos` son **null** si la casilla no está revelada. Al cerrar la ronda se revelan las restantes con su texto, y el tablero las muestra como "valen 0" (R-BAN-03).
 - `VistaTablero.pregunta` es null en el cara a cara hasta que el staff marca quién ganó el botón.
-- `VistaStaff.comandosPermitidos` dice qué botones mostrar. La pantalla no decide reglas.
+- `VistaStaff.comandosPermitidos` dice qué botones mostrar. La pantalla no decide reglas. El servidor lo calcula preguntándole al motor si aceptaría cada comando, así que nunca contradice a `Decidir`.
+- `VistaStaff.preguntasLibres` (`{ id, categoria, texto }[]`) trae las preguntas que se pueden elegir en `PreguntasAgotadas` (R-PRG-03); vacío en las demás fases. Si viene vacío en esa fase, se sigue con la hoja impresa.
+- `VistaComun.ronda` es null antes de EMPEZAR y trae `numero: 0` en la pantalla "Reglas" (D-28).
+- `VistaComun.reloj`: corriendo trae `venceEpochMs`; en pausa, `restanteMs` (null en la pausa recuperada); con un aviso de tiempo pendiente, `restanteMs: 0` (el tablero muestra 0:00).
 - `VistaPresentador.guion` es el texto "Di esto" del momento.
 
 ## Decisiones de esta versión (respuestas a dudas de los ADR)
