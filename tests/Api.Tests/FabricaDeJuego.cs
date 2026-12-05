@@ -48,6 +48,9 @@ public sealed class FabricaDeJuego : WebApplicationFactory<Program>
 
     public string Carpeta { get; }
 
+    /// <summary>Cambios extra a los servicios del host (por ejemplo, un espía del servicio de partidas).</summary>
+    public Action<IServiceCollection>? ServiciosExtra { get; init; }
+
     public string ArchivoDb => Path.Combine(Carpeta, "juego.db");
 
     public string CarpetaRespaldos => Path.Combine(Carpeta, "respaldos");
@@ -71,6 +74,7 @@ public sealed class FabricaDeJuego : WebApplicationFactory<Program>
             s.AddSingleton<IProyector, ProyectorFalso>();
             s.RemoveAll<SerializadorDeEventos>();
             s.AddSingleton(new SerializadorDeEventos([typeof(MotorFalso).Assembly]));
+            ServiciosExtra?.Invoke(s);
         });
     }
 

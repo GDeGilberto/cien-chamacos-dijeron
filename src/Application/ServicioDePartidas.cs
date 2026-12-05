@@ -46,24 +46,45 @@ public sealed partial class ServicioDePartidas(
     public async Task<ResultadoComando> EnviarAsync(string partidaId, Comando comando, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(comando);
-        var actor = await ObtenerActorAsync(partidaId, ct)
-            ?? throw new PartidaNoEncontradaException(partidaId);
-        return await actor.EjecutarAsync(() => ProcesarAsync(actor, comando), ct);
+        for (var intento = 1; ; intento++)
+        {
+            var actor = await ObtenerActorAsync(partidaId, ct)
+                ?? throw new PartidaNoEncontradaException(partidaId);
+            try
+            {
+                return await actor.EjecutarAsync(() => ProcesarAsync(actor, comando), ct);
+            }
+            catch (ActorRetiradoException) when (intento < 3)
+            {
+                // El actor se retiró mientras el comando esperaba: se reconstruye desde el log y se reintenta.
+            }
+            finally
+            {
+                await SoltarSiEsTransitorioAsync(actor);
+            }
+        }
     }
 
     public async Task<EstadoPartida?> EstadoAsync(string partidaId, CancellationToken ct)
     {
         var actor = await ObtenerActorAsync(partidaId, ct);
-        return actor?.Estado;
+        if (actor is null)
+        {
+            return null;
+        }
+
+        await SoltarSiEsTransitorioAsync(actor);
+        return actor.Estado;
     }
 
     public async Task RecuperarAsync(CancellationToken ct)
     {
         foreach (var partidaId in await log.PartidasActivasAsync(ct))
         {
+            ActorDePartida? actor = null;
             try
             {
-                var actor = await ObtenerActorAsync(partidaId, ct);
+                actor = await ObtenerActorAsync(partidaId, ct);
                 if (actor is null)
                 {
                     continue;
@@ -88,6 +109,12 @@ public sealed partial class ServicioDePartidas(
             catch (Exception ex) when (ex is not OperationCanceledException)
 #pragma warning restore CA1031
             {
+                // Sin pausa recuperada no se deja el actor en memoria: el siguiente uso lo reconstruye desde el log.
+                if (actor is not null)
+                {
+                    Descartar(actor);
+                }
+
                 LogNoRecuperada(logger, ex, partidaId);
             }
         }
@@ -95,7 +122,15 @@ public sealed partial class ServicioDePartidas(
 
     private async Task<ResultadoComando> ProcesarAsync(ActorDePartida actor, Comando comando)
     {
-        // 1. Idempotencia (ADR 0010): mismo commandId, mismo resultado.
+        // 1. Permisos por rol, antes que nada: un rol sin permiso no consulta el log ni deja rastro
+        //    (así no puede "apartar" un commandId ajeno ni llenar la memoria del actor).
+        if (!Permisos.PuedeEnviar(comando.Rol, comando))
+        {
+            var rechazo = new Rechazo(CodigoRechazo.NoPermitido, "Ese rol no puede mandar ese comando");
+            return ResultadoComando.No(rechazo, actor.Version);
+        }
+
+        // 2. Idempotencia (ADR 0010): mismo commandId, mismo resultado.
         if (actor.Resultados.TryGetValue(comando.CommandId, out var previo))
         {
             return previo;
@@ -103,27 +138,20 @@ public sealed partial class ServicioDePartidas(
 
         if (await log.ComandoYaProcesadoAsync(actor.PartidaId, comando.CommandId, _vida.Token))
         {
-            // Se aplicó antes de un reinicio: ya está en el log.
-            return Recordar(actor, comando, ResultadoComando.Ok(actor.Version));
-        }
-
-        // 2. Permisos por rol.
-        if (!Permisos.PuedeEnviar(comando.Rol, comando))
-        {
-            var rechazo = new Rechazo(CodigoRechazo.NoPermitido, "Ese rol no puede mandar ese comando");
-            return Recordar(actor, comando, ResultadoComando.No(rechazo, actor.Version));
+            // Se aplicó antes de un reinicio (o salió de la memoria del actor): ya está en el log.
+            return actor.Recordar(comando.CommandId, ResultadoComando.Ok(actor.Version));
         }
 
         // 3. Reglas.
         var decision = motor.Decidir(actor.Estado, comando, tiempo.GetUtcNow());
         if (!decision.Aceptado)
         {
-            return Recordar(actor, comando, ResultadoComando.No(decision.Rechazo!, actor.Version));
+            return actor.Recordar(comando.CommandId, ResultadoComando.No(decision.Rechazo!, actor.Version));
         }
 
         // 4 a 6. Guardar → relojes → publicar. Si guardar falla, la excepción sale sin tocar nada.
         await ConfirmarAsync(actor, decision.Eventos, decision.Relojes, comando.CommandId);
-        return Recordar(actor, comando, ResultadoComando.Ok(actor.Version));
+        return actor.Recordar(comando.CommandId, ResultadoComando.Ok(actor.Version));
     }
 
     private async Task ConfirmarAsync(
@@ -139,7 +167,17 @@ public sealed partial class ServicioDePartidas(
 
         if (eventos.Count > 0)
         {
-            await log.AgregarAsync(actor.PartidaId, actor.Version, eventos, nuevo.Fase, _vida.Token);
+            try
+            {
+                await log.AgregarAsync(actor.PartidaId, actor.Version, eventos, nuevo.Fase, _vida.Token);
+            }
+            catch (ConflictoDeVersionException)
+            {
+                // El log avanzó sin este actor: su estado ya no es confiable.
+                Descartar(actor);
+                throw;
+            }
+
             actor.Estado = nuevo;
             actor.Version += eventos.Count;
         }
@@ -156,6 +194,30 @@ public sealed partial class ServicioDePartidas(
         if (eventos.Count > 0)
         {
             await PublicarAsync(actor);
+        }
+
+        if (nuevo.Terminal)
+        {
+            // M6: una partida terminada no ocupa memoria. Ya se publicó su última vista;
+            // si alguien se une después, se reconstruye desde el log.
+            Descartar(actor);
+            publicador.Olvidar(actor.PartidaId);
+        }
+    }
+
+    /// <summary>Saca al actor del diccionario (solo si sigue siendo el de la partida) y lo retira.</summary>
+    private void Descartar(ActorDePartida actor)
+    {
+        _actores.TryRemove(new KeyValuePair<string, ActorDePartida>(actor.PartidaId, actor));
+        actor.Retirar();
+    }
+
+    private static async Task SoltarSiEsTransitorioAsync(ActorDePartida actor)
+    {
+        if (actor.EsTransitorio)
+        {
+            actor.Retirar();
+            await actor.DisposeAsync();
         }
     }
 
@@ -175,13 +237,8 @@ public sealed partial class ServicioDePartidas(
         return true;
     }
 
-    private static ResultadoComando Recordar(ActorDePartida actor, Comando comando, ResultadoComando resultado)
-    {
-        actor.Resultados[comando.CommandId] = resultado;
-        return resultado;
-    }
-
-    /// <summary>Actor en memoria, o lo reconstruye desde el log (plegando con <see cref="IMotor.Aplicar"/>).</summary>
+    /// <summary>Actor en memoria, o lo reconstruye desde el log (plegando con <see cref="IMotor.Aplicar"/>).
+    /// Una partida terminada se reconstruye en un actor transitorio que no se queda en memoria (M6).</summary>
     private async Task<ActorDePartida?> ObtenerActorAsync(string partidaId, CancellationToken ct)
     {
         if (_actores.TryGetValue(partidaId, out var actor))
@@ -206,6 +263,11 @@ public sealed partial class ServicioDePartidas(
             var estado = guardada.Eventos.Aggregate(
                 motor.Crear(guardada.PartidaId, guardada.Config, guardada.Preguntas),
                 motor.Aplicar);
+            if (estado.Terminal)
+            {
+                return new ActorDePartida(estado, guardada.Eventos.Count, transitorio: true);
+            }
+
             actor = new ActorDePartida(estado, guardada.Eventos.Count);
             _actores[partidaId] = actor;
             return actor;

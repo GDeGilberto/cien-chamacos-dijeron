@@ -93,13 +93,19 @@ public sealed class LogDeEventosSqlite(
             .ToListAsync(ct);
     }
 
+    public async Task<string?> UltimaPartidaAsync(CancellationToken ct)
+    {
+        await using var db = await fabrica.CreateDbContextAsync(ct);
+        return await db.Partidas.AsNoTracking()
+            .OrderByDescending(p => p.CreadaEpochMs)
+            .ThenBy(p => p.Id)
+            .Select(p => p.Id)
+            .FirstOrDefaultAsync(ct);
+    }
+
     public async Task<bool> ComandoYaProcesadoAsync(string partidaId, Guid commandId, CancellationToken ct)
     {
         await using var db = await fabrica.CreateDbContextAsync(ct);
         return await db.Eventos.AnyAsync(e => e.PartidaId == partidaId && e.CommandId == commandId, ct);
     }
 }
-
-/// <summary>Otro proceso escribió en la partida: el log no está en la versión que esperaba el actor.</summary>
-public sealed class ConflictoDeVersionException(string partidaId, long esperada, long encontrada)
-    : Exception($"La partida {partidaId} esperaba la versión {esperada} y el log tiene {encontrada}.");

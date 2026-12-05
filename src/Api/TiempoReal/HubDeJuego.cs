@@ -11,6 +11,7 @@ namespace CienChamacos.Api.TiempoReal;
 /// </summary>
 internal sealed partial class HubDeJuego(
     IServicioDePartidas servicio,
+    ILogDeEventos log,
     PublicadorSignalR publicador,
     CatalogoDeComandos catalogo,
     VigilanteDeConexiones vigilante,
@@ -31,6 +32,13 @@ internal sealed partial class HubDeJuego(
         if (rol != Rol.Tablero && Context.User?.IsInRole(rol.ToString()) != true)
         {
             throw new HubException($"NoPermitido: inicia sesión como {rol} con tu PIN");
+        }
+
+        if (!TieneSesion() && !await EsPartidaActualAsync(partidaId))
+        {
+            // M6: sin cookie solo se puede abrir la partida actual; así nadie obliga al servidor a
+            // reconstruir partidas viejas desde el log.
+            throw new HubException("NoPermitido: sin sesión solo puedes ver la partida actual");
         }
 
         var estado = await servicio.EstadoAsync(partidaId, Context.ConnectionAborted)
@@ -55,6 +63,15 @@ internal sealed partial class HubDeJuego(
         if (Leer(ClavePartida) is not string partidaId || Leer(ClaveRol) is not Rol rol)
         {
             throw new HubException("Primero llama a Unirse");
+        }
+
+        if (rol is not Rol.Staff)
+        {
+            // A2: el tablero y el presentador no mandan comandos en Navidad. Se corta aquí, sin llegar al actor
+            // ni al log (versión 0: este rechazo no consulta la partida).
+            var sinPermiso = ResultadoComando.No(new Rechazo(CodigoRechazo.NoPermitido, "Esta pantalla no manda comandos"), 0);
+            await Clients.Caller.SendAsync(PublicadorSignalR.EventoAviso, new Aviso("Rechazado", sinPermiso.Rechazo!.Mensaje));
+            return sinPermiso;
         }
 
         var comando = catalogo.Crear(sobre, rol, out var invalido);
@@ -109,6 +126,20 @@ internal sealed partial class HubDeJuego(
     }
 
     private object? Leer(string clave) => Context.Items.TryGetValue(clave, out var valor) ? valor : null;
+
+    private bool TieneSesion() =>
+        Context.User?.IsInRole(nameof(Rol.Staff)) == true || Context.User?.IsInRole(nameof(Rol.Presentador)) == true;
+
+    /// <summary>La última partida creada o cualquiera que siga activa.</summary>
+    private async Task<bool> EsPartidaActualAsync(string partidaId)
+    {
+        if (await log.UltimaPartidaAsync(Context.ConnectionAborted) == partidaId)
+        {
+            return true;
+        }
+
+        return (await log.PartidasActivasAsync(Context.ConnectionAborted)).Contains(partidaId);
+    }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Falló el comando {Tipo} en la partida {PartidaId}")]
     private static partial void LogFallaAlGuardar(ILogger logger, Exception ex, string tipo, string partidaId);

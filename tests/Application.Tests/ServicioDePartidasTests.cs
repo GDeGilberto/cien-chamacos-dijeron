@@ -220,16 +220,142 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
 
     private static object Resumen(EstadoPartida e) => (e.Fase, e.Version, e.TurnoId, e.Xs, e.Reloj, e.Pausa);
 
+    [Fact]
+    public async Task I1_un_rechazo_por_permiso_no_consulta_el_log_ni_aparta_el_commandId()
+    {
+        var servicio = Crear();
+        var id = await servicio.CrearAsync(Datos.Config, default);
+        var commandId = Guid.NewGuid();
+
+        var delTablero = await servicio.EnviarAsync(id, new EmpezarPartida { CommandId = commandId, Rol = Rol.Tablero }, default);
+        Assert.Equal(CodigoRechazo.NoPermitido, delTablero.Rechazo?.Codigo);
+        Assert.Equal(0, _log.ConsultasDeIdempotencia);
+
+        // El mismo commandId desde el staff se procesa: el rechazo por permiso no quedó recordado.
+        var delStaff = await servicio.EnviarAsync(id, new EmpezarPartida { CommandId = commandId, Rol = Rol.Staff }, default);
+        Assert.True(delStaff.Aceptado);
+    }
+
+    [Fact]
+    public async Task I1_el_actor_recuerda_solo_los_ultimos_1000_resultados()
+    {
+        var motor = new MotorEspia();
+        var servicio = Crear(motor: motor);
+        var id = await servicio.CrearAsync(Datos.Config, default);
+        var primero = Guid.NewGuid();
+        await servicio.EnviarAsync(id, new MarcarX { CommandId = primero, Rol = Rol.Staff }, default);
+
+        // Repetido mientras se recuerda: no vuelve al motor.
+        await servicio.EnviarAsync(id, new MarcarX { CommandId = primero, Rol = Rol.Staff }, default);
+        Assert.Equal(1, motor.Decisiones);
+
+        for (var i = 0; i < 1000; i++)
+        {
+            await servicio.EnviarAsync(id, new MarcarX { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
+        }
+
+        var decisiones = motor.Decisiones;
+        await servicio.EnviarAsync(id, new MarcarX { CommandId = primero, Rol = Rol.Staff }, default);
+        Assert.Equal(decisiones + 1, motor.Decisiones);
+    }
+
+    [Fact]
+    public async Task M4_tras_un_conflicto_de_version_la_partida_se_reconstruye_desde_el_log()
+    {
+        var servicio = Crear();
+        var id = await servicio.CrearAsync(Datos.Config, default);
+        await servicio.EnviarAsync(id, new EmpezarPartida { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
+        _log.AgregarPorFuera(id, new XMarcadaFalsa { En = _tiempo.GetUtcNow() });
+
+        await Assert.ThrowsAsync<ConflictoDeVersionException>(() =>
+            servicio.EnviarAsync(id, new MarcarX { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default));
+
+        var resultado = await servicio.EnviarAsync(id, new MarcarX { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
+        Assert.True(resultado.Aceptado);
+        Assert.Equal(3, resultado.Version);
+        Assert.Equal(2, (await servicio.EstadoAsync(id, default))!.Xs);
+    }
+
+    [Fact]
+    public async Task M5_si_Recuperar_falla_la_partida_no_queda_en_memoria_y_se_reconstruye()
+    {
+        var antes = Crear();
+        var id = await antes.CrearAsync(Datos.Config, default);
+        await antes.EnviarAsync(id, new EmpezarPartida { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
+
+        var motor = new MotorEspia { FallarAlRecuperar = true };
+        var despues = Crear(motor: motor);
+        await despues.RecuperarAsync(default);
+        Assert.Equal(1, motor.Creaciones);
+
+        motor.FallarAlRecuperar = false;
+        var estado = await despues.EstadoAsync(id, default);
+        Assert.Equal(2, motor.Creaciones);
+        Assert.Equal(Fase.Control, estado!.Fase);
+    }
+
+    [Fact]
+    public async Task M6_una_partida_terminada_se_suelta_de_memoria_y_se_puede_volver_a_leer()
+    {
+        var motor = new MotorEspia();
+        var servicio = Crear(motor: motor);
+        var id = await servicio.CrearAsync(Datos.Config, default);
+        var terminar = new TerminarPartida { CommandId = Guid.NewGuid(), Rol = Rol.Staff };
+        await servicio.EnviarAsync(id, terminar, default);
+        Assert.Equal([id], _publicador.Olvidadas);
+
+        var estado = await servicio.EstadoAsync(id, default);
+        Assert.Equal(Fase.Abandonada, estado!.Fase);
+        Assert.Equal(2, motor.Creaciones);
+
+        // Reintento del mismo comando: se reconoce por el log. Otro comando: rechazo del motor.
+        Assert.True((await servicio.EnviarAsync(id, terminar, default)).Aceptado);
+        var otro = await servicio.EnviarAsync(id, new Pausar { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
+        Assert.Equal(CodigoRechazo.EstadoInvalido, otro.Rechazo?.Codigo);
+        Assert.Single(_log.Eventos(id));
+    }
+
+    [Fact]
+    public async Task Si_publicar_falla_el_comando_queda_aceptado_y_guardado()
+    {
+        var servicio = Crear();
+        var id = await servicio.CrearAsync(Datos.Config, default);
+        _publicador.FallarAlPublicar = true;
+
+        var resultado = await servicio.EnviarAsync(id, new EmpezarPartida { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
+
+        Assert.True(resultado.Aceptado);
+        Assert.Single(_log.Eventos(id));
+        Assert.Equal(Fase.Control, (await servicio.EstadoAsync(id, default))!.Fase);
+    }
+
+    [Fact]
+    public async Task Si_el_motor_lanza_una_excepcion_el_siguiente_comando_funciona()
+    {
+        var motor = new MotorEspia();
+        var servicio = Crear(motor: motor);
+        var id = await servicio.CrearAsync(Datos.Config, default);
+
+        motor.FallarAlDecidir = true;
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            servicio.EnviarAsync(id, new EmpezarPartida { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default));
+
+        motor.FallarAlDecidir = false;
+        var resultado = await servicio.EnviarAsync(id, new EmpezarPartida { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
+        Assert.True(resultado.Aceptado);
+        Assert.Empty(_log.Eventos(id).Skip(1));
+    }
+
     private EstadoPartida Reconstruir(string id)
     {
         var motor = new MotorFalso();
         return _log.Eventos(id).Aggregate(motor.Crear(id, Datos.Config, Datos.Preguntas), motor.Aplicar);
     }
 
-    private ServicioDePartidas Crear(IProgramadorDeRelojes? relojes = null)
+    private ServicioDePartidas Crear(IProgramadorDeRelojes? relojes = null, IMotor? motor = null)
     {
         var servicio = new ServicioDePartidas(
-            new MotorFalso(),
+            motor ?? new MotorFalso(),
             _log,
             relojes ?? new RelojesEspia(_bitacora),
             _publicador,

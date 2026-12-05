@@ -51,7 +51,7 @@ public sealed class LogEnMemoria(Bitacora? bitacora = null) : ILogDeEventos
             var partida = _partidas[partidaId];
             if (partida.Eventos.Count != versionEsperada)
             {
-                throw new InvalidOperationException("versión inesperada");
+                throw new ConflictoDeVersionException(partidaId, versionEsperada, partida.Eventos.Count);
             }
 
             partida.Eventos.AddRange(eventos);
@@ -81,11 +81,32 @@ public sealed class LogEnMemoria(Bitacora? bitacora = null) : ILogDeEventos
         }
     }
 
+    public Task<string?> UltimaPartidaAsync(CancellationToken ct)
+    {
+        lock (_candado)
+        {
+            return Task.FromResult(_partidas.Keys.LastOrDefault());
+        }
+    }
+
+    /// <summary>Veces que el actor consultó el log por un commandId.</summary>
+    public int ConsultasDeIdempotencia { get; private set; }
+
     public Task<bool> ComandoYaProcesadoAsync(string partidaId, Guid commandId, CancellationToken ct)
     {
         lock (_candado)
         {
+            ConsultasDeIdempotencia++;
             return Task.FromResult(_partidas[partidaId].Eventos.Any(e => e.CommandId == commandId));
+        }
+    }
+
+    /// <summary>Simula que otro proceso escribió en el log (el actor queda desfasado).</summary>
+    public void AgregarPorFuera(string partidaId, EventoJuego evento)
+    {
+        lock (_candado)
+        {
+            _partidas[partidaId].Eventos.Add(evento);
         }
     }
 }
@@ -94,14 +115,27 @@ public sealed class PublicadorEspia(Bitacora? bitacora = null) : IPublicadorDeVi
 {
     private readonly ConcurrentQueue<EstadoPartida> _publicados = new();
 
+    private readonly ConcurrentQueue<string> _olvidadas = new();
+
     public IReadOnlyList<EstadoPartida> Publicados => [.. _publicados];
+
+    public IReadOnlyList<string> Olvidadas => [.. _olvidadas];
+
+    public bool FallarAlPublicar { get; set; }
 
     public Task PublicarAsync(string partidaId, EstadoPartida estado, CancellationToken ct)
     {
+        if (FallarAlPublicar)
+        {
+            throw new InvalidOperationException("SignalR caído (simulado)");
+        }
+
         _publicados.Enqueue(estado);
         bitacora?.Anotar("publicar");
         return Task.CompletedTask;
     }
+
+    public void Olvidar(string partidaId) => _olvidadas.Enqueue(partidaId);
 }
 
 public sealed class RelojesEspia(Bitacora? bitacora = null) : IProgramadorDeRelojes

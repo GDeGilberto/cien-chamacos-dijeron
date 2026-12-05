@@ -34,7 +34,14 @@ internal sealed class PublicadorSignalR(IHubContext<HubDeJuego> hub, IProyector 
         }
     }
 
-    /// <summary>La última vista publicada para el rol (la que acaba de recibir su grupo), o la proyecta si aún no hay.</summary>
+    /// <summary>
+    /// Época de este proceso. Cambia en cada arranque: el <c>seq</c> de cada rol vuelve a empezar, así que la
+    /// pantalla que vea otra época reinicia su contador (I2).
+    /// </summary>
+    public Guid Epoca { get; } = Guid.NewGuid();
+
+    /// <summary>La última vista publicada para el rol (la que acaba de recibir su grupo), o la proyecta si aún no hay.
+    /// Una partida terminada ya no se guarda en memoria: su vista se proyecta con <c>seq</c> 0 (la respuesta de Unirse siempre reemplaza).</summary>
     public SobreVista VistaActual(string partidaId, Rol rol, EstadoPartida estado)
     {
         lock (_candado)
@@ -45,7 +52,23 @@ internal sealed class PublicadorSignalR(IHubContext<HubDeJuego> hub, IProyector 
             }
         }
 
+        if (estado.Terminal)
+        {
+            return new SobreVista(rol.ToString(), Epoca, 0, Proyectar(rol, estado));
+        }
+
         return Actualizar(partidaId, rol, estado) ?? VistaActual(partidaId, rol, estado);
+    }
+
+    public void Olvidar(string partidaId)
+    {
+        lock (_candado)
+        {
+            foreach (var rol in Pantallas)
+            {
+                _ultimas.Remove((partidaId, rol));
+            }
+        }
     }
 
     public async Task AvisarATodosAsync(string partidaId, Aviso aviso, CancellationToken ct)
@@ -56,7 +79,7 @@ internal sealed class PublicadorSignalR(IHubContext<HubDeJuego> hub, IProyector 
         }
     }
 
-    private SobreVista? Actualizar(string partidaId, Rol rol, EstadoPartida estado)
+    private JsonElement Proyectar(Rol rol, EstadoPartida estado)
     {
         object vista = rol switch
         {
@@ -66,7 +89,12 @@ internal sealed class PublicadorSignalR(IHubContext<HubDeJuego> hub, IProyector 
             _ => throw new ArgumentOutOfRangeException(nameof(rol), rol, "El sistema no tiene vista"),
         };
         // Se serializa con el tipo concreto: el tablero solo lleva lo que trae VistaTablero.
-        var payload = JsonSerializer.SerializeToElement(vista, vista.GetType(), JsonJuego.Opciones);
+        return JsonSerializer.SerializeToElement(vista, vista.GetType(), JsonJuego.Opciones);
+    }
+
+    private SobreVista? Actualizar(string partidaId, Rol rol, EstadoPartida estado)
+    {
+        var payload = Proyectar(rol, estado);
 
         lock (_candado)
         {
@@ -76,7 +104,7 @@ internal sealed class PublicadorSignalR(IHubContext<HubDeJuego> hub, IProyector 
                 return null;
             }
 
-            var sobre = new SobreVista(rol.ToString(), (ultima?.Seq ?? 0) + 1, payload);
+            var sobre = new SobreVista(rol.ToString(), Epoca, (ultima?.Seq ?? 0) + 1, payload);
             _ultimas[(partidaId, rol)] = sobre;
             return sobre;
         }
