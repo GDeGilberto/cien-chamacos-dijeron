@@ -9,7 +9,30 @@ public sealed class ProyectorFalso : IProyector
         new(Comun(estado), Pregunta(estado), Casillas(estado, todo: false), null);
 
     public VistaStaff Staff(EstadoPartida estado) =>
-        new(Comun(estado), Pregunta(estado), Casillas(estado, todo: true), ["MarcarX", "Revelar"], false, null, null);
+        Construir<VistaStaff>(Comun(estado), Pregunta(estado), Casillas(estado, todo: true), new[] { "MarcarX", "Revelar" }, false, null, null);
+
+    /// <summary>
+    /// Construye la vista con su constructor más largo y deja vacíos los parámetros que este proyector no conoce.
+    /// Así el proyector falso sigue compilando cuando el motor real agrega campos a las vistas (p. ej. preguntasLibres).
+    /// </summary>
+    private static T Construir<T>(params object?[] conocidos)
+    {
+        var constructor = typeof(T).GetConstructors().OrderByDescending(c => c.GetParameters().Length).First();
+        var argumentos = constructor.GetParameters()
+            .Select((p, i) => i < conocidos.Length ? conocidos[i] : Vacio(p.ParameterType))
+            .ToArray();
+        return (T)constructor.Invoke(argumentos);
+    }
+
+    private static object? Vacio(Type tipo)
+    {
+        if (tipo.IsGenericType && tipo.GetGenericTypeDefinition() == typeof(IReadOnlyList<>))
+        {
+            return Array.CreateInstance(tipo.GetGenericArguments()[0], 0);
+        }
+
+        return tipo.IsValueType ? Activator.CreateInstance(tipo) : null;
+    }
 
     public VistaPresentador Presentador(EstadoPartida estado) =>
         new(Comun(estado), Pregunta(estado), Casillas(estado, todo: true), "Di esto", null);
