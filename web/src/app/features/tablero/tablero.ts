@@ -38,6 +38,17 @@ const INICIO_RONDA_MS = 4000;
 const CONTROL_MS = 3000;
 const X_MS = 2200;
 
+/**
+ * Avisos de la vista del tablero que ya cuenta la pantalla misma (fase, pausa, robo, ganador):
+ * no se repiten en el letrero de abajo. Se muestran los anuncios ("¡Otra vez!", "Se deshizo…").
+ */
+const AVISOS_YA_EN_PANTALLA = ['Pausa', 'Responde', '¡Robo', '¡Volado', 'Un momento', '¡Ganan', 'Partida terminada', 'EL STAFF ELIGE'];
+
+export function avisoParaLetrero(texto: string | null): string | null {
+  if (!texto) return null;
+  return AVISOS_YA_EN_PANTALLA.some((p) => texto.startsWith(p)) ? null : texto;
+}
+
 /** Qué pantalla de Figma corresponde a la vista (08 Estados y handoff). */
 export function pantallaPara(vista: VistaTablero | null, sinPartida: boolean): PantallaDeTablero {
   if (!vista) return sinPartida ? 'bienvenida' : 'preparando';
@@ -102,6 +113,7 @@ export class PantallaTablero implements OnInit {
   protected readonly t = TEXTOS.tablero;
 
   protected readonly vista = computed(() => this.conexion.vista<'Tablero'>());
+  protected readonly letrero = computed(() => avisoParaLetrero(this.vista()?.aviso ?? null));
   protected readonly pantalla = computed(() => pantallaPara(this.vista(), this.seguidor.partidaId() === ''));
 
   /** Transiciones que la vista no trae como fase (P-TAB-07, P-TAB-13, P-TAB-16). */

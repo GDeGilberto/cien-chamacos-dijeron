@@ -47,13 +47,35 @@ describe('SimuladorJuego', () => {
   it('el tablero nunca recibe texto ni puntos de una respuesta sin revelar', async () => {
     const vistos: SobreVista[] = [];
     sim.suscribir({ vista: (s) => s.tipo === 'Tablero' && vistos.push(s), aviso: () => undefined, estado: () => undefined });
-    for (const [tipo, payload] of GUION_DEMO) await mandar(tipo, payload ?? {});
-    expect(vistos.length).toBeGreaterThan(10);
+    for (const [tipo, payload] of GUION_DEMO.slice(0, 15)) await mandar(tipo, payload ?? {});
     for (const s of vistos) {
       for (const c of (s.payload as VistaTablero).casillas) {
         if (!c.revelada) expect([c.texto, c.puntos]).toEqual([null, null]);
       }
     }
+    for (const [tipo, payload] of GUION_DEMO.slice(15)) await mandar(tipo, payload ?? {});
+    expect(vistos.length).toBeGreaterThan(10);
+    for (const s of vistos) {
+      for (const c of (s.payload as VistaTablero).casillas) {
+        // Sin revelar: nada, salvo las que se destapan al cerrar la ronda (texto y 0 puntos, R-BAN-03).
+        if (!c.revelada && c.texto !== null) expect(c.puntos).toBe(0);
+        if (!c.revelada && c.texto === null) expect(c.puntos).toBeNull();
+      }
+    }
+  });
+
+  it('al cerrar la ronda el tablero recibe las restantes con texto y 0 puntos (R-BAN-03)', async () => {
+    for (const [tipo, payload] of GUION_DEMO.slice(0, 16)) await mandar(tipo, payload ?? {});
+    const restantes = tablero(sim).casillas.filter((c) => !c.revelada);
+    expect(restantes.length).toBe(4);
+    for (const c of restantes) {
+      expect(c.texto).not.toBeNull();
+      expect(c.puntos).toBe(0);
+    }
+  });
+
+  it('cada vista trae la época del servidor', () => {
+    expect(sim.vista('Tablero').epoca).toBe(sim.epoca);
   });
 
   it('la pregunta no llega al tablero hasta que alguien gana el botón', async () => {

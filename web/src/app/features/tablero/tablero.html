@@ -57,7 +57,7 @@
 
   @if (conexion.aviso(); as aviso) {
     <app-aviso class="aviso-abajo" variante="tablero" [aviso]="aviso" />
-  } @else if (v?.aviso; as texto) {
+  } @else if (letrero(); as texto) {
     <app-aviso class="aviso-abajo" variante="tablero" [aviso]="{ tipo: 'Reconectando', titulo: texto, detalle: null }" />
   }
 

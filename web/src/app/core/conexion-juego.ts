@@ -39,6 +39,7 @@ export class ConexionJuego implements OnDestroy {
   private partidaId: string | null = null;
   private conectada = false;
   private ultimoSeq = -1;
+  private ultimaEpoca: string | null = null;
   private esperas: (() => void)[] = [];
   private temporizadorAviso: ReturnType<typeof setTimeout> | null = null;
 
@@ -65,6 +66,7 @@ export class ConexionJuego implements OnDestroy {
     if (this.partidaId !== partidaId) {
       this.partidaId = partidaId;
       this.ultimoSeq = -1;
+      this.ultimaEpoca = null;
       this.sobre.set(null);
     }
     if (!this.conectada) {
@@ -78,11 +80,17 @@ export class ConexionJuego implements OnDestroy {
     await this.unirse();
   }
 
-  /** Acepta una vista si es del rol y más nueva que la última. Devuelve si la aceptó. */
-  recibir(sobre: SobreVista): boolean {
+  /**
+   * Acepta una vista si es del rol y más nueva que la última. Devuelve si la aceptó.
+   * Otra `epoca` = el servidor reinició: el `seq` vuelve a contar y la vista se acepta.
+   * `completa` (la respuesta de `Unirse`) siempre reemplaza la vista actual.
+   */
+  recibir(sobre: SobreVista, completa = false): boolean {
     if (sobre.tipo !== this.rol) return false;
     if (this.partidaId && sobre.payload.comun.partidaId !== this.partidaId) return false;
-    if (sobre.seq <= this.ultimoSeq) return false;
+    const mismaEpoca = sobre.epoca === this.ultimaEpoca;
+    if (!completa && mismaEpoca && sobre.seq <= this.ultimoSeq) return false;
+    this.ultimaEpoca = sobre.epoca;
     this.ultimoSeq = sobre.seq;
     this.sobre.set(sobre);
     return true;
@@ -165,8 +173,8 @@ export class ConexionJuego implements OnDestroy {
     this.esperandoVistaNueva.set(true);
     try {
       const sobre = await this.fuente.unirse(this.partidaId, this.rol);
-      // La vista de Unirse es la completa: si trae el mismo seq, ya la teníamos.
-      this.recibir(sobre);
+      // La vista de Unirse es la completa: siempre reemplaza a la actual.
+      this.recibir(sobre, true);
       this.esperandoVistaNueva.set(false);
     } catch {
       // Sigue bloqueado y vuelve a intentar en un momento.
@@ -175,9 +183,11 @@ export class ConexionJuego implements OnDestroy {
   }
 
   private recibirAviso(aviso: AvisoServidor) {
+    // El tablero no puede nombrar una respuesta que vuelve a estar oculta (ADR 0009, R-DSH-04).
+    const titulo = this.rol === 'Tablero' && aviso.tipo === 'Deshacer' ? TEXTOS.tablero.seDeshizo : aviso.texto;
     this.mostrarAviso({
       tipo: aviso.tipo,
-      titulo: aviso.texto,
+      titulo,
       detalle: aviso.tipo === 'Deshacer' ? 'Las tres pantallas muestran este aviso 3 s. No hay rehacer.' : null,
     });
   }

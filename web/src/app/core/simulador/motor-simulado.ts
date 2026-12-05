@@ -669,13 +669,15 @@ export function vistaComun(e: EstadoSim): VistaComun {
 
 function casillas(e: EstadoSim, ocultar: boolean): CasillaVista[] {
   return (preguntaActual(e)?.respuestas ?? []).map((r) => {
-    const revelada = e.reveladas.includes(r.numero);
-    const visible = revelada || !ocultar;
+    // Las que se revelan al cerrar (R-BAN-03) no cuentan como reveladas: el tablero las recibe con texto y 0 puntos.
+    const cero = e.valeCero.includes(r.numero);
+    const revelada = e.reveladas.includes(r.numero) && !cero;
+    const visible = revelada || cero || !ocultar;
     return {
       numero: r.numero,
       revelada,
       texto: visible ? r.texto : null,
-      puntos: visible ? (e.valeCero.includes(r.numero) ? 0 : r.puntos) : null,
+      puntos: visible ? (cero && ocultar ? 0 : r.puntos) : null,
     };
   });
 }

@@ -12,10 +12,14 @@ export type VarianteCasilla = 'tablero' | 'cara' | 'celular' | 'lista';
 @Component({
   selector: 'app-casilla',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '[class]': '"v-" + variante()', '[class.revelada]': 'casilla().revelada', '[class.cero]': 'valeCero()' },
+  host: {
+    '[class]': '"v-" + variante()',
+    '[class.revelada]': 'casilla().revelada || valeCero()',
+    '[class.cero]': 'valeCero()',
+  },
   template: `
     @if (mostrarTexto()) {
-      <div class="cara" [class.volteo]="casilla().revelada">
+      <div class="cara" [class.volteo]="casilla().revelada || valeCero()">
         <span class="numero">{{ casilla().numero }}</span>
         <span class="texto">{{ casilla().texto }}</span>
         @if (valeCero()) {
@@ -42,10 +46,11 @@ export class Casilla {
   readonly variante = input<VarianteCasilla>('tablero');
 
   protected readonly valeCeroTexto = TEXTOS.tablero.valeCero;
-  protected readonly valeCero = computed(() => this.casilla().revelada && this.casilla().puntos === 0);
+  /** Revelada al cerrar la ronda (R-BAN-03): el tablero la recibe sin `revelada`, con texto y 0 puntos. */
+  protected readonly valeCero = computed(() => this.casilla().texto !== null && this.casilla().puntos === 0);
   protected readonly mostrarTexto = computed(() => {
     const c = this.casilla();
     if (c.texto === null) return false;
-    return c.revelada || this.variante() === 'celular';
+    return c.revelada || this.valeCero() || this.variante() === 'celular';
   });
 }

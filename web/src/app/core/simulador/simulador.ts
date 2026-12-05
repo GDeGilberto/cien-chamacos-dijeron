@@ -79,6 +79,8 @@ export class SimuladorJuego {
   private readonly procesados = new Map<string, ResultadoComando>();
   private temporizador: ReturnType<typeof setTimeout> | null = null;
   private canal: BroadcastChannel | null = null;
+  /** Cambia en cada "arranque" del servidor de juguete (como el Guid del servidor real). */
+  readonly epoca = nuevoCommandId();
 
   constructor(
     private readonly opciones: { latenciaMs?: number; ahora?: () => number; sincronizar?: boolean } = {},
@@ -185,7 +187,7 @@ export class SimuladorJuego {
   vista(rol: RolPantalla): SobreVista {
     if (!this.estado) throw new Error('No hay partida');
     const payload = rol === 'Tablero' ? vistaTablero(this.estado) : rol === 'Staff' ? vistaStaff(this.estado) : vistaPresentador(this.estado);
-    return { tipo: rol, seq: this.seq[rol], payload } as SobreVista;
+    return { tipo: rol, epoca: this.epoca, seq: this.seq[rol], payload } as SobreVista;
   }
 
   async enviar(sobre: SobreComando): Promise<ResultadoComando> {

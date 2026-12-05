@@ -36,7 +36,9 @@ describe('Casilla', () => {
   });
 
   it('marca "vale 0" las que se revelan al cerrar la ronda', () => {
-    const el = pintar({ numero: 6, revelada: true, texto: 'ROMERITOS', puntos: 0 });
+    // R-BAN-03: llegan con revelada=false, texto y 0 puntos.
+    const el = pintar({ numero: 6, revelada: false, texto: 'ROMERITOS', puntos: 0 });
+    expect(el.textContent).toContain('ROMERITOS');
     expect(el.textContent).toContain('vale 0');
   });
 });

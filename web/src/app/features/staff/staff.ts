@@ -77,10 +77,22 @@ export class PantallaStaff implements OnInit {
     }
   });
 
+  /** Aviso de tiempo pendiente: el reloj llega sin fecha límite y con `restanteMs: 0`. */
+  protected readonly tiempoVencido = computed(() => {
+    const r = this.a.comun()?.reloj;
+    return !!r && r.venceEpochMs === null && r.restanteMs === 0;
+  });
+
+  /** El aviso de la vista que no es de tiempo (anuncios, propuesta de reparto…) va como nota. */
+  protected readonly nota = computed(() => {
+    const v = this.a.vista();
+    return v?.aviso && !this.modal() && !v.comun.pausa ? v.aviso : null;
+  });
+
   /** P-STF-05 / P-STF-09: el reloj venció y el servidor pide decidir. */
   protected readonly modal = computed(() => {
     const v = this.a.vista();
-    if (!v?.aviso || v.comun.pausa) return null;
+    if (!v?.aviso || v.comun.pausa || !this.tiempoVencido()) return null;
     const fase = v.comun.fase;
     if (this.a.puede('MarcarX')) return { titulo: v.aviso, pregunta: this.t.aplicarX(this.enControl().toUpperCase()), tipo: 'MarcarX' as const };
     if (fase === 'Robo' && this.a.puede('ResponderRobo')) return { titulo: v.aviso, pregunta: this.t.marcarNoEsta, tipo: 'ResponderRobo' as const };

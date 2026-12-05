@@ -79,6 +79,7 @@ export const TEXTOS = {
     partidaTerminada: 'PARTIDA TERMINADA',
     graciasPorJugar: 'Gracias por jugar',
     pausa: 'PAUSA',
+    seDeshizo: 'Se deshizo la última acción',
     pausaOperativa: 'El staff reanudará la partida',
     pausaSistema: 'Reconectando con el staff… la partida espera',
     sinConexion: 'Reconectando con el servidor…',

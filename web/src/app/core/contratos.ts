@@ -140,9 +140,13 @@ export interface VistasPorRol {
   Presentador: VistaPresentador;
 }
 
-/** Evento `Vista` del hub. `seq` es propio de cada rol y crece de uno en uno. */
+/**
+ * Evento `Vista` del hub. `seq` es propio de cada rol y crece de uno en uno.
+ * `epoca` (Guid) cambia cada vez que el servidor reinicia: con otra época, el contador de `seq` empieza de nuevo.
+ */
 export interface SobreVista<R extends RolPantalla = RolPantalla> {
   tipo: R;
+  epoca: string;
   seq: number;
   payload: VistasPorRol[R];
 }
@@ -190,7 +194,10 @@ export interface SobreComando<T extends TipoComando = TipoComando> {
   tipo: T;
   /** uuid generado por la pantalla; se reintenta con el mismo. */
   commandId: string;
-  /** El de la última vista (sube varias veces por comando: manda siempre el más reciente). */
+  /**
+   * El de la última vista (sube varias veces por comando: manda siempre el más reciente).
+   * Obligatorio salvo en Pausar, Reanudar, TerminarPartida y CambiarModoManual (D-35); sin él: DatosInvalidos.
+   */
   turnoId: number | null;
   payload: PayloadsComando[T];
 }

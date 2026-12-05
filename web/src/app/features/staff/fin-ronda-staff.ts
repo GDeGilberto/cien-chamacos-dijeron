@@ -49,7 +49,7 @@ import { PieStaff } from './pie-staff';
       </div>
     }
 
-    @if (sinRevelar() > 0) {
+    @if (sinRevelar() > 0 && a.puede('RevelarRestantes')) {
       <p class="nota c-cuerpo"><img src="/assets/iconos/ojo.svg" alt="" width="22" height="22" /> {{ t.quedanSinRevelar(sinRevelar()) }}</p>
     }
     @if (a.puede('RevelarRestantes')) {

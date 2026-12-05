@@ -1,7 +1,7 @@
 import { PARTIDA_EJEMPLO, SimuladorJuego } from '../../core/simulador/simulador';
 import { VistaTablero } from '../../core/contratos';
 import { escalaPara } from './escenario';
-import { pantallaPara } from './tablero';
+import { avisoParaLetrero, pantallaPara } from './tablero';
 
 function vistaEn(pasos: number): VistaTablero {
   const sim = new SimuladorJuego();
@@ -22,6 +22,14 @@ describe('Tablero', () => {
     expect(pantallaPara(vistaEn(7), false)).toBe('ronda');
     expect(pantallaPara(vistaEn(13), false)).toBe('robo');
     expect(pantallaPara(vistaEn(14), false)).toBe('fin');
+  });
+
+  it('no repite en el letrero lo que la pantalla ya muestra', () => {
+    expect(avisoParaLetrero('Responde: Luis')).toBeNull();
+    expect(avisoParaLetrero('¡Robo!')).toBeNull();
+    expect(avisoParaLetrero('Pausa: esperando al staff')).toBeNull();
+    expect(avisoParaLetrero('Se deshizo la última acción')).toBe('Se deshizo la última acción');
+    expect(avisoParaLetrero('¡Otra vez!')).toBe('¡Otra vez!');
   });
 
   it('escala el escenario de 1920×1080 sin deformarlo (letterbox)', () => {

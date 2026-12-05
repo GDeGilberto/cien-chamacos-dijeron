@@ -111,3 +111,11 @@ main {
   display: block;
   color: var(--text-secondary);
 }
+
+.nota {
+  padding: 8px 12px;
+  border-left: 4px solid var(--color-gold-500);
+  border-radius: 8px;
+  background: var(--color-navy-800);
+  color: var(--text-secondary);
+}

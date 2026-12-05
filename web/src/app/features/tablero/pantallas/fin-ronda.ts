@@ -64,7 +64,7 @@ export class FinRondaTablero {
   readonly marcadorAlCerrar = input<Record<Equipo, number> | null>(null);
   protected readonly t = TEXTOS.tablero;
   protected readonly comun = computed(() => this.vista().comun);
-  protected readonly noSalieron = computed(() => this.vista().casillas.filter((c) => c.revelada && c.puntos === 0));
+  protected readonly noSalieron = computed(() => this.vista().casillas.filter((c) => !c.revelada && c.texto !== null));
   protected readonly ganadorBanco = computed(() => {
     const antes = this.marcadorAlCerrar();
     if (!antes) return null;

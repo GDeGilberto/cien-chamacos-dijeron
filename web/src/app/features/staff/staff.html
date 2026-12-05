@@ -14,6 +14,10 @@
   <app-aviso class="flotante" [aviso]="aviso" />
 }
 
+@if (nota(); as n) {
+  <p class="nota c-cuerpo" role="status">{{ n }}</p>
+}
+
 <main [class.apagado]="conexion.reconectando()" [attr.inert]="conexion.reconectando() ? '' : null">
   @switch (pantalla()) {
     @case ('cargando') {
