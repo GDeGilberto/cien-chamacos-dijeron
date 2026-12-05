@@ -1,0 +1,63 @@
+import { ESCENAS } from '../../core/simulador/simulador';
+import { TEXTOS } from '../../core/textos';
+import { montarPantalla, simuladorEn } from '../../pantallas.testing';
+import { PantallaStaff } from './staff';
+
+const t = TEXTOS.staff;
+
+async function abrirHoja(escena: number | string) {
+  const sim = simuladorEn(escena);
+  const m = await montarPantalla(PantallaStaff, sim);
+  const mas = [...m.el.querySelectorAll('app-boton-staff button')].find((b) => b.getAttribute('aria-label') === t.masAcciones)!;
+  mas.dispatchEvent(new MouseEvent('click', { detail: 0, bubbles: true }));
+  m.f.detectChanges();
+  await m.f.whenStable();
+  m.f.detectChanges();
+  return { ...m, sim, hoja: () => m.el.querySelector('app-hoja-acciones') };
+}
+
+describe('Hoja de más acciones (P-STF-20/21)', () => {
+  it('solo ofrece lo permitido, mueve el foco adentro y se cierra con Escape', async () => {
+    const { f, el, sim, hoja } = await abrirHoja(ESCENAS['ronda']);
+    try {
+      const texto = hoja()!.textContent ?? '';
+      expect(texto).toContain(t.pausar);
+      expect(texto).toContain(t.terminar);
+      expect(texto).not.toContain(t.ajustarPuntos); // AjustarMarcador no se permite con la ronda en juego
+      expect(hoja()!.contains(document.activeElement)).toBe(true);
+      el.querySelector('.hoja')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      f.detectChanges();
+      expect(hoja()).toBeNull();
+    } finally {
+      sim.cerrar();
+    }
+  });
+
+  it('el modo manual se lee de la vista', async () => {
+    const { f, sim, hoja } = await abrirHoja(ESCENAS['ronda']);
+    try {
+      const interruptor = () => hoja()!.querySelector('[role="switch"]')!;
+      expect(interruptor().getAttribute('aria-checked')).toBe('false');
+      (interruptor() as HTMLButtonElement).click();
+      await vi.waitFor(() => {
+        f.detectChanges();
+        expect(interruptor().getAttribute('aria-checked')).toBe('true');
+      });
+      expect(sim.estadoActual!.modoManual).toBe(true);
+    } finally {
+      sim.cerrar();
+    }
+  });
+
+  it('terminar pide mantener pulsado', async () => {
+    const { f, sim, hoja } = await abrirHoja(ESCENAS['ronda']);
+    try {
+      const terminar = [...hoja()!.querySelectorAll('button')].find((b) => b.textContent?.includes(t.terminar))!;
+      terminar.click();
+      f.detectChanges();
+      expect(hoja()!.querySelector('app-boton-mantener')?.textContent).toContain(t.mantenerTerminar);
+    } finally {
+      sim.cerrar();
+    }
+  });
+});
