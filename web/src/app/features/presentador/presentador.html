@@ -2,7 +2,7 @@
 @let c = comun();
 <header class="estado">
   <span class="punto" [class.gris]="conexion.transporte() !== 'conectado'" aria-hidden="true"></span>
-  <span class="c-rotulo">{{ t.rol }} · {{ conexion.transporte() === 'conectado' ? tc.conectado : tc.sinConectar }}</span>
+  <span class="c-rotulo">{{ conexion.transporte() === 'conectado' ? tc.conectado : tc.sinConectar }} · {{ t.rol }}</span>
   <span class="espacio"></span>
   @if (c?.ronda; as r) {
     @if (r.numero > 0) {
@@ -72,7 +72,7 @@
   </div>
 
   <section class="di-esto" aria-labelledby="di-esto">
-    <p id="di-esto" class="c-titulo ambar">{{ t.diEsto }}</p>
+    <p id="di-esto" class="c-etiqueta ambar">{{ t.diEsto }}</p>
     <p class="c-guion">{{ v.guion }}</p>
   </section>
   @if (v.siguiente; as s) {

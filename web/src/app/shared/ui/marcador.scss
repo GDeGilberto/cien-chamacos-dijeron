@@ -22,6 +22,7 @@
 }
 .nombre {
   max-width: 100%;
+  text-transform: uppercase;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -60,6 +61,7 @@
 }
 :host(.v-tablero) .puntos {
   font-size: 128px;
+  line-height: 1;
 }
 
 :host(.v-celular),

@@ -26,6 +26,14 @@
   border-radius: 3px;
   animation: cae linear infinite;
 }
+/* Sin animación: el confeti queda quieto, repartido por la pantalla. */
+@media (prefers-reduced-motion: reduce) {
+  .confeti i {
+    top: var(--y);
+    transform: rotate(var(--giro));
+    animation: none;
+  }
+}
 @keyframes cae {
   from {
     transform: translateY(0) rotate(var(--giro));

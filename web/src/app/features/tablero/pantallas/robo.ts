@@ -52,13 +52,13 @@ import { Reloj } from '../../../shared/ui/reloj';
     .quien { font: 400 56px/1.15 var(--fuente-titulo); text-transform: uppercase; }
     .fila { display: flex; align-items: center; gap: 50px; }
     .banco {
-      display: flex; flex-direction: column; align-items: center; justify-content: center; width: 410px; height: 280px; border: 5px solid var(--color-gold-300);
-      border-radius: 50%; color: var(--color-indigo-900); background: var(--efecto-oro); box-shadow: 0 8px 0 var(--efecto-oro-sombra);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; width: 490px; height: 340px; border: 5px solid var(--color-gold-300);
+      border-radius: 170px; color: var(--color-indigo-900); background: var(--efecto-oro); box-shadow: 0 8px 0 var(--efecto-oro-sombra);
     }
     .etiqueta { font: 700 28px/1.2 var(--fuente-texto); }
     .cifra { font: 400 150px/1.05 var(--fuente-titulo); }
     .reloj {
-      display: grid; place-items: center; width: 350px; height: 250px; border: 5px solid #fff; border-radius: 24px; background: var(--efecto-x);
+      display: grid; place-items: center; width: 420px; height: 320px; border: 5px solid #fff; border-radius: 24px; background: var(--efecto-x);
       box-shadow: 0 8px 0 #5a0010; font: 400 44px/1 var(--fuente-titulo);
     }
     .reloj ::ng-deep .cifra { font-size: 170px !important; color: #fff !important; }

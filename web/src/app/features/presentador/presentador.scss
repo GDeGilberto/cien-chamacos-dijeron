@@ -16,7 +16,8 @@
   min-height: 40px;
 }
 .estado .c-rotulo {
-  color: var(--text-success);
+  color: var(--text-secondary);
+  white-space: nowrap;
 }
 .punto {
   width: 12px;
@@ -67,7 +68,10 @@
 .pregunta {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 6px;
+  text-align: center;
+  text-transform: uppercase;
   padding: 14px;
   border: 3px solid var(--color-gold-500);
   border-radius: 18px;

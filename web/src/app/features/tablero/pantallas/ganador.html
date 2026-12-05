@@ -3,6 +3,7 @@
     @for (c of confeti; track $index) {
       <i
         [style.left.px]="c.x"
+        [style.--y]="c.y + 'px'"
         [style.background]="c.color"
         [style.animation-delay.ms]="c.retraso"
         [style.animation-duration.ms]="c.duracion"
@@ -11,6 +12,7 @@
     }
   }
 </div>
+<app-foquitos />
 <app-logo class="logo" version="placa" />
 @if (ganador(); as g) {
   <img class="trofeo" src="/assets/trofeo.svg" alt="" width="190" height="190" />

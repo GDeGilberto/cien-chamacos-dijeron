@@ -54,6 +54,7 @@ export const TEXTOS = {
     respuestasEnTablero: (n: number) => `${n} RESPUESTAS EN EL TABLERO`,
     capitanes: 'Capitanes: ganen el botón cuando el presentador termine de leer',
     ya: 'YA',
+    capitan: (nombre: string) => `Capitán: ${nombre}`,
     ganaronBoton: (equipo: string) => `¡${equipo} GANARON EL BOTÓN! RESPONDEN PRIMERO`,
     responde: (jugador: string) => `RESPONDE ${jugador}`,
     seQuedanControl: (equipo: string) => `¡${equipo} SE QUEDAN CON EL CONTROL!`,

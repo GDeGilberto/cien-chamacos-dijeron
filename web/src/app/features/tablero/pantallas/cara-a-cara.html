@@ -32,17 +32,17 @@
 <p class="cuenta">{{ t.respuestasEnTablero(vista().casillas.length) }}</p>
 
 <div class="equipos">
-  <div class="equipo a" [class.destacado]="destacado() === 'A'" [class.apagado]="destacado() === 'B'">
+  <div class="equipo a" [class.destacado]="destacado() === 'A'">
     <p class="nombre">{{ comun().a.nombre }}</p>
     @if (comun().a.jugadorEnTurno) {
-      <p class="jugador">{{ comun().a.jugadorEnTurno }}</p>
+      <p class="jugador">{{ t.capitan(comun().a.jugadorEnTurno!) }}</p>
     }
   </div>
   <span class="ya" aria-hidden="true">{{ t.ya }}</span>
-  <div class="equipo b" [class.destacado]="destacado() === 'B'" [class.apagado]="destacado() === 'A'">
+  <div class="equipo b" [class.destacado]="destacado() === 'B'">
     <p class="nombre">{{ comun().b.nombre }}</p>
     @if (comun().b.jugadorEnTurno) {
-      <p class="jugador">{{ comun().b.jugadorEnTurno }}</p>
+      <p class="jugador">{{ t.capitan(comun().b.jugadorEnTurno!) }}</p>
     }
   </div>
 </div>

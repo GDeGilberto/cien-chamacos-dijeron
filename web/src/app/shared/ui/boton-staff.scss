@@ -27,7 +27,8 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  overflow-wrap: anywhere;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .icono {
