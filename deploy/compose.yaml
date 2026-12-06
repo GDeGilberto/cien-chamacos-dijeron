@@ -55,6 +55,12 @@ services:
     profiles: [migrate]
     restart: "no"
     command: ["--connection", "Data Source=/data/juego.db"]
+    # El efbundle es un ejecutable de un solo archivo: al arrancar se extrae a un directorio escribible.
+    # Con read_only hace falta un tmpfs con exec (Docker monta los tmpfs con noexec y las bibliotecas nativas no cargarían).
+    environment:
+      DOTNET_BUNDLE_EXTRACT_BASE_DIR: /tmp
+    tmpfs:
+      - /tmp:exec,mode=1777
     volumes:
       - ${JUEGO_DATOS:-./data}:/data
     read_only: true
