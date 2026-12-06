@@ -39,7 +39,7 @@ describe('PantallaPin', () => {
     for (const d of '1234') tecla(d);
     await f.whenStable();
     expect(entradas).toEqual(['1234']);
-    expect(navegar).toHaveBeenCalledWith('/staff');
+    expect(navegar).toHaveBeenCalledWith('/staff', { onSameUrlNavigation: 'reload' });
     expect(sessionStorage.getItem('cc_sesion_Staff')).toBe('1');
   });
 
