@@ -119,3 +119,31 @@ main {
   background: var(--color-navy-800);
   color: var(--text-secondary);
 }
+.manual {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 2px solid var(--fill-accent);
+  border-radius: 12px;
+  background: var(--color-navy-800);
+  color: var(--text-accent);
+}
+.manual .c-nota {
+  color: var(--text-primary);
+}
+.quitar,
+.activar-manual {
+  min-height: 48px;
+  padding: 0 16px;
+  border: 2px solid var(--color-navy-600);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.quitar:disabled,
+.activar-manual:disabled {
+  opacity: 0.45;
+}

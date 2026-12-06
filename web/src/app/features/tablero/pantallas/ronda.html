@@ -5,7 +5,7 @@
   @if (comun().ronda; as r) {
     <app-pildora-ronda [ronda]="r" />
   }
-  @if (comun().reloj; as reloj) {
+  @if (!comun().modoManual && comun().reloj; as reloj) {
     <div class="reloj">
       <span>{{ t.responde((equipoEnControl()?.jugadorEnTurno ?? '').toUpperCase()) }}</span>
       <app-reloj [reloj]="reloj" variante="banner" />

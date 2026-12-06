@@ -11,6 +11,9 @@ test('E2E_NAV_20_modo_manual_una_ronda_con_robo_sin_ningun_reloj_ni_aviso', asyn
   await staff.page.keyboard.press('Escape');
   await juego.sincronizar();
 
+  await expect(staff.page.getByRole('status').filter({ hasText: 'MODO MANUAL ACTIVO' })).toBeVisible();
+  await expect(tablero.page.getByRole('timer')).toHaveCount(0);
+
   await juego.marcarPrimero('A');
   expect(staff.comun.reloj).toBeNull(); // sin R5 en el cara a cara
   await staff.responder(1);

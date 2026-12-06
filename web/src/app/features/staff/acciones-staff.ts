@@ -9,6 +9,8 @@ export class AccionesStaff {
 
   readonly vista = computed(() => this.conexion.vista<'Staff'>() as VistaStaff | null);
   readonly comun = computed(() => this.vista()?.comun ?? null);
+  /** R-GEN-04: lo dice la vista, la pantalla no lleva su propio estado. */
+  readonly modoManual = computed(() => this.comun()?.modoManual ?? false);
   readonly bloqueado = this.conexion.bloqueado;
   readonly pendiente = this.conexion.pendiente;
   /** Hoja de "Más acciones" (P-STF-20). */
@@ -16,7 +18,13 @@ export class AccionesStaff {
 
   /** El staff solo muestra los botones de `comandosPermitidos`. La pantalla no decide reglas. */
   puede(tipo: TipoComando): boolean {
+    // En modo manual no hay reloj: "dar más tiempo" no tiene sentido aunque llegara permitido.
+    if (tipo === 'DarMasTiempo' && this.modoManual()) return false;
     return this.vista()?.comandosPermitidos.includes(tipo) ?? false;
+  }
+
+  alternarManual() {
+    return this.enviar('CambiarModoManual', { activo: !this.modoManual() });
   }
 
   esperando(tipo: TipoComando): boolean {

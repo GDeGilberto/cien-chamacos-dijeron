@@ -33,7 +33,7 @@ import { Logo } from '../../../shared/ui/logo';
     :host { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 40px; }
     .logo { position: absolute; left: 40px; top: 40px; }
     .titulo { font: 400 120px/1.1 var(--fuente-titulo); color: var(--color-gold-500); }
-    .reglas { display: grid; grid-template-columns: repeat(4, 380px); gap: 28px; margin: 0; padding: 0; list-style: none; }
+    .reglas { display: grid; grid-template-columns: repeat(4, 410px); gap: 28px; margin: 0; padding: 0; list-style: none; }
     li {
       display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 70px 24px 30px; position: relative;
       border: 4px solid var(--color-blue-400); border-radius: 24px; background: var(--efecto-pregunta); box-shadow: 0 8px 0 #0a0640; text-align: center;
@@ -43,7 +43,7 @@ import { Logo } from '../../../shared/ui/logo';
       font: 400 56px/1 var(--fuente-titulo); color: var(--color-indigo-900); background: var(--efecto-oro); box-shadow: 0 6px 0 var(--efecto-oro-sombra);
     }
     .r-titulo { font: 400 48px/1.15 var(--fuente-titulo); color: #fff; }
-    .r-texto { font: 700 28px/1.35 var(--fuente-texto); color: var(--color-blue-200); }
+    .r-texto { font: 700 34px/1.3 var(--fuente-texto); color: var(--color-blue-200); }
     .equipos { font: 400 52px/1.2 var(--fuente-titulo); color: var(--color-blue-200); text-transform: uppercase; }
     .a { color: #ff9a4a; }
     .b { color: #2fd2c0; }
