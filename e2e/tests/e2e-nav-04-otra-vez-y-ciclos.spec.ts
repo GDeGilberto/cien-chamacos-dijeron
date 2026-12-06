@@ -72,9 +72,7 @@ test.describe('E2E-NAV-04 "Otra vez" y ciclos (R-CAC-02, R-CAC-08, R-CAC-09, R-C
     expect(juego.pregunta.id).toBe('P05');
   });
 
-  // HALLAZGO H-02: el servidor no manda ningún aviso al tablero en EligeControl y el tablero sigue mostrando
-  // el cara a cara normal (pregunta visible, "ganen el botón"); el texto "EL STAFF ELIGE…" solo existe en el simulador.
-  test.fixme('E2E_NAV_04_el_tablero_dice_que_el_staff_elige_quien_se_queda_el_control', async ({ juego }) => {
+  test('E2E_NAV_04_el_tablero_dice_que_el_staff_elige_quien_se_queda_el_control', async ({ juego }) => {
     const { tablero } = await llegarAlSegundoTope(juego);
     await expect(tablero.page.getByText('EL STAFF ELIGE QUIÉN SE QUEDA EL CONTROL')).toBeVisible();
   });
