@@ -1,0 +1,54 @@
+import { expect, test } from '../support/fixtures';
+
+test('E2E_NAV_07_robo_acertado_3_x_y_b_dice_pozole', async ({ juego }) => {
+  await juego.prepararPartida();
+  await juego.empezar();
+  const { staff, tablero, presentador } = juego;
+  const p = juego.pregunta; // P01: Tamales 30, Buñuelos 16, Ponche 12, Pozole 10, Champurrado 8, Romeritos 4
+  const pozole = p.respuestas[3];
+  expect(pozole.texto).toBe('Pozole');
+
+  // A tiene el control con TAMALES, BUÑUELOS y PONCHE: banco 58.
+  await juego.marcarPrimero('A');
+  await staff.responder(1);
+  await staff.esperarFase('Control');
+  await juego.revelar(2, 3);
+  expect(staff.comun.banco).toBe(58);
+
+  // Tercera X: robo para B con reloj de 10 s (R-CTL-07).
+  await juego.marcarX(2);
+  await staff.tocar('MARCAR X');
+  await staff.esperarFase('Robo');
+  // El reloj de 10 s corre de verdad: las verificaciones del robo van en paralelo y rápidas.
+  expect(staff.comun.xs).toBe(3);
+  expect(staff.comun.banco).toBe(58);
+  expect(staff.comun.reloj?.tipo).toBe('Robo');
+  expect(staff.comun.reloj?.venceEpochMs).not.toBeNull();
+  const restante = staff.comun.reloj!.venceEpochMs! - staff.comun.ahoraEpochMs;
+  expect(restante).toBeGreaterThan(8_000);
+  expect(restante).toBeLessThanOrEqual(10_000);
+  // Tras la X el tablero enseña un momento el "tercer error" y luego el ¡ROBO! con el reloj.
+  await Promise.all([
+    expect(tablero.page.getByText('¡ROBO!', { exact: true })).toBeVisible(),
+    expect(tablero.page.getByText('LAS POZOLERAS · UNA SOLA OPORTUNIDAD')).toBeVisible(),
+    expect(tablero.page.getByRole('timer')).toBeVisible(),
+    expect(presentador!.page.getByText('ROBAN LAS POZOLERAS · UNA SOLA OPORTUNIDAD')).toBeVisible(),
+  ]);
+  expect(tablero.comun.reloj?.tipo).toBe('Robo');
+  // Sin R5 ni "Ya repetí" ni "Dar más tiempo" en el robo (R-ROB-02).
+  expect(staff.comandos).not.toContain('YaRepeti');
+  expect(staff.comandos).not.toContain('DarMasTiempo');
+
+  // B dice POZOLE (10): el banco sube a 68 y se propone a B (R-ROB-04). Sin reloj.
+  await staff.tocarLocal('ACIERTO'); // solo resalta la lista; el acierto se registra al tocar la respuesta
+  await staff.tocar(new RegExp(`^${pozole.numero}\\. `));
+  await staff.esperarFase('FinRonda');
+  await juego.verificar();
+  expect(tablero.vigia.fugas).toEqual([]);
+  expect(staff.comun.banco).toBe(68);
+  expect(staff.comun.reloj).toBeNull();
+  expect(staff.comun.b.enControl).toBe(false); // el robo no cambia quién tenía el control: la propuesta va por Propuesta
+  await expect(staff.page.getByText('Propuesta: Las Pozoleras se lleva 68.')).toBeVisible();
+  await expect(staff.page.getByRole('button', { name: /^DAR 68 A POZOLERAS/ })).toBeVisible();
+  await expect(tablero.page.getByText('FIN DE RONDA · BANCO 68')).toBeVisible();
+});
