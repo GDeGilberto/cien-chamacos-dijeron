@@ -2,6 +2,7 @@ import { test as base, expect, type Browser, type BrowserContext } from '@playwr
 import { CSV_EJEMPLO } from './rutas';
 import { leerPreguntas, type PreguntaCsv } from './csv';
 import { Presentador, reconocerPregunta, sinReloj, Staff, Tablero, type EquipoNuevo, LOS_TAMALEROS, LAS_POZOLERAS } from './pantallas';
+import { ProxyDeRed } from './proxy';
 import { Servidor, type OpcionesServidor } from './servidor';
 
 /**
@@ -20,9 +21,9 @@ export class Juego {
     private readonly browser: Browser,
   ) {}
 
-  async contexto(viewport = { width: 390, height: 844 }): Promise<BrowserContext> {
+  async contexto(viewport = { width: 390, height: 844 }, baseURL = this.servidor.url): Promise<BrowserContext> {
     const ctx = await this.browser.newContext({
-      baseURL: this.servidor.url,
+      baseURL,
       viewport,
       locale: 'es-MX',
       reducedMotion: 'reduce',
@@ -31,10 +32,18 @@ export class Juego {
     return ctx;
   }
 
+  /** Si se pide, el celular del staff llega al servidor por un proxy que las pruebas pueden cortar y restablecer. */
+  corte?: ProxyDeRed;
+
   /** Staff: abre /staff y entra con el PIN. */
-  async abrirStaff(entrar = true): Promise<Staff> {
-    const ctx = await this.contexto();
-    this.staff = new Staff(await ctx.newPage(), this.servidor.url);
+  async abrirStaff(entrar = true, opciones: { cortable?: boolean } = {}): Promise<Staff> {
+    let url = this.servidor.url;
+    if (opciones.cortable) {
+      this.corte = await ProxyDeRed.crear(this.servidor.puerto);
+      url = this.corte.url;
+    }
+    const ctx = await this.contexto(undefined, url);
+    this.staff = new Staff(await ctx.newPage(), url);
     if (entrar) await this.staff.iniciarSesion();
     return this.staff;
   }
@@ -55,8 +64,10 @@ export class Juego {
   }
 
   /** Staff + tablero + presentador, con la partida de ejemplo ya creada y en la pantalla "lista para empezar". */
-  async prepararPartida(opciones: { presentador?: boolean; a?: EquipoNuevo; b?: EquipoNuevo; multiplicadores?: number[] } = {}) {
-    await this.abrirStaff();
+  async prepararPartida(
+    opciones: { presentador?: boolean; a?: EquipoNuevo; b?: EquipoNuevo; multiplicadores?: number[]; staffCortable?: boolean } = {},
+  ) {
+    await this.abrirStaff(true, { cortable: opciones.staffCortable });
     await this.abrirTablero();
     if (opciones.presentador !== false) await this.abrirPresentador();
     await this.staff.crearPartida(opciones.a ?? LOS_TAMALEROS, opciones.b ?? LAS_POZOLERAS, opciones.multiplicadores);
@@ -168,6 +179,7 @@ export class Juego {
 
   async cerrar() {
     for (const c of this.contextos) await c.close().catch(() => undefined);
+    await this.corte?.cerrar();
   }
 }
 
