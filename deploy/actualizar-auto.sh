@@ -8,6 +8,9 @@
 #   4. si hay una partida activa, no hace nada y se reintenta en el siguiente ciclo.
 # Un flock evita que dos ejecuciones se solapen. Códigos de salida: 0 = nada que hacer, actualizado
 # o pospuesto por partida activa; 1 = error real (systemd lo marca como fallido).
+# Modo estricto (DESPLIEGUE_ESTRICTO=1, lo usa el job "desplegar" del runner): con partida activa
+# sale con 3 en vez de 0, para que el job falle de forma visible y se reejecute al terminar.
+# Sin la variable (timer/cron) el comportamiento no cambia.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -74,6 +77,10 @@ estado="$(curl -fsS --max-time 10 -H "X-Ops-Clave: $clave" "$url/ops/estado")" |
   exit 1
 }
 if ! tr -d ' \n' <<<"$estado" | grep -q '"partidasActivas":\[\]'; then
+  if [[ "${DESPLIEGUE_ESTRICTO:-0}" == "1" ]]; then
+    log "hay partida activa, vuelve a ejecutar el job cuando termine: $estado" >&2
+    exit 3
+  fi
   log "hay partidas activas; pospongo la actualización: $estado"
   exit 0
 fi

@@ -1,8 +1,10 @@
 name: Publicar imagen
 
-# Despliegue continuo, lado GitHub (modelo PULL, docs/11-operacion.md):
-# publica las imágenes en GHCR; el homelab las jala solo (deploy/actualizar-auto.sh).
-# GitHub nunca entra al homelab: sin runner propio, sin SSH, sin secretos, sin puertos abiertos.
+# Despliegue continuo (docs/11-operacion.md): el job "publicar" sube las imágenes a GHCR y el job
+# "desplegar" corre en un runner self-hosted DENTRO del homelab (sale a GitHub; GitHub no entra:
+# sin SSH, sin secretos, sin puertos abiertos). Este es el ÚNICO workflow autorizado a usar
+# "self-hosted" (lo verifica el job "Sin runner propio fuera de publicar" de ci.yml), porque el
+# repo es público. Alternativa sin runner: el timer de systemd (deploy/systemd/).
 #
 # Por qué "workflow_run" y no un push directo a main:
 #  - Publica SOLO si el CI de ese mismo commit terminó en success (verificado abajo).
@@ -44,6 +46,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+      corto: ${{ steps.commit.outputs.corto }}
     steps:
       - name: Commit a publicar
         id: commit
@@ -94,3 +99,81 @@ jobs:
             org.opencontainers.image.revision=${{ steps.commit.outputs.sha }}
           cache-from: type=gha,scope=migrate
           cache-to: type=gha,scope=migrate,mode=max
+
+  desplegar:
+    name: Desplegar en el homelab (runner)
+    needs: publicar
+    # Misma condición que "publicar": nunca en pull_request ni en eventos de forks.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run'
+        && github.event.workflow_run.conclusion == 'success'
+        && github.event.workflow_run.event == 'push'
+        && github.event.workflow_run.head_branch == 'main'
+        && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: [self-hosted, linux, homelab]
+    environment: produccion   # sin secretos; solo da visibilidad y un punto donde poner reglas
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    concurrency:
+      group: desplegar
+      cancel-in-progress: false
+    env:
+      SHA: ${{ needs.publicar.outputs.sha }}
+      CORTO: ${{ needs.publicar.outputs.corto }}
+      CLON: /opt/cien-chamacos
+      IMAGEN: ghcr.io/gdegilberto/cien-chamacos-dijeron
+    steps:
+      - name: Respetar deploy/.no-actualizar
+        id: pausa
+        run: |
+          if [[ -e "$CLON/deploy/.no-actualizar" ]]; then
+            echo "pausado=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::Existe deploy/.no-actualizar en el homelab: despliegue omitido (congelamiento)."
+            echo "### Despliegue omitido: existe \`deploy/.no-actualizar\`" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Actualizar el clon al commit exacto que pasó CI
+        if: steps.pausa.outputs.pausado != 'true'
+        run: |
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::SHA inválido: '$SHA'"; exit 1; }
+          cd "$CLON"
+          git fetch --no-tags origin main
+          git cat-file -e "$SHA^{commit}" || { echo "::error::El commit $SHA no está en origin/main"; exit 1; }
+          git checkout --force --detach "$SHA"
+          [[ "$(git rev-parse HEAD)" == "$SHA" ]]
+      - name: Desplegar (actualizar-auto.sh, modo estricto)
+        if: steps.pausa.outputs.pausado != 'true'
+        env:
+          DESPLIEGUE_ESTRICTO: "1"
+        run: |
+          cd "$CLON/deploy"
+          set +e
+          ./actualizar-auto.sh
+          rc=$?
+          set -e
+          if [[ $rc -eq 3 ]]; then
+            echo "::error::Hay partida activa, vuelve a ejecutar el job cuando termine."
+            echo "### Despliegue NO realizado: hay partida activa, vuelve a ejecutar el job cuando termine" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $rc
+      - name: Verificar /salud y reportar lo desplegado
+        if: steps.pausa.outputs.pausado != 'true'
+        run: |
+          cd "$CLON/deploy"
+          puerto="$(grep -E '^JUEGO_PUERTO=' .env | tail -n 1 | cut -d= -f2- | tr -d '\r' || true)"
+          curl -fsS --max-time 10 "http://127.0.0.1:${puerto:-80}/salud" >/dev/null
+          id="$(docker compose -f compose.yaml ps -q juego)"
+          img="$(docker inspect --format '{{.Config.Image}}' "$id")"
+          rev="$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$id" 2>/dev/null || true)"
+          digest="$(docker inspect --format '{{.Image}}' "$id")"
+          {
+            echo "### Desplegado"
+            echo "- Commit de CI: \`$SHA\` (\`$CORTO\`)"
+            echo "- Imagen en ejecución: \`$img\` (\`${digest:0:19}\`)"
+            echo "- Revisión de la imagen: \`${rev:-desconocida}\`"
+            echo "- /salud: OK"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ -n "$rev" && "$rev" != "$SHA" ]]; then
+            echo "::warning::La imagen corre la revisión $rev, no $SHA (:latest ya apunta a un commit más nuevo o más viejo)."
+          fi

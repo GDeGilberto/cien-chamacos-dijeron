@@ -74,16 +74,37 @@ Antes de empezar se niega si `OPS_CLAVE` está vacía o sigue siendo la del ejem
 
 ## Despliegue continuo
 
-Modelo **pull**: GitHub publica la imagen y el homelab la jala. GitHub nunca entra al homelab (sin runner propio, sin SSH, sin secretos en el repo, sin puertos abiertos a internet). Amenazas en [Seguridad, A13](08-seguridad.md).
+Despliegue por **runner self-hosted** instalado en el homelab: GitHub publica la imagen y un runner que corre dentro del homelab (conexión saliente, nunca entrante) actualiza el clon y despliega. GitHub no entra al homelab: sin SSH, sin secretos en el repo, sin puertos abiertos a internet. Como el repo es público, el runner está endurecido (ver [Endurecer el runner](#endurecer-el-runner)). Amenazas en [Seguridad, A13](08-seguridad.md).
 
 ```
 PR -> CI (y "Docker (PR)" si toca Dockerfile/deploy/src) -> squash a main -> CI en main
-   -> "Publicar imagen" -> GHCR (:sha-<corto> y :latest) -> el timer del homelab la detecta -> update.sh
+   -> "Publicar imagen" (job publicar) -> GHCR (:sha-<corto> y :latest)
+   -> job desplegar (runner del homelab) -> git al SHA exacto -> actualizar-auto.sh -> update.sh -> /salud
 ```
 
-1. **PR.** Corre el CI. Si el PR toca `Dockerfile`, `deploy/`, `src/` o dependencias, el workflow `Docker (PR)` construye las dos imágenes sin publicar; así una rotura del Dockerfile se ve antes de fusionar (no es un check requerido).
-2. **Publicar.** Al terminar el CI en `main` con éxito, `.github/workflows/publicar.yml` construye el mismo commit y publica `ghcr.io/gdegilberto/cien-chamacos-dijeron` y `...-migrate` con los tags `sha-<7 caracteres>` y `latest` (linux/amd64), usando solo `GITHUB_TOKEN`. También se puede lanzar a mano (`workflow_dispatch`, solo desde `main`).
-3. **Jalar.** `deploy/actualizar-auto.sh` baja `latest`, compara con la imagen del contenedor y, si hay una nueva **y no hay partidas activas**, corre `update.sh` (respaldo, migrate, arranque, `/salud`). Con partida activa no hace nada y reintenta en el siguiente ciclo. Un `flock` evita ejecuciones solapadas y todo queda en el journal.
+1. **PR.** Corre el CI. Si el PR toca `Dockerfile`, `deploy/`, `src/` o dependencias, el workflow `Docker (PR)` construye las dos imágenes sin publicar; así una rotura del Dockerfile se ve antes de fusionar (no es un check requerido). Ningún job de un PR usa el runner del homelab.
+2. **Publicar.** Al terminar el CI en `main` con éxito, el job `publicar` de `.github/workflows/publicar.yml` construye el mismo commit y publica `ghcr.io/gdegilberto/cien-chamacos-dijeron` y `...-migrate` con los tags `sha-<7 caracteres>` y `latest` (linux/amd64), usando solo `GITHUB_TOKEN`. También se puede lanzar a mano (`workflow_dispatch`, solo desde `main`).
+3. **Desplegar.** El job `desplegar` (`needs: publicar`, `runs-on: [self-hosted, linux, homelab]`, `environment: produccion`, mismas condiciones que `publicar`) hace, en el homelab:
+   - si existe `deploy/.no-actualizar`, se omite con un aviso (así funciona el congelamiento);
+   - `git fetch` y `git checkout --detach` del **SHA exacto** que pasó el CI en `/opt/cien-chamacos` (nunca corre scripts de otra ref);
+   - `deploy/actualizar-auto.sh` con `DESPLIEGUE_ESTRICTO=1`: baja `latest`, compara con el contenedor y, si hay una nueva y no hay partidas activas, corre `update.sh` (respaldo, migrate, arranque, `/salud`);
+   - **con partida activa el job falla** (salida 3) con el mensaje "hay partida activa, vuelve a ejecutar el job cuando termine"; al terminar la partida, usa *Re-run jobs* en la pestaña *Actions*;
+   - verifica `/salud` y deja en el *summary* del job el commit, la imagen y su revisión. Se usa `:latest`, pero queda registrado el SHA (si la revisión de la imagen difiere, avisa).
+   Un solo despliegue a la vez (`concurrency: desplegar`, sin cancelar).
+
+**Alternativa sin runner: timer de systemd.** `deploy/actualizar-auto.sh` también corre solo cada 5 min con el timer de `deploy/systemd/` (o cron), sin modo estricto: con partida activa pospone y reintenta. **No actives el timer y el runner a la vez**: se pisarían (el `flock` evita solapes, pero dos mecanismos hacen difícil saber qué desplegó qué). Elige uno. Instalación del timer:
+
+```bash
+sudo cp deploy/systemd/cien-chamacos-actualizar.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now cien-chamacos-actualizar.timer
+systemctl list-timers cien-chamacos-actualizar.timer
+journalctl -u cien-chamacos-actualizar.service -f      # log
+```
+
+(ajusta `User=` y las rutas de los dos archivos). Prueba manual: `deploy/actualizar-auto.sh`. Con cron: `*/5 * * * * /ruta/deploy/actualizar-auto.sh >> /var/log/cien-chamacos-actualizar.log 2>&1`.
+
+> **Pendiente (no implementado): entorno de pruebas (staging).** Hoy todo `main` con CI verde llega a producción. Una idea es un segundo despliegue (otro puerto o equipo, base de datos aparte) que reciba primero la imagen y se promueva a producción con aprobación en el `environment`. Queda como mejora futura.
 
 ### Primera vez (pasos manuales del dueño)
 
@@ -94,35 +115,73 @@ PR -> CI (y "Docker (PR)" si toca Dockerfile/deploy/src) -> squash a main -> CI 
    MIGRATE_IMAGEN=ghcr.io/gdegilberto/cien-chamacos-dijeron-migrate:latest
    ```
    Sin esas variables el compose sigue construyendo localmente con el Dockerfile.
-3. **Instalar y activar el timer** (ajusta `User=` y las rutas de los dos archivos):
+3. **Clonar el repo** en `/opt/cien-chamacos` con el usuario del runner (`gdegilberto`) y dejar ahí `deploy/.env`.
+4. **Crear el environment `produccion`** en GitHub (*Settings, Environments*), **sin secretos**.
+5. **Instalar el runner** (siguiente sección) y aplicar el endurecimiento.
+
+### Instalar el runner (ZimaOS)
+
+Todo como el usuario sin privilegios `gdegilberto` (no root), que debe estar en el grupo `docker` (`groups` debe listar `docker`; si no: `sudo usermod -aG docker gdegilberto` y volver a entrar).
+
+1. En GitHub, repo `GDeGilberto/cien-chamacos-dijeron`, *Settings, Actions, Runners, New self-hosted runner* (Linux, x64). Copia el **token de registro** (caduca en 1 hora; no lo guardes ni lo pegues en el repo). Las instrucciones de esa página traen la versión y el enlace vigentes.
+2. Descarga y descomprime el runner oficial:
    ```bash
-   sudo cp deploy/systemd/cien-chamacos-actualizar.{service,timer} /etc/systemd/system/
-   sudo systemctl daemon-reload
-   sudo systemctl enable --now cien-chamacos-actualizar.timer
-   systemctl list-timers cien-chamacos-actualizar.timer
-   journalctl -u cien-chamacos-actualizar.service -f      # log
+   mkdir -p ~/actions-runner && cd ~/actions-runner
+   curl -fsSL -o runner.tar.gz -L https://github.com/actions/runner/releases/download/v<VERSION>/actions-runner-linux-x64-<VERSION>.tar.gz
+   # compara el SHA-256 con el que publica la página de la release
+   echo "<SHA256>  runner.tar.gz" | sha256sum -c
+   tar xzf runner.tar.gz && rm runner.tar.gz
    ```
-   Prueba manual: `deploy/actualizar-auto.sh`. Con cron sirve igual: `*/5 * * * * /ruta/deploy/actualizar-auto.sh >> /var/log/cien-chamacos-actualizar.log 2>&1`.
+3. Regístralo **solo en este repo** (nunca a nivel organización) con la etiqueta `homelab`:
+   ```bash
+   ./config.sh --url https://github.com/GDeGilberto/cien-chamacos-dijeron --token <TOKEN> --labels homelab --unattended
+   ```
+4. Instálalo como servicio. Con systemd:
+   ```bash
+   sudo ./svc.sh install gdegilberto
+   sudo ./svc.sh start
+   sudo ./svc.sh status
+   ```
+   **Si ZimaOS no tiene systemd utilizable** (`systemctl` falla o el servicio no sobrevive a reinicios), alternativas:
+   - `@reboot` en el crontab de `gdegilberto`: `@reboot cd ~/actions-runner && nohup ./run.sh >> ~/actions-runner/runner.log 2>&1 &` (y arráncalo la primera vez con ese mismo comando);
+   - o un contenedor del runner con el socket de Docker montado. Evítalo si puedes: montar `docker.sock` equivale a dar root sobre el host, y el modo de arriba es más simple.
+5. **Verifica:** en GitHub, *Settings, Actions, Runners*: debe aparecer `homelab` en estado **Idle** (verde). *Offline* = el servicio no corre (`sudo ./svc.sh status`, o `tail ~/actions-runner/runner.log`); *Active* = está ejecutando un job.
+6. **Desinstalar:** `sudo ./svc.sh stop && sudo ./svc.sh uninstall`, luego `./config.sh remove --token <TOKEN-DE-REMOCION>` (token nuevo en la misma página de GitHub) y borra `~/actions-runner`. Si el equipo ya no existe, quita el runner a mano en *Settings, Actions, Runners*.
+
+### Endurecer el runner
+
+Un runner propio en un repo público es el punto más delicado del despliegue: ejecuta código de los workflows en tu red. Checklist:
+
+1. **Usuario sin privilegios.** El runner corre como `gdegilberto`, nunca como root ni con `sudo` sin contraseña para el servicio. Solo necesita el grupo `docker`; ten presente que ese grupo es casi root, por eso los demás puntos importan.
+2. **Solo `publicar.yml` usa `self-hosted`.** Ningún job de `ci.yml`, `docker-pr.yml` ni de otro workflow puede usarlo. El job `Sin runner propio fuera de publicar` de `ci.yml` falla el CI si otro workflow contiene `self-hosted` o `homelab`. Mantén ese job como check requerido en la protección de `main`.
+3. **Aprobación de PR de forks** (lo aplica el dueño en GitHub): *Settings, Actions, General, Fork pull request workflows from outside collaborators*: **Require approval for all outside collaborators**. Así ningún workflow de un fork corre sin que lo apruebes. Aun así, los PR no usan el runner.
+4. **`environment: produccion` sin secretos.** Nada que robar desde el job. Si luego se quiere, se pueden agregar revisores obligatorios (útil para el staging futuro).
+5. **Runner solo en este repo**, no a nivel organización ni cuenta, para que ningún otro repo pueda dirigir jobs al homelab.
+6. **Condiciones del job `desplegar`:** solo `workflow_run` de un push a `main` del mismo repo o `workflow_dispatch` desde `main`; nunca `pull_request` ni forks; `permissions: contents: read`; sin `pull_request_target`.
+7. **Código exacto.** El job lleva el clon al SHA que pasó el CI y no ejecuta scripts de otra ref.
+8. **Actualizar el runner periódicamente** (cada mes o cuando GitHub publique una versión nueva; si el runner queda muy viejo GitHub deja de asignarle jobs): `sudo ./svc.sh stop`, descomprime la versión nueva sobre `~/actions-runner` y `sudo ./svc.sh start`. Actualiza también ZimaOS y Docker.
+9. **Control de red:** si el router lo permite, que el homelab no pueda iniciar conexiones hacia el resto de tu LAN salvo lo necesario.
+10. **Congelamiento:** `touch /opt/cien-chamacos/deploy/.no-actualizar` pausa también el job (se omite con aviso). Desactivar el runner (`sudo ./svc.sh stop`) también lo detiene.
 
 ### Rollback por tag
 
 Cada commit de `main` deja su imagen `sha-<7 caracteres>` (el SHA corto del commit, visible en la pestaña *Actions* o en `git log`). Para volver a una versión anterior:
 
 ```bash
-sudo systemctl disable --now cien-chamacos-actualizar.timer   # que no la pise con :latest
+touch deploy/.no-actualizar                                    # que ni el runner ni el timer la pisen con :latest
 # en deploy/.env, fija ambas imágenes al mismo tag:
 #   JUEGO_IMAGEN=ghcr.io/gdegilberto/cien-chamacos-dijeron:sha-abc1234
 #   MIGRATE_IMAGEN=ghcr.io/gdegilberto/cien-chamacos-dijeron-migrate:sha-abc1234
-deploy/update.sh                                              # respalda, migra y arranca esa versión
+deploy/update.sh                                              # respalda, migra y arranca esa versión (borra .no-actualizar al volver a latest)
 ```
 
-Las migraciones solo avanzan: si la versión mala trajo una migración, volver a una imagen anterior no la deshace. Restaura también el respaldo previo (ver [Respaldos](#respaldos)). Para volver a seguir `latest`, restaura las dos líneas y reactiva el timer.
+Las migraciones solo avanzan: si la versión mala trajo una migración, volver a una imagen anterior no la deshace. Restaura también el respaldo previo (ver [Respaldos](#respaldos)). Para volver a seguir `latest`, restaura las dos líneas, borra `deploy/.no-actualizar` (y reactiva el timer si ese es tu mecanismo).
 
 ### Cuándo NO actualizar
 
-- **Congelamiento del 22 al 24 de diciembre y durante el evento.** Pausa el timer antes: `sudo systemctl disable --now cien-chamacos-actualizar.timer`. Verifica con `systemctl list-timers`. Se reactiva con `enable --now` después del evento.
-- Pausa rápida sin tocar systemd: `touch deploy/.no-actualizar` (el script sale sin hacer nada; bórralo para reanudar).
-- Con una partida activa el script ya pospone solo, pero el aviso no sustituye al congelamiento: una partida que empiece justo entre la revisión y el `stop` sufre el riesgo de carrera descrito en [Actualizar](#actualizar).
+- **Congelamiento del 22 al 24 de diciembre y durante el evento.** Pausa antes con `touch deploy/.no-actualizar` (en `/opt/cien-chamacos/deploy/`): el job `desplegar` se omite con aviso. Si usas el timer en vez del runner, también `sudo systemctl disable --now cien-chamacos-actualizar.timer` (verifica con `systemctl list-timers`). Se reanuda borrando el archivo (y `enable --now` del timer).
+- Pausa rápida sin tocar systemd: `touch deploy/.no-actualizar` (el script y el job `desplegar` no hacen nada; bórralo para reanudar).
+- Con una partida activa el timer pospone solo y el job `desplegar` falla a propósito (se reejecuta después), pero el aviso no sustituye al congelamiento: una partida que empiece justo entre la revisión y el `stop` sufre el riesgo de carrera descrito en [Actualizar](#actualizar).
 - Fijar `JUEGO_IMAGEN` por digest (`@sha256:`) también detiene el seguimiento automático.
 
 ## Respaldos
