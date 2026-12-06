@@ -101,3 +101,20 @@ jobs:
       - uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  sin-runner-propio:
+    name: Sin runner propio fuera de publicar
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Solo publicar.yml puede usar self-hosted
+        run: |
+          # Repo público: un PR no debe poder ejecutar código en el homelab (docs/08-seguridad.md, A13).
+          malos="$(grep -rlE 'self-hosted|homelab' .github/workflows --include='*.yml' --include='*.yaml' | grep -v '/publicar\.yml$' | grep -vx '.github/workflows/ci.yml' || true)"
+          # ci.yml menciona la palabra en este mismo script; se revisa aparte que no la use en runs-on.
+          if grep -nE 'runs-on:.*(self-hosted|homelab)' .github/workflows/ci.yml; then malos="$malos .github/workflows/ci.yml"; fi
+          if [[ -n "${malos// /}" ]]; then
+            echo "::error::Estos workflows usan runner propio (solo publicar.yml puede): $malos"
+            exit 1
+          fi
