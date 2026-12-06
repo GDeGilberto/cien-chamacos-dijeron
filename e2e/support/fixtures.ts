@@ -150,7 +150,8 @@ export class Juego {
     await this.sincronizar();
     const tablero = this.tablero;
     if (!tablero) return;
-    await tablero.verificarReveladas(this.reveladas());
+    // Solo el cara a cara y la ronda dibujan el tablero de respuestas (el robo y el fin de ronda tienen otras pantallas).
+    if (['CaraACara', 'Control', 'Desempate'].includes(this.staff.comun.fase)) await tablero.verificarReveladas(this.reveladas());
     await tablero.verificarSinFuga(this.ocultas());
     expect(tablero.vigia.fugas, 'vistas del tablero con respuestas sin revelar').toEqual([]);
   }

@@ -53,7 +53,8 @@ export class Staff {
     return this.comandos.includes(c);
   }
 
-  boton(nombre: string | RegExp, exact = true): Locator {
+  boton(nombre: string | RegExp | Locator, exact = true): Locator {
+    if (typeof nombre === 'object' && 'click' in nombre) return nombre;
     return this.page.getByRole('button', { name: nombre, exact: typeof nombre === 'string' ? exact : undefined });
   }
 
@@ -110,7 +111,7 @@ export class Staff {
   }
 
   /** Toca un botón y espera a que el servidor mande una vista nueva al staff (sin UI optimista). */
-  async tocar(nombre: string | RegExp, exact = true) {
+  async tocar(nombre: string | RegExp | Locator, exact = true) {
     const antes = this.vigia.ultima?.seq ?? -1;
     const epoca = this.vigia.ultima?.epoca;
     await this.boton(nombre, exact).click();
@@ -119,6 +120,11 @@ export class Staff {
         message: `vista nueva del staff tras tocar ${nombre}`,
       })
       .toBeGreaterThan(antes);
+  }
+
+  /** Toca un botón que solo cambia la pantalla (por ejemplo, pedir confirmación): no espera una vista del servidor. */
+  async tocarLocal(nombre: string | RegExp | Locator, exact = true) {
+    await this.boton(nombre, exact).click();
   }
 
   /** Toca el botón de una respuesta de la lista (por su número, 1..N). */
