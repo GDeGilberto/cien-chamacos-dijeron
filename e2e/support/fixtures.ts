@@ -104,7 +104,7 @@ export class Juego {
 
   /** En FinRonda: da el banco a ese equipo (con la confirmación de dos toques) y espera al reparto. */
   async confirmarReparto(equipo: 'A' | 'B') {
-    await this.staff.tocar(new RegExp(`^DAR \\d+ A ${equipo === 'A' ? 'TAMALEROS' : 'POZOLERAS'}`));
+    await this.staff.tocarLocal(new RegExp(`^DAR \\d+ A ${equipo === 'A' ? 'TAMALEROS' : 'POZOLERAS'}`));
     await this.staff.tocar('SÍ, DAR PUNTOS');
     await expect.poll(() => this.staff.comando('ConfirmarReparto')).toBe(false);
     await this.verificar();
