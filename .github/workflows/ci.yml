@@ -113,7 +113,7 @@ jobs:
           # Repo público: un PR no debe poder ejecutar código en el homelab (docs/08-seguridad.md, A13).
           malos="$(grep -rlE 'self-hosted|homelab' .github/workflows --include='*.yml' --include='*.yaml' | grep -v '/publicar\.yml$' | grep -vx '.github/workflows/ci.yml' || true)"
           # ci.yml menciona la palabra en este mismo script; se revisa aparte que no la use en runs-on.
-          if grep -nE 'runs-on:.*(self-hosted|homelab)' .github/workflows/ci.yml; then malos="$malos .github/workflows/ci.yml"; fi
+          if grep -nE '^[[:space:]]*runs-on:.*(self-hosted|homelab)' .github/workflows/ci.yml; then malos="$malos .github/workflows/ci.yml"; fi
           if [[ -n "${malos// /}" ]]; then
             echo "::error::Estos workflows usan runner propio (solo publicar.yml puede): $malos"
             exit 1
