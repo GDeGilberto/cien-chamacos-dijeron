@@ -50,6 +50,9 @@ public sealed class FabricaDeJuego : WebApplicationFactory<Program>
 
     public string Carpeta { get; }
 
+    /// <summary>PIN de staff que usa este host (para simular que se cambió entre dos arranques).</summary>
+    public string PinDeStaff { get; init; } = PinStaff;
+
     /// <summary>Cambios extra a los servicios del host (por ejemplo, un espía del servicio de partidas).</summary>
     public Action<IServiceCollection>? ServiciosExtra { get; init; }
 
@@ -61,7 +64,7 @@ public sealed class FabricaDeJuego : WebApplicationFactory<Program>
     {
         builder.UseEnvironment("Pruebas");
         builder.UseSetting("ConnectionStrings:Juego", $"Data Source={ArchivoDb}");
-        builder.UseSetting("Juego:PinStaff", PinStaff);
+        builder.UseSetting("Juego:PinStaff", PinDeStaff);
         builder.UseSetting("Juego:PinPresentador", PinPresentador);
         builder.UseSetting("Juego:OpsClave", ClaveOps);
         builder.UseSetting("Juego:PreguntasCsv", UsarMotorReal
@@ -269,3 +272,4 @@ public sealed class Pantalla : IAsyncDisposable
 
     public ValueTask DisposeAsync() => Conexion.DisposeAsync();
 }
+
