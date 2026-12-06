@@ -189,7 +189,14 @@ export class Tablero {
 
   /** Todo el HTML de la pantalla (texto y atributos), en minúsculas. */
   async html(): Promise<string> {
-    return normal(await this.page.evaluate(() => document.documentElement.outerHTML));
+    // Sin <style> ni <script>: el CSS de la app tiene clases como `.v-celular` que no son contenido de la pantalla.
+    return normal(
+      await this.page.evaluate(() => {
+        const copia = document.documentElement.cloneNode(true) as HTMLElement;
+        copia.querySelectorAll('style, script').forEach((e) => e.remove());
+        return copia.outerHTML;
+      }),
+    );
   }
 
   async contiene(texto: string): Promise<boolean> {

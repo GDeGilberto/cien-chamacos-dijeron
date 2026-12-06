@@ -53,6 +53,19 @@ describe('Tablero en EligeControl (H-02)', () => {
   });
 });
 
+describe('Tablero en el Sorteo (H-04)', () => {
+  it('dice que el staff lanza la moneda (sale del aviso "¡Volado!" del servidor)', async () => {
+    const sim = simuladorEn('sorteo');
+    try {
+      const { el } = await montarPantalla(PantallaTablero, sim);
+      expect((sim.vista('Tablero').payload as VistaTablero).aviso).toContain('¡Volado');
+      expect(el.textContent).toContain(TEXTOS.tablero.sorteo);
+    } finally {
+      sim.cerrar();
+    }
+  });
+});
+
 describe('Aviso de Deshacer en el tablero (H-03, R-DSH-04)', () => {
   it('dice "Se deshizo la última acción" y lo quita a los 3 s', async () => {
     const sim = simuladorEn(ESCENAS['ronda']);

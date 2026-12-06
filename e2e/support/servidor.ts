@@ -41,6 +41,11 @@ export class Servidor {
     return `http://127.0.0.1:${this.puerto}`;
   }
 
+  /** El texto del CSV propio, si la prueba pidio uno. */
+  get csvTexto() {
+    return this.opciones.csvTexto;
+  }
+
   get log() {
     return this.registro;
   }
