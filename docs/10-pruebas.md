@@ -80,3 +80,24 @@ Usan la [partida de ejemplo](03-reglas-del-juego.md#3-partida-de-ejemplo): Los T
 | E2E-NAV-20 | **Modo manual:** una ronda completa sin relojes automáticos | Modo manual (sin ID, ver D-17) | No aparece ningún reloj ni aviso; el resto funciona igual |
 
 Los E2E-NAV-14 y 15 también se repiten a mano en el hardware real durante el ensayo.
+
+### Cómo correr los E2E-NAV en local
+
+Las pruebas viven en `e2e/` (Playwright). Usan el servidor .NET real, SQLite temporal, SignalR, el motor real y las pantallas Angular reales, sin simulador. Cada prueba arranca su propio servidor en un puerto libre, con los PIN de prueba (staff 4242, presentador 2468) y `deploy/preguntas-ejemplo.csv`.
+
+```powershell
+# Windows: .NET instalado por usuario
+$env:Path="$env:LOCALAPPDATA\Microsoft\dotnet;$env:Path"; $env:DOTNET_NOLOGO="1"
+cd e2e
+npm ci
+npx playwright test            # compila web, publica la API y corre todo (usa el Chrome instalado)
+npx playwright test e2e-nav-10 # un solo escenario
+npm run report                 # abre el reporte HTML
+```
+
+- `E2E_REUSAR_WEB=1` reutiliza `web/dist` si ya existe (ahorra la compilación al desarrollar pruebas).
+- `E2E_NAVEGADOR=chromium` usa el Chromium de Playwright (`npx playwright install chromium`) en vez del Chrome instalado; es lo que hace el CI.
+- Los nombres de archivo son `e2e/tests/e2e-nav-NN-*.spec.ts` y los de prueba `E2E_NAV_NN_...`. Los escenarios 11 (empate) y 19 (preguntas agotadas) aún no tienen prueba.
+- Los bugs de producto que las pruebas encontraron están en `e2e/HALLAZGOS.md`; sus pruebas están marcadas con `test.fixme`.
+- El job `e2e` de `.github/workflows/ci.yml` corre lo mismo en `ubuntu-latest` y sube `playwright-report` y `test-results` (capturas, trazas y log del servidor de las pruebas que fallan) como artefacto.
+- Escenarios extra: E2E-NAV-21 revisa que el tablero a 1280x720 y 1920x1080 no tenga recortes.
