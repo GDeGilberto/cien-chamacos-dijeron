@@ -65,10 +65,10 @@ export class Juego {
 
   /** Staff + tablero + presentador, con la partida de ejemplo ya creada y en la pantalla "lista para empezar". */
   async prepararPartida(
-    opciones: { presentador?: boolean; a?: EquipoNuevo; b?: EquipoNuevo; multiplicadores?: number[]; staffCortable?: boolean } = {},
+    opciones: { presentador?: boolean; a?: EquipoNuevo; b?: EquipoNuevo; multiplicadores?: number[]; staffCortable?: boolean; viewportTablero?: { width: number; height: number } } = {},
   ) {
     await this.abrirStaff(true, { cortable: opciones.staffCortable });
-    await this.abrirTablero();
+    await this.abrirTablero(opciones.viewportTablero);
     if (opciones.presentador !== false) await this.abrirPresentador();
     await this.staff.crearPartida(opciones.a ?? LOS_TAMALEROS, opciones.b ?? LAS_POZOLERAS, opciones.multiplicadores);
     await this.sincronizar();
