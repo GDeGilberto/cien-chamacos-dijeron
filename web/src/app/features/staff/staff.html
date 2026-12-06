@@ -8,6 +8,18 @@
   }
 </header>
 
+@if (c?.modoManual) {
+  <div class="manual" role="status">
+    <div>
+      <p class="c-rotulo">{{ t.manualActivoTitulo }}</p>
+      <p class="c-nota">{{ t.manualActivoDetalle }}</p>
+    </div>
+    @if (a.puede('CambiarModoManual')) {
+      <button type="button" class="quitar c-rotulo" [disabled]="a.deshabilitado('CambiarModoManual')" (click)="a.alternarManual()">{{ t.quitarManual }}</button>
+    }
+  </div>
+}
+
 @if (conexion.reconectando()) {
   <app-aviso class="flotante" [aviso]="{ tipo: 'Reconectando', titulo: tc.reconectando, detalle: tc.reconectandoDetalle }" />
 } @else if (conexion.aviso(); as aviso) {
@@ -41,6 +53,11 @@
           <p class="c-cuerpo">{{ c!.b.jugadorEnTurno }}</p>
         </div>
       </div>
+      @if (a.puede('CambiarModoManual') && !c!.modoManual) {
+        <button type="button" class="activar-manual c-cuerpo" role="switch" aria-checked="false" [disabled]="a.deshabilitado('CambiarModoManual')" (click)="a.alternarManual()">
+          {{ t.modoManual }}
+        </button>
+      }
       @if (a.puede('EmpezarPartida')) {
         <app-boton-staff
           tipo="siguiente"

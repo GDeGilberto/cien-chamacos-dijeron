@@ -70,3 +70,36 @@ describe('PantallaStaff', () => {
     sim.cerrar();
   });
 });
+
+describe('PantallaStaff en modo manual (R-GEN-04)', () => {
+  it('sin modo manual no hay indicador; en la lista hay un interruptor para activarlo', async () => {
+    const { el, f, sim } = await montar(0);
+    expect(el.querySelector('.manual')).toBeNull();
+    const activar = el.querySelector<HTMLButtonElement>('.activar-manual')!;
+    expect(activar.getAttribute('role')).toBe('switch');
+    activar.click();
+    await vi.waitFor(() => {
+      f.detectChanges();
+      expect(el.querySelector('.manual')).not.toBeNull();
+    });
+    expect(el.querySelector('.manual')!.textContent).toContain(t.manualActivoTitulo);
+    expect(el.querySelector('.activar-manual')).toBeNull();
+    sim.cerrar();
+  });
+
+  it('con modo manual muestra el indicador, permite quitarlo y oculta "dar más tiempo"', async () => {
+    const { el, f, sim } = await montar(7);
+    await sim.enviar({ tipo: 'CambiarModoManual', commandId: 'm1', turnoId: sim.estadoActual!.turnoId, payload: { activo: true } });
+    await vi.waitFor(() => {
+      f.detectChanges();
+      expect(el.querySelector('.manual')).not.toBeNull();
+    });
+    expect(el.textContent).not.toContain(t.darMasTiempo);
+    el.querySelector<HTMLButtonElement>('.quitar')!.click();
+    await vi.waitFor(() => {
+      f.detectChanges();
+      expect(el.querySelector('.manual')).toBeNull();
+    });
+    sim.cerrar();
+  });
+});

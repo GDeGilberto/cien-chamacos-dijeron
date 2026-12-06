@@ -26,7 +26,7 @@ export class HojaAcciones {
   protected readonly motivoAjuste = signal('');
   protected readonly ajusteValido = computed(() => !!this.puntosAjuste() && !!this.motivoAjuste().trim());
   /** Lo dice la vista (`comun.modoManual`): la pantalla no lleva su propio estado. */
-  protected readonly modoManual = computed(() => this.a.comun()?.modoManual ?? false);
+  protected readonly modoManual = this.a.modoManual;
 
   protected cerrar() {
     this.vista.set('menu');
@@ -39,7 +39,7 @@ export class HojaAcciones {
   }
 
   protected alternarManual() {
-    void this.a.enviar('CambiarModoManual', { activo: !this.modoManual() });
+    void this.a.alternarManual();
   }
 
   protected ajustar() {

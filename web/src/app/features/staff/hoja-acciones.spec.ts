@@ -60,4 +60,13 @@ describe('Hoja de más acciones (P-STF-20/21)', () => {
       sim.cerrar();
     }
   });
+
+  it('explica el modo manual en la hoja', async () => {
+    const { sim, hoja } = await abrirHoja(ESCENAS['ronda']);
+    try {
+      expect(hoja()!.textContent).toContain(t.modoManualAyuda);
+    } finally {
+      sim.cerrar();
+    }
+  });
 });

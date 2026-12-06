@@ -13,6 +13,7 @@
             <button type="button" class="opcion c-cuerpo-grande" role="switch" [attr.aria-checked]="modoManual()" [disabled]="a.deshabilitado('CambiarModoManual')" (click)="alternarManual()">
               {{ t.modoManual }} <span class="interruptor" [class.on]="modoManual()" aria-hidden="true"></span>
             </button>
+            <p class="c-nota ayuda">{{ t.modoManualAyuda }}</p>
           </li>
         }
         @if (a.puede('Pausar')) {

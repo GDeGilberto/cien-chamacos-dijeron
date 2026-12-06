@@ -26,7 +26,7 @@ import { Reloj } from '../../../shared/ui/reloj';
         <p class="cifra">{{ comun().banco }}</p>
       </div>
       <div class="reloj">
-        @if (comun().reloj; as r) {
+        @if (!comun().modoManual && comun().reloj; as r) {
           <app-reloj [reloj]="r" variante="banner" />
         } @else {
           <span>{{ sinReloj }}</span>

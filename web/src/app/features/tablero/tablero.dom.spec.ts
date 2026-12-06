@@ -72,3 +72,39 @@ describe('Aviso de Deshacer en el tablero (H-03, R-DSH-04)', () => {
     }
   });
 });
+
+describe('Pantalla Reglas del tablero (D-28)', () => {
+  it('muestra el título, las cuatro reglas clave y los equipos', async () => {
+    const sim = simuladorEn(ESCENAS['reglas']);
+    try {
+      const { el } = await montarPantalla(PantallaTablero, sim);
+      const texto = el.textContent ?? '';
+      expect(texto).toContain(TEXTOS.tablero.reglasTitulo);
+      for (const r of TEXTOS.tablero.reglas) {
+        expect(texto).toContain(r.titulo);
+        expect(texto).toContain(r.texto);
+      }
+      expect(el.querySelectorAll('app-reglas-tablero li').length).toBe(TEXTOS.tablero.reglas.length);
+    } finally {
+      sim.cerrar();
+    }
+  });
+});
+
+describe('Tablero en modo manual (R-GEN-04)', () => {
+  for (const escena of [ESCENAS['responde'], ESCENAS['control'], ESCENAS['ronda'], ESCENAS['robo']]) {
+    it(`escena ${escena}: no muestra ningún reloj`, async () => {
+      const sim = simuladorEn(escena);
+      try {
+        const turnoId = (sim.vista('Staff').payload as VistaStaff).comun.turnoId;
+        expect((await sim.enviar({ tipo: 'CambiarModoManual', commandId: 'm1', turnoId, payload: { activo: true } })).aceptado).toBe(true);
+        const { f, el } = await montarPantalla(PantallaTablero, sim);
+        f.detectChanges();
+        expect((sim.vista('Tablero').payload as VistaTablero).comun.modoManual).toBe(true);
+        expect(el.querySelector('app-reloj, [role="timer"]')).toBeNull();
+      } finally {
+        sim.cerrar();
+      }
+    });
+  }
+});

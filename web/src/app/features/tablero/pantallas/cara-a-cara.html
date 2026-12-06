@@ -53,7 +53,7 @@
 @if (banner(); as b) {
   <div class="banner" [class.exito]="b.exito" role="status">
     <span>{{ b.texto }}</span>
-    @if (b.reloj && comun().reloj; as reloj) {
+    @if (b.reloj && !comun().modoManual && comun().reloj; as reloj) {
       <app-reloj [reloj]="reloj" variante="banner" />
     }
   </div>
