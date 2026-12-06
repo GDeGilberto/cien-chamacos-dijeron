@@ -16,6 +16,6 @@ export function vigilarPermiso(rol: 'Staff' | 'Presentador') {
     sesion.olvidar(rol);
     const ruta = rol === 'Staff' ? '/staff' : '/presentador';
     // Misma URL: se pasa por "/" para que el canMatch vuelva a decidir (ahora sin sesión: PIN).
-    void router.navigateByUrl('/', { skipLocationChange: true }).then(() => router.navigateByUrl(ruta));
+    void router.navigateByUrl(ruta, { onSameUrlNavigation: 'reload' });
   });
 }

@@ -37,8 +37,7 @@ test.describe('E2E-NAV-01 preparación (R-PRE-03, R-PRG-01, R-PRG-02)', () => {
     expect(r.status()).toBe(401);
   });
 
-  // HALLAZGO H-01: tras el PIN correcto la pantalla se queda en el PIN hasta recargar (navigateByUrl a la misma URL).
-  test.fixme('E2E_NAV_01_al_poner_el_pin_correcto_la_pantalla_pasa_sola_a_la_del_staff', async ({ juego }) => {
+  test('E2E_NAV_01_al_poner_el_pin_correcto_la_pantalla_pasa_sola_a_la_del_staff', async ({ juego }) => {
     const staff = await juego.abrirStaff(false);
     await staff.page.goto('/staff');
     await staff.teclearPin(PIN_STAFF);

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, OnInit, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, OnInit, signal, untracked } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { ConexionJuego } from '../../core/conexion-juego';
 import { Equipo, VistaTablero } from '../../core/contratos';
@@ -37,12 +37,14 @@ export type PantallaDeTablero =
 const INICIO_RONDA_MS = 4000;
 const CONTROL_MS = 3000;
 const X_MS = 2200;
+/** R-DSH-04: el aviso de Deshacer dura 3 s. */
+const DESHACER_MS = 3000;
 
 /**
  * Avisos de la vista del tablero que ya cuenta la pantalla misma (fase, pausa, robo, ganador):
  * no se repiten en el letrero de abajo. Se muestran los anuncios ("¡Otra vez!", "Se deshizo…").
  */
-const AVISOS_YA_EN_PANTALLA = ['Pausa', 'Responde', '¡Robo', '¡Volado', 'Un momento', '¡Ganan', 'Partida terminada', 'EL STAFF ELIGE'];
+const AVISOS_YA_EN_PANTALLA = ['Pausa', 'Responde', '¡Robo', '¡Volado', 'Un momento', '¡Ganan', 'Partida terminada'];
 
 export function avisoParaLetrero(texto: string | null): string | null {
   if (!texto) return null;
@@ -113,7 +115,13 @@ export class PantallaTablero implements OnInit {
   protected readonly t = TEXTOS.tablero;
 
   protected readonly vista = computed(() => this.conexion.vista<'Tablero'>());
-  protected readonly letrero = computed(() => avisoParaLetrero(this.vista()?.aviso ?? null));
+  /** Vista cuyo "Se deshizo…" ya cumplió sus 3 s (R-DSH-04): el servidor lo conserva hasta la siguiente acción. */
+  private readonly deshacerVencido = signal<VistaTablero | null>(null);
+  protected readonly letrero = computed(() => {
+    const v = this.vista();
+    const texto = avisoParaLetrero(v?.aviso ?? null);
+    return texto === this.t.seDeshizo && this.deshacerVencido() === v ? null : texto;
+  });
   protected readonly pantalla = computed(() => pantallaPara(this.vista(), this.seguidor.partidaId() === ''));
 
   /** Transiciones que la vista no trae como fase (P-TAB-07, P-TAB-13, P-TAB-16). */
@@ -131,6 +139,16 @@ export class PantallaTablero implements OnInit {
       clearTimeout(temporizadores[clave]);
       temporizadores[clave] = setTimeout(quitar, ms);
     };
+    inject(DestroyRef).onDestroy(() => Object.values(temporizadores).forEach((t) => clearTimeout(t)));
+    // Cada vista nueva con "Se deshizo…" (otro Deshacer, o la misma tras reconectar) vuelve a contar 3 s.
+    effect(() => {
+      const v = this.vista();
+      if (v?.aviso !== this.t.seDeshizo) return;
+      untracked(() => {
+        clearTimeout(temporizadores['deshacer']);
+        temporizadores['deshacer'] = setTimeout(() => this.deshacerVencido.set(v), DESHACER_MS);
+      });
+    });
     effect(() => {
       const v = this.vista();
       untracked(() => {

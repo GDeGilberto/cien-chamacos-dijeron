@@ -1,11 +1,20 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { CasillaVista, Equipo, VistaTablero } from '../../../core/contratos';
+import { CasillaVista, Equipo, VistaComun, VistaTablero } from '../../../core/contratos';
 import { TEXTOS } from '../../../core/textos';
 import { Casilla } from '../../../shared/ui/casilla';
 import { etiquetaDeCiclo } from '../../../shared/ui/intentos';
 import { Foquitos } from '../../../shared/ui/foquitos';
 import { PildoraRonda } from '../../../shared/ui/pildora-ronda';
 import { Reloj } from '../../../shared/ui/reloj';
+
+/**
+ * Paso EligeControl (R-CAC-09). La vista del tablero no trae el paso: es el único momento del cara a cara
+ * en que no hay ni capitanes al frente ni quién ganó el botón (el servidor los quita en EligeControl y Sorteo,
+ * y el Sorteo solo ocurre en el Desempate).
+ */
+export function staffEligeControl(c: VistaComun): boolean {
+  return c.fase === 'CaraACara' && !c.primeroEnCara && !c.a.jugadorEnTurno && !c.b.jugadorEnTurno;
+}
 
 /**
  * P-TAB-08 a P-TAB-13: cara a cara (y el duelo del desempate).
@@ -43,6 +52,7 @@ export class CaraACaraTablero {
     const c = this.comun();
     const ganado = this.controlGanado();
     if (ganado) return { texto: this.t.seQuedanControl(this.nombre(ganado).toUpperCase()), reloj: false, exito: true };
+    if (staffEligeControl(c)) return { texto: this.t.eligeControl, reloj: false, exito: false };
     if (!c.primeroEnCara) return null;
     const reveladas = this.vista().casillas.filter((x) => x.revelada);
     const primero = c.primeroEnCara;

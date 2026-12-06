@@ -40,9 +40,7 @@ test.describe('E2E-NAV-12 deshacer (R-DSH-01 a 04)', () => {
     await hub.cerrar();
   });
 
-  // HALLAZGO H-03: el letrero "Se deshizo la última acción" no se quita a los 3 s en el tablero: la vista del servidor
-  // conserva `aviso` (Anuncio) hasta la siguiente acción y el tablero lo pinta mientras exista.
-  test.fixme('E2E_NAV_12_el_aviso_de_deshacer_desaparece_a_los_3_s_en_el_tablero', async ({ juego }) => {
+  test('E2E_NAV_12_el_aviso_de_deshacer_desaparece_a_los_3_s_en_el_tablero', async ({ juego }) => {
     await juego.prepararPartida({ presentador: false });
     await juego.empezar();
     await juego.marcarPrimero('A');

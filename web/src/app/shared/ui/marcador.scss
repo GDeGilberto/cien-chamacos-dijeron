@@ -46,7 +46,8 @@
   opacity: 1;
 }
 :host(.v-tablero) .nombre {
-  font: 400 44px/1.15 var(--fuente-titulo);
+  /* 1.35: la fuente de títulos mide ~1.32em con acentos y colas; con menos, overflow:hidden las recorta. */
+  font: 400 44px/1.35 var(--fuente-titulo);
 }
 :host(.v-tablero) .estado {
   padding: 2px 18px;
@@ -81,7 +82,7 @@
   text-transform: uppercase;
 }
 :host(.v-presentador) .nombre {
-  font: 400 18px/1.2 var(--fuente-titulo);
+  font: 400 18px/1.35 var(--fuente-titulo);
   letter-spacing: 0;
 }
 :host(.v-celular) .puntos,

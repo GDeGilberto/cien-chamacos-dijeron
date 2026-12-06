@@ -56,7 +56,8 @@ export class PantallaPin implements AfterViewInit {
     const r = await this.sesion.entrar(this.rol(), this.digitos());
     this.enviando.set(false);
     if (r === 'ok') {
-      await this.router.navigateByUrl(this.rol() === 'Staff' ? '/staff' : '/presentador');
+      // Es la misma URL: sin 'reload' Angular la ignora y canMatch no se vuelve a evaluar (H-01).
+      await this.router.navigateByUrl(this.rol() === 'Staff' ? '/staff' : '/presentador', { onSameUrlNavigation: 'reload' });
       return;
     }
     this.digitos.set('');
