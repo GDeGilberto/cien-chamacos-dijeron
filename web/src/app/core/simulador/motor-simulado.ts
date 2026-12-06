@@ -81,6 +81,8 @@ export interface EstadoSim {
   version: number;
   ultimaAccion: string | null;
   aviso: string | null;
+  /** Como `EstadoPartida.Anuncio`: "¡Otra vez!" o "Se deshizo: …"; dura hasta la siguiente acción. */
+  anuncio: string | null;
   anterior: EstadoSim | null;
 }
 
@@ -139,6 +141,7 @@ export function crearEstado(partidaId: string, nueva: PartidaNueva, preguntas = 
     ganador: null,
     modoManual: false,
     reparto: null,
+    anuncio: null,
     turnoId: 1,
     version: 0,
     ultimaAccion: null,
@@ -357,6 +360,8 @@ export function decidir(estado: EstadoSim, sobre: SobreComando, ahora: number): 
     const conservaDeshacer = tipo === 'Pausar' || tipo === 'Reanudar' || tipo === 'CambiarModoManual';
     e.anterior = conservaDeshacer ? estado.anterior : NO_DESHACIBLES.includes(tipo) ? null : estado;
   }
+  e.anuncio =
+    tipo === 'Deshacer' ? `${PREFIJO_DESHACER}: ${estado.ultimaAccion ?? 'la última acción'}` : tipo === 'OtraVez' ? '¡Otra vez!' : null;
   e.version = estado.version + 1;
   if (!['Pausar', 'Reanudar', 'CambiarModoManual'].includes(tipo)) e.turnoId = estado.turnoId + 1;
   return { estado: e, resultado: aceptado(e.version), avisoDeshacer };
@@ -386,6 +391,7 @@ export function vencerReloj(estado: EstadoSim, generacion: number): EstadoSim | 
   if (!r || r.vencido || r.generacion !== generacion || estado.pausa) return null;
   const e: EstadoSim = structuredClone({ ...estado, anterior: null });
   e.reloj = { ...r, vencido: true };
+  e.anuncio = null;
   const equipo =
     e.fase === 'Robo' ? rival(e.enControl!) : e.fase === 'Control' ? e.enControl : respondeEnCara(e);
   const quien = equipo ? (jugadorEnTurno(e, equipo) ?? e.equipos[equipo].nombre) : 'Nadie';
@@ -401,6 +407,7 @@ export function vencerReloj(estado: EstadoSim, generacion: number): EstadoSim | 
 export function pausaDelSistema(estado: EstadoSim, ahora: number, tipo: TipoPausa = 'Sistema'): EstadoSim {
   const e: EstadoSim = structuredClone({ ...estado, anterior: estado.anterior });
   e.pausa = tipo;
+  e.anuncio = null;
   congelarReloj(e, ahora);
   e.version += 1;
   return e;
@@ -722,9 +729,32 @@ function preguntaVista(e: EstadoSim, paraTablero: boolean) {
   return { categoria: q.categoria, texto: q.texto };
 }
 
+const PREFIJO_DESHACER = 'Se deshizo';
+
+/** Igual que `Proyector.AvisoTablero` del servidor. En EligeControl no hay aviso: el tablero lo deduce de la vista. */
+function avisoTablero(e: EstadoSim): string | null {
+  if (e.anuncio) return e.anuncio.startsWith(PREFIJO_DESHACER) ? 'Se deshizo la última acción' : e.anuncio;
+  if (e.pausa) return e.pausa === 'Sistema' ? 'Pausa: esperando al staff' : e.pausa === 'Recuperada' ? 'Pausa: en un momento seguimos' : 'Pausa';
+  switch (e.fase) {
+    case 'Robo':
+      return '¡Robo!';
+    case 'Control':
+      return e.enControl ? `Responde: ${jugadorEnTurno(e, e.enControl) ?? e.equipos[e.enControl].nombre}` : null;
+    case 'Desempate':
+      return e.cara?.paso === 'Sorteo' ? '¡Volado!' : null;
+    case 'PreguntasAgotadas':
+      return 'Un momento…';
+    case 'Terminada':
+      return e.ganador ? `¡Ganan ${e.equipos[e.ganador].nombre}!` : null;
+    case 'Abandonada':
+      return 'Partida terminada';
+    default:
+      return null;
+  }
+}
+
 export function vistaTablero(e: EstadoSim): VistaTablero {
-  // Como el servidor: en EligeControl no hay aviso; el tablero lo deduce de la vista (sin capitanes al frente).
-  return { comun: vistaComun(e), pregunta: preguntaVista(e, true), casillas: casillas(e, true), aviso: null };
+  return { comun: vistaComun(e), pregunta: preguntaVista(e, true), casillas: casillas(e, true), aviso: avisoTablero(e) };
 }
 
 export function vistaStaff(e: EstadoSim): VistaStaff {
