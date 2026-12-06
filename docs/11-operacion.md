@@ -87,10 +87,19 @@ curl -X POST -H "X-Ops-Clave: $OPS_CLAVE" http://127.0.0.1:$JUEGO_PUERTO/ops/res
 | Ruta | Para qué |
 |---|---|
 | `GET /salud` | `{"estado":"ok"}` si el proceso responde. Sin clave |
+| `dotnet CienChamacos.Api.dll --healthcheck` | Subcomando sin servidor: hace `GET /salud` por loopback (puerto de `ASPNETCORE_HTTP_PORTS`/`ASPNETCORE_URLS`, 8080 por defecto) y sale con `0` si responde 200, `1` si no. Lo usa el `HEALTHCHECK` |
 | `GET /ops/estado` | `{"partidasActivas":[...]}`. Header `X-Ops-Clave` |
 | `POST /ops/respaldo` | `{"archivo": ...}`. Header `X-Ops-Clave` |
 
 Sin la clave (o si `OPS_CLAVE` está vacía) responden `401`.
+
+### Healthcheck del contenedor
+
+La imagen no trae `curl`, por eso el `HEALTHCHECK` del `Dockerfile` y el `healthcheck` de `deploy/compose.yaml` ejecutan la propia app (cada 30 s, 6 s de espera, 3 fallos para marcarlo `unhealthy`, 30 s de arranque). Ver el estado con `docker compose -f deploy/compose.yaml ps` o `docker inspect --format '{{.State.Health.Status}}' <contenedor>`. Docker solo lo marca; para que reinicie un contenedor `unhealthy` hace falta un autoheal aparte, y `restart: unless-stopped` solo cubre procesos que terminan.
+
+### Cambiar un PIN
+
+Edita `PIN_STAFF` o `PIN_PRESENTADOR` en `deploy/.env` y `docker compose -f deploy/compose.yaml up -d juego`. Las sesiones abiertas de ese rol dejan de valer y piden el PIN nuevo (M8). Con un reinicio sin cambiar el PIN, la sesión sigue valiendo.
 
 ## Si algo falla durante el evento
 
@@ -99,6 +108,7 @@ Sin la clave (o si `OPS_CLAVE` está vacía) responden `401`.
 | El contenedor se reinició | La partida vuelve sola en **pausa recuperada** en segundos; el staff toca "Reanudar" |
 | El staff perdió la conexión más de 10 s | Pausa automática (R-PAU-04); al volver, "Reanudar" |
 | `update.sh` dice que hay partidas activas | Termina la partida desde el celular del staff, o espera a que acabe |
+| `429` al meter el PIN aunque sea el correcto | Se agotó el límite del rol (30 fallos en 10 minutos entre todas las IP, M2). Espera `Retry-After` (hasta 10 min) |
 | Log del contenedor: "No hay PIN de staff" | Falta `PIN_STAFF` en `deploy/.env`; corrígelo y `docker compose -f deploy/compose.yaml up -d juego` |
 | Log: "línea N ... se descarta" | Corrige esa línea de `data/preguntas.csv`; se relee al crear la siguiente partida |
 

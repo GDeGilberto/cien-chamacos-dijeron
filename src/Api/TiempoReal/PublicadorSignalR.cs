@@ -19,7 +19,7 @@ internal sealed class PublicadorSignalR(IHubContext<HubDeJuego> hub, IProyector 
     private static readonly Rol[] Pantallas = [Rol.Tablero, Rol.Staff, Rol.Presentador];
 
     private readonly Lock _candado = new();
-    private readonly Dictionary<(string Partida, Rol Rol), SobreVista> _ultimas = [];
+    private readonly Dictionary<(string Partida, Rol Rol), (SobreVista Sobre, long Version)> _ultimas = [];
 
     public static string Grupo(string partidaId, Rol rol) => $"{partidaId}:{rol}";
 
@@ -49,7 +49,7 @@ internal sealed class PublicadorSignalR(IHubContext<HubDeJuego> hub, IProyector 
         {
             if (_ultimas.TryGetValue((partidaId, rol), out var ultima))
             {
-                return ultima;
+                return ultima.Sobre;
             }
         }
 
@@ -102,21 +102,33 @@ internal sealed class PublicadorSignalR(IHubContext<HubDeJuego> hub, IProyector 
         return nodo;
     }
 
-    private SobreVista? Actualizar(string partidaId, Rol rol, EstadoPartida estado)
+    /// <summary>Guarda la vista del estado si es nueva y distinta; null si no cambió o si el estado es más viejo que el ya guardado (M7).</summary>
+    internal SobreVista? Actualizar(string partidaId, Rol rol, EstadoPartida estado)
     {
         var payload = Proyectar(rol, estado);
 
         lock (_candado)
         {
-            _ultimas.TryGetValue((partidaId, rol), out var ultima);
-            if (ultima is not null && JsonNode.DeepEquals(SinHora(ultima.Payload), SinHora(payload)))
+            var hay = _ultimas.TryGetValue((partidaId, rol), out var ultima);
+            // M7: un estado más viejo que el ya publicado (lo leyó un Unirse antes de que el actor publicara) no
+            // puede reemplazar la vista guardada ni ganar un seq mayor.
+            if (hay && estado.Version < ultima.Version)
             {
                 return null;
             }
 
-            var sobre = new SobreVista(rol.ToString(), Epoca, (ultima?.Seq ?? 0) + 1, payload);
-            _ultimas[(partidaId, rol)] = sobre;
+            if (hay && JsonNode.DeepEquals(SinHora(ultima.Sobre.Payload), SinHora(payload)))
+            {
+                // Misma vista: se recuerda la versión más nueva para seguir descartando estados viejos.
+                _ultimas[(partidaId, rol)] = (ultima.Sobre, estado.Version);
+                return null;
+            }
+
+            var sobre = new SobreVista(rol.ToString(), Epoca, (hay ? ultima.Sobre.Seq : 0) + 1, payload);
+            _ultimas[(partidaId, rol)] = (sobre, estado.Version);
             return sobre;
         }
     }
 }
+
+

@@ -1,15 +1,17 @@
 namespace CienChamacos.Api.Sesion;
 
 /// <summary>
-/// Rate limit del PIN (A3, docs/06-contratos.md): 5 fallos en 1 minuto desde la misma IP y el siguiente intento
-/// devuelve 429 hasta que el fallo más viejo salga de la ventana.
+/// Rate limit del PIN (A3, docs/06-contratos.md): por defecto 5 fallos en 1 minuto desde la misma clave y el siguiente
+/// intento devuelve 429 hasta que el fallo más viejo salga de la ventana. Se usa por IP y, con otros valores, por rol (M2).
 /// <para>Cada intento aparta un lugar con <see cref="IntentarConsumir"/> (revisar y apartar bajo el mismo lock), así
 /// varios intentos en paralelo no pueden pasar del límite. Si el PIN resulta correcto, <see cref="Devolver"/> libera ese lugar.</para>
 /// </summary>
-internal sealed class LimitadorDePin(TimeProvider tiempo)
+internal sealed class LimitadorDePin(TimeProvider tiempo, int fallosPermitidos = LimitadorDePin.FallosPorIp, TimeSpan? ventana = null)
 {
-    public const int FallosPermitidos = 5;
-    public static readonly TimeSpan Ventana = TimeSpan.FromMinutes(1);
+    public const int FallosPorIp = 5;
+    public static readonly TimeSpan VentanaPorIp = TimeSpan.FromMinutes(1);
+
+    private readonly TimeSpan _ventana = ventana ?? VentanaPorIp;
 
     private const int LimpiarDesde = 1024;
 
@@ -40,9 +42,9 @@ internal sealed class LimitadorDePin(TimeProvider tiempo)
                 _intentos[clave] = lista;
             }
 
-            if (Purgar(lista, ahora) >= FallosPermitidos)
+            if (Purgar(lista, ahora) >= fallosPermitidos)
             {
-                reintentarEn = lista[0] + Ventana - ahora;
+                reintentarEn = lista[0] + _ventana - ahora;
                 return null;
             }
 
@@ -63,9 +65,24 @@ internal sealed class LimitadorDePin(TimeProvider tiempo)
         }
     }
 
-    private static int Purgar(List<DateTimeOffset> lista, DateTimeOffset ahora)
+    private int Purgar(List<DateTimeOffset> lista, DateTimeOffset ahora)
     {
-        lista.RemoveAll(t => ahora - t >= Ventana);
+        lista.RemoveAll(t => ahora - t >= _ventana);
         return lista.Count;
     }
 }
+
+/// <summary>
+/// Los dos límites del PIN (A3): por IP (5 fallos/minuto) y global por rol (M2: 30 fallos/10 minutos sumando todas
+/// las IP, para que quien tenga muchas direcciones no multiplique sus intentos contra un PIN de 4 dígitos).
+/// </summary>
+internal sealed class LimitesDePin(TimeProvider tiempo)
+{
+    public const int FallosPorRol = 30;
+    public static readonly TimeSpan VentanaPorRol = TimeSpan.FromMinutes(10);
+
+    public LimitadorDePin PorIp { get; } = new(tiempo);
+
+    public LimitadorDePin PorRol { get; } = new(tiempo, FallosPorRol, VentanaPorRol);
+}
+

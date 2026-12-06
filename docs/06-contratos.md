@@ -12,7 +12,7 @@ Versión Navidad. Los tipos viven en C# (`src/Domain/Comandos.cs`, `src/Domain/V
 
 | Método | Ruta | Cuerpo | Respuesta |
 |---|---|---|---|
-| `POST` | `/api/sesion` | `{ rol: "Staff" \| "Presentador", pin: "1234" }` | `204` + cookie `cc_sesion` (HttpOnly, SameSite=Strict). `401` si el PIN es incorrecto. `429` tras 5 fallos en 1 minuto |
+| `POST` | `/api/sesion` | `{ rol: "Staff" \| "Presentador", pin: "1234" }` | `204` + cookie `cc_sesion` (HttpOnly, SameSite=Strict). `401` si el PIN es incorrecto. `429` (con `Retry-After`) tras 5 fallos en 1 minuto desde la misma IP, o tras 30 fallos en 10 minutos entre todas las IP para ese rol. Una cookie emitida con un PIN anterior deja de valer (`401`) |
 | `DELETE` | `/api/sesion` | — | `204` |
 | `GET` | `/api/partida/actual` | — | `{ partidaId }` o `404` |
 | `POST` | `/api/partidas` | `{ equipoA: { nombre, integrantes[] }, equipoB: {…}, multiplicadores?: number[] }` | `201 { partidaId }`. Solo staff. Usa las preguntas del CSV |
@@ -136,7 +136,7 @@ Ver `src/Domain/Vistas.cs`. Lo esencial:
 | ¿"Otra vez" cuenta como ciclo del tope de 3 (R-CAC-09)? | No. Solo cuenta un ciclo en el que respondieron los dos |
 | ¿Dónde ve el staff su PIN? | Se configura en el `.env` del servidor; Gilberto se lo da al staff en persona |
 | ¿Cómo se protege `/ops/*`? | Header `X-Ops-Clave` con el valor de `OPS_CLAVE` del `.env` |
-| Rate limit del PIN | 5 intentos por minuto por conexión; el sexto devuelve `429` |
+| Rate limit del PIN | 5 intentos por minuto por IP y 30 por 10 minutos por rol (todas las IP); el que pasa el límite devuelve `429` |
 | ¿El presentador necesita PIN? | Sí: su vista trae todas las respuestas |
 | Privacidad en Navidad | No se guardan datos del público (no hay encuesta). Solo nombres de equipos e integrantes que pone el staff |
 | Respaldos `VACUUM INTO` | En `/data/respaldos`, se guardan los últimos 10 |

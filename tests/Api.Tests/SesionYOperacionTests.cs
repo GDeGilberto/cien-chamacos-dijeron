@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using CienChamacos.Api.Sesion;
 using CienChamacos.Domain;
 using CienChamacos.Infrastructure.Persistencia;
 using Microsoft.Data.Sqlite;
@@ -158,6 +159,145 @@ public sealed class SesionYOperacionTests : IAsyncLifetime, IDisposable
         Assert.Equal(HttpStatusCode.TooManyRequests, sexto.StatusCode);
     }
 
+    private static async Task<HttpResponseMessage> PedirSesionAsync(HttpClient cliente, string rol, string pin, string ipCliente)
+    {
+        using var solicitud = new HttpRequestMessage(HttpMethod.Post, "/api/sesion") { Content = JsonContent.Create(new { rol, pin }) };
+        solicitud.Headers.Add("X-Forwarded-For", ipCliente);
+        return await cliente.SendAsync(solicitud);
+    }
+
+    [Fact]
+    public async Task M2_el_limite_global_por_rol_bloquea_aunque_cada_intento_venga_de_otra_IP()
+    {
+        await using var detrasDeCaddy = new FabricaDeJuego { IpRemota = System.Net.IPAddress.Parse("172.18.0.5") };
+        try
+        {
+            using var cliente = detrasDeCaddy.ClienteSinCookies();
+            for (var i = 0; i < LimitesDePin.FallosPorRol; i++)
+            {
+                using var fallo = await PedirSesionAsync(cliente, "Staff", "0000", $"192.168.{i / 200}.{i % 200 + 1}");
+                Assert.Equal(HttpStatusCode.Unauthorized, fallo.StatusCode);
+            }
+
+            // Una IP nueva, con el PIN correcto: el rol ya está agotado.
+            using var bloqueado = await PedirSesionAsync(cliente, "Staff", FabricaDeJuego.PinStaff, "10.0.0.1");
+            Assert.Equal(HttpStatusCode.TooManyRequests, bloqueado.StatusCode);
+            Assert.True(bloqueado.Headers.Contains("Retry-After"));
+
+            // El otro rol no se ve afectado.
+            using var presentador = await PedirSesionAsync(cliente, "Presentador", FabricaDeJuego.PinPresentador, "10.0.0.2");
+            Assert.Equal(HttpStatusCode.NoContent, presentador.StatusCode);
+        }
+        finally
+        {
+            await detrasDeCaddy.DisposeAsync();
+            detrasDeCaddy.BorrarCarpeta();
+        }
+    }
+
+    [Fact]
+    public async Task M2_un_PIN_correcto_no_gasta_el_limite_global_del_rol()
+    {
+        await using var detrasDeCaddy = new FabricaDeJuego { IpRemota = System.Net.IPAddress.Parse("172.18.0.5") };
+        try
+        {
+            using var cliente = detrasDeCaddy.ClienteSinCookies();
+            for (var i = 0; i < LimitesDePin.FallosPorRol + 5; i++)
+            {
+                using var correcto = await PedirSesionAsync(cliente, "Staff", FabricaDeJuego.PinStaff, $"192.168.1.{i + 1}");
+                Assert.Equal(HttpStatusCode.NoContent, correcto.StatusCode);
+            }
+        }
+        finally
+        {
+            await detrasDeCaddy.DisposeAsync();
+            detrasDeCaddy.BorrarCarpeta();
+        }
+    }
+
+    [Fact]
+    public void M2_el_limite_global_se_libera_al_pasar_la_ventana()
+    {
+        var reloj = new RelojManual();
+        var limitador = new LimitadorDePin(reloj, LimitesDePin.FallosPorRol, LimitesDePin.VentanaPorRol);
+        for (var i = 0; i < LimitesDePin.FallosPorRol; i++)
+        {
+            Assert.NotNull(limitador.IntentarConsumir("Staff", out _));
+        }
+
+        Assert.Null(limitador.IntentarConsumir("Staff", out var espera));
+        Assert.Equal(LimitesDePin.VentanaPorRol, espera);
+
+        reloj.Avanzar(LimitesDePin.VentanaPorRol);
+        Assert.NotNull(limitador.IntentarConsumir("Staff", out _));
+    }
+
+    [Fact]
+    public async Task M8_cambiar_el_PIN_invalida_la_sesion_abierta()
+    {
+        var carpeta = Path.Combine(Path.GetTempPath(), "ccd-pruebas-" + Guid.NewGuid().ToString("N"));
+        var antes = new FabricaDeJuego(carpeta);
+        string cookie;
+        try
+        {
+            cookie = await antes.IniciarSesionAsync(Rol.Staff, FabricaDeJuego.PinStaff);
+            Assert.Equal(HttpStatusCode.Created, (await CrearPartidaConAsync(antes, cookie)).StatusCode);
+        }
+        finally
+        {
+            await antes.DisposeAsync();
+        }
+
+        // Reinicio con el mismo PIN: la sesión sigue valiendo (las llaves están en la carpeta).
+        var mismo = new FabricaDeJuego(carpeta);
+        try
+        {
+            Assert.Equal(HttpStatusCode.Created, (await CrearPartidaConAsync(mismo, cookie)).StatusCode);
+        }
+        finally
+        {
+            await mismo.DisposeAsync();
+        }
+
+        // Reinicio con otro PIN: la misma cookie ya no vale.
+        var cambiado = new FabricaDeJuego(carpeta) { PinDeStaff = "7777" };
+        try
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await CrearPartidaConAsync(cambiado, cookie)).StatusCode);
+            var nueva = await cambiado.IniciarSesionAsync(Rol.Staff, "7777");
+            Assert.Equal(HttpStatusCode.Created, (await CrearPartidaConAsync(cambiado, nueva)).StatusCode);
+        }
+        finally
+        {
+            await cambiado.DisposeAsync();
+            cambiado.BorrarCarpeta();
+        }
+    }
+
+    private static async Task<HttpResponseMessage> CrearPartidaConAsync(FabricaDeJuego fabrica, string cookie)
+    {
+        using var cliente = fabrica.ClienteSinCookies();
+        using var solicitud = new HttpRequestMessage(HttpMethod.Post, "/api/partidas")
+        {
+            Content = JsonContent.Create(new
+            {
+                equipoA = new { nombre = "A", integrantes = new[] { "Luis" } },
+                equipoB = new { nombre = "B", integrantes = new[] { "Ana" } },
+            }),
+        };
+        solicitud.Headers.Add("Cookie", cookie);
+        return await cliente.SendAsync(solicitud);
+    }
+
+    private sealed class RelojManual : TimeProvider
+    {
+        private DateTimeOffset _ahora = new(2026, 12, 24, 20, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => _ahora;
+
+        public void Avanzar(TimeSpan t) => _ahora += t;
+    }
+
     [Fact]
     public async Task Crear_partida_pide_sesion_de_staff()
     {
@@ -298,3 +438,5 @@ public sealed class SesionYOperacionTests : IAsyncLifetime, IDisposable
 
     public void Dispose() => _fabrica.Dispose();
 }
+
+

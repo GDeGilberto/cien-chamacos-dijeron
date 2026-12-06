@@ -40,7 +40,7 @@ internal static class ServiciosDelJuego
         services.AddSingleton<PublicadorSignalR>();
         services.AddSingleton<IPublicadorDeVistas>(sp => sp.GetRequiredService<PublicadorSignalR>());
         services.AddSingleton<CatalogoDeComandos>();
-        services.AddSingleton<LimitadorDePin>();
+        services.AddSingleton<LimitesDePin>();
         services.AddHostedService<ArranqueDelJuego>();
 
         services.AddSignalR().AddJsonProtocol(o => JsonJuego.Configurar(o.PayloadSerializerOptions));
@@ -60,6 +60,7 @@ internal static class ServiciosDelJuego
                     : CookieSecurePolicy.SameAsRequest;
                 o.ExpireTimeSpan = TimeSpan.FromHours(12);
                 o.SlidingExpiration = true;
+                o.Events.OnValidatePrincipal = EndpointsDeSesion.ValidarHuellaAsync;
                 o.Events.OnRedirectToLogin = c => Estado(c.Response, StatusCodes.Status401Unauthorized);
                 o.Events.OnRedirectToAccessDenied = c => Estado(c.Response, StatusCodes.Status403Forbidden);
             });
@@ -127,3 +128,5 @@ internal static class ServiciosDelJuego
         return Task.CompletedTask;
     }
 }
+
+
