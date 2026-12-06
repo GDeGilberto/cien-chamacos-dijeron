@@ -1,6 +1,6 @@
 import { test as base, expect, type Browser, type BrowserContext } from '@playwright/test';
 import { CSV_EJEMPLO } from './rutas';
-import { leerPreguntas, type PreguntaCsv } from './csv';
+import { leerPreguntas, leerPreguntasDeTexto, type PreguntaCsv } from './csv';
 import { Presentador, reconocerPregunta, sinReloj, Staff, Tablero, type EquipoNuevo, LOS_TAMALEROS, LAS_POZOLERAS } from './pantallas';
 import { ProxyDeRed } from './proxy';
 import { Servidor, type OpcionesServidor } from './servidor';
@@ -10,7 +10,8 @@ import { Servidor, type OpcionesServidor } from './servidor';
  * (cookies y sessionStorage separados, como tres dispositivos distintos).
  */
 export class Juego {
-  readonly preguntas: PreguntaCsv[] = leerPreguntas(CSV_EJEMPLO);
+  /** Las preguntas del CSV con el que arranco el servidor, en su orden (el motor las reparte en ese orden). */
+  readonly preguntas: PreguntaCsv[];
   staff!: Staff;
   tablero!: Tablero;
   presentador?: Presentador;
@@ -19,7 +20,9 @@ export class Juego {
   constructor(
     readonly servidor: Servidor,
     private readonly browser: Browser,
-  ) {}
+  ) {
+    this.preguntas = servidor.csvTexto !== undefined ? leerPreguntasDeTexto(servidor.csvTexto) : leerPreguntas(CSV_EJEMPLO);
+  }
 
   async contexto(viewport = { width: 390, height: 844 }, baseURL = this.servidor.url): Promise<BrowserContext> {
     const ctx = await this.browser.newContext({

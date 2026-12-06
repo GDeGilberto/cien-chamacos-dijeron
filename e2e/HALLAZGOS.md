@@ -33,10 +33,16 @@ Encontrados al correr las pruebas contra el servidor y las pantallas reales. No 
 - **Obtenido:** sigue visible en el tablero más de 8 s; la vista conserva `aviso` hasta la siguiente acción. El texto sí es el correcto y no revela la respuesta.
 - **Archivo probable:** el componente del tablero que pinta `aviso` (sin temporizador) o el servidor, que no limpia el aviso.
 
+## H-04 (media) El tablero no avisa que el staff lanza la moneda en el sorteo
+
+- **Estado:** corregido (web: `features/tablero/pantallas/cara-a-cara.ts` muestra "SORTEO CON MONEDA" cuando el servidor manda el aviso "¡Volado!"; prueba de componente en `tablero.dom.spec.ts`).
+- **Prueba:** `E2E_NAV_11_dos_preguntas_sin_acierto_llevan_al_sorteo_y_la_moneda_da_ganador_sin_tocar_el_marcador` (`e2e/tests/e2e-nav-11-empate-y-desempate.spec.ts`).
+- **Pasos:** empate 100 - 100 y fallar los dos 3 ciclos con cada una de las dos preguntas de desempate.
+- **Esperado:** el tablero anuncia el sorteo con moneda (`TEXTOS.tablero.sorteo`).
+- **Obtenido:** el tablero seguía con el cara a cara normal ("ganen el botón"). "¡Volado" estaba en la lista de avisos que "la pantalla ya cuenta", pero ninguna pantalla lo mostraba.
+
 ## Observaciones menores (sin prueba en fixme)
 
 - (Corregido: alto de línea 1.35.) El nombre del equipo en el marcador (`web/src/app/shared/ui/marcador.scss`, `.nombre`) tiene `overflow: hidden` con alto de línea 1.15: el contenido mide 58 px y la caja 51 px a 44 px de fuente. Con mayúsculas no se ve cortado, pero un nombre con acentos (por ejemplo "Á") o minúsculas con cola podría recortarse. La prueba E2E-NAV-21 tolera hasta 10 px.
-
-## Pendiente de cubrir
-
-- E2E-NAV-11 (empate y desempate) y E2E-NAV-19 (preguntas agotadas) no tienen prueba todavía.
+- (Corregido en las pruebas.) `Tablero.html()` incluía el CSS de la app: la clase `.v-celular` hacía creer que la respuesta "Celular" estaba filtrada. Ahora se quitan `<style>` y `<script>` antes de buscar.
+- El ayudante `crearPartida({ multiplicadores })` deja 1 + N rondas (con `[1]` quedan 2). Las pruebas E2E-NAV-11 y 19 lo tienen en cuenta.

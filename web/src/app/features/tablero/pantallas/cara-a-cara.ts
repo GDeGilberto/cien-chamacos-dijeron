@@ -52,6 +52,8 @@ export class CaraACaraTablero {
     const c = this.comun();
     const ganado = this.controlGanado();
     if (ganado) return { texto: this.t.seQuedanControl(this.nombre(ganado).toUpperCase()), reloj: false, exito: true };
+    // Sorteo (R-DES-03, H-04): la vista no trae el paso, pero el servidor avisa "¡Volado!" al tablero solo en ese paso.
+    if (this.vista().aviso?.startsWith('¡Volado')) return { texto: this.t.sorteo, reloj: false, exito: false };
     if (staffEligeControl(c)) return { texto: this.t.eligeControl, reloj: false, exito: false };
     if (!c.primeroEnCara) return null;
     const reveladas = this.vista().casillas.filter((x) => x.revelada);
