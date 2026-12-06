@@ -166,6 +166,8 @@ function respondeEnCara(e: EstadoSim): Equipo | null {
 }
 
 function jugadorEnTurno(e: EstadoSim, equipo: Equipo): string | null {
+  // Como el servidor (Proyector.JugadorVisible): mientras el staff elige el control o hay volado, nadie está al frente.
+  if (enCara(e) && (e.cara?.paso === 'EligeControl' || e.cara?.paso === 'Sorteo')) return null;
   if (enCara(e) || e.fase === 'Preparando') return jugador(e, equipo, e.filaCara[equipo]);
   if (e.fase === 'Control' && e.enControl === equipo) return jugador(e, equipo, e.turno[equipo]);
   if (e.fase === 'Robo' && e.enControl && rival(e.enControl) === equipo) return jugador(e, equipo, e.turno[equipo]);
@@ -252,6 +254,7 @@ function fallanLosDos(e: EstadoSim) {
   e.reloj = null;
   if (cara.ciclo < 3) {
     e.cara = { ...cara, paso: 'EsperandoBoton', primero: null, puntosPrimero: null, ciclo: cara.ciclo + 1 };
+    e.intentos = [];
     return;
   }
   if (e.fase === 'Desempate') {
@@ -260,6 +263,7 @@ function fallanLosDos(e: EstadoSim) {
       abrirCara(e, INDICE_DESEMPATE + 1);
     } else {
       e.cara = { ...cara, paso: 'Sorteo', primero: null };
+      e.intentos = [];
     }
     return;
   }
@@ -269,6 +273,7 @@ function fallanLosDos(e: EstadoSim) {
     return;
   }
   e.cara = { ...cara, paso: 'EligeControl', primero: null };
+  e.intentos = [];
 }
 
 // ---------- Permisos ----------
@@ -419,6 +424,7 @@ function aplicar(e: EstadoSim, tipo: TipoComando, payload: PayloadsComando[TipoC
     }
     case 'OtraVez':
       e.cara = { ...e.cara!, paso: 'EsperandoBoton', primero: null, puntosPrimero: null };
+      e.intentos = [];
       e.reloj = null;
       e.ultimaAccion = 'Otra vez';
       return null;
@@ -717,8 +723,8 @@ function preguntaVista(e: EstadoSim, paraTablero: boolean) {
 }
 
 export function vistaTablero(e: EstadoSim): VistaTablero {
-  const aviso = e.cara?.paso === 'EligeControl' ? 'EL STAFF ELIGE QUIÉN SE QUEDA EL CONTROL' : null;
-  return { comun: vistaComun(e), pregunta: preguntaVista(e, true), casillas: casillas(e, true), aviso };
+  // Como el servidor: en EligeControl no hay aviso; el tablero lo deduce de la vista (sin capitanes al frente).
+  return { comun: vistaComun(e), pregunta: preguntaVista(e, true), casillas: casillas(e, true), aviso: null };
 }
 
 export function vistaStaff(e: EstadoSim): VistaStaff {

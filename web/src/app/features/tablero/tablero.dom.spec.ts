@@ -1,4 +1,5 @@
 import { VistaStaff, VistaTablero } from '../../core/contratos';
+import { TEXTOS } from '../../core/textos';
 import { ESCENAS } from '../../core/simulador/simulador';
 import { montarPantalla, simuladorEn } from '../../pantallas.testing';
 import { PantallaTablero } from './tablero';
@@ -37,4 +38,17 @@ describe('Tablero en el DOM: nunca muestra respuestas sin revelar (ADR 0009)', (
       }
     });
   }
+});
+
+describe('Tablero en EligeControl (H-02)', () => {
+  it('dice que el staff elige, sin aviso del servidor (sale de la vista)', async () => {
+    const sim = simuladorEn('elige-control');
+    try {
+      const { el } = await montarPantalla(PantallaTablero, sim);
+      expect((sim.vista('Tablero').payload as VistaTablero).aviso).toBeNull();
+      expect(el.textContent).toContain(TEXTOS.tablero.eligeControl);
+    } finally {
+      sim.cerrar();
+    }
+  });
 });
