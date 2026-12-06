@@ -73,6 +73,43 @@ export class Juego {
     await this.sincronizar();
   }
 
+  /** Botón del equipo en las pantallas del staff (marcar primero, elegir control). */
+  boton(equipo: 'A' | 'B'): RegExp {
+    return equipo === 'A' ? /^Los Tamaleros/ : /^Las Pozoleras/;
+  }
+
+  /** Marca a ese equipo como el que ganó el botón y verifica las tres pantallas. */
+  async marcarPrimero(equipo: 'A' | 'B') {
+    await this.staff.tocar(this.boton(equipo));
+    await this.verificar();
+  }
+
+  /** Revela las respuestas (por número) en el turno del control, verificando las pantallas en cada paso. */
+  async revelar(...numeros: number[]) {
+    for (const n of numeros) {
+      await this.staff.responder(n);
+      await this.verificar();
+    }
+  }
+
+  /** Marca `n` errores (X) en el turno del equipo en control. */
+  async marcarX(n = 1) {
+    for (let i = 0; i < n; i++) {
+      const antes = this.staff.comun.xs;
+      await this.staff.tocar('MARCAR X');
+      await expect.poll(() => this.staff.comun.xs).toBe(antes + 1);
+      await this.verificar();
+    }
+  }
+
+  /** En FinRonda: da el banco a ese equipo (con la confirmación de dos toques) y espera al reparto. */
+  async confirmarReparto(equipo: 'A' | 'B') {
+    await this.staff.tocar(new RegExp(`^DAR \\d+ A ${equipo === 'A' ? 'TAMALEROS' : 'POZOLERAS'}`));
+    await this.staff.tocar('SÍ, DAR PUNTOS');
+    await expect.poll(() => this.staff.comando('ConfirmarReparto')).toBe(false);
+    await this.verificar();
+  }
+
   /** La pregunta del CSV que está en juego (la reconoce por las respuestas que ve el staff). */
   get pregunta(): PreguntaCsv {
     return reconocerPregunta(this.preguntas, this.staff.estado.casillas);

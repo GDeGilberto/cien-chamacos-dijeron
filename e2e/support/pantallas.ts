@@ -49,6 +49,10 @@ export class Staff {
     return this.vigia.estado.comandosPermitidos ?? [];
   }
 
+  comando(c: string): boolean {
+    return this.comandos.includes(c);
+  }
+
   boton(nombre: string | RegExp, exact = true): Locator {
     return this.page.getByRole('button', { name: nombre, exact: typeof nombre === 'string' ? exact : undefined });
   }
@@ -129,9 +133,9 @@ export class Staff {
     const caja = (await b.boundingBox())!;
     await this.page.mouse.move(caja.x + caja.width / 2, caja.y + caja.height / 2);
     await this.page.mouse.down();
-    await expect(b).toContainText('¡LISTO!');
-    await this.page.mouse.up();
+    // El botón dispara a los 800 ms sin soltar; la señal de que se completó es la vista nueva del servidor.
     await expect.poll(() => this.vigia.ultima?.seq ?? -1).toBeGreaterThan(antes);
+    await this.page.mouse.up();
   }
 
   async masAcciones() {
