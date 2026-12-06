@@ -20,6 +20,7 @@
 | PIN de staff y presentador | Llave para obtener una sesión |
 | Log de la partida (SQLite) | Marcador y recuperación tras reinicio |
 | Repo público | Cualquier secreto subido queda expuesto para siempre |
+| Imagen publicada en GHCR | Es lo que corre el homelab; quien la reemplace ejecuta código en él |
 
 ## Amenazas y controles
 
@@ -37,6 +38,7 @@
 | A10 | **Cadena de suministro del CI** | Actions fijadas por SHA, `permissions: contents: read`, sin `pull_request_target`, nunca un runner propio | Revisión de los workflows |
 | A11 | **Escucha del tráfico** en el Wi-Fi (va sin cifrar) | Riesgo aceptado: red con contraseña, solo gente del evento, sin internet | — |
 | A12 | **Acceso a `/ops/estado` y `/ops/respaldo`** desde la red del evento | Endpoints protegidos | Prueba: sin credencial devuelven 401/403 |
+| A13 | **Pipeline de despliegue comprometido** (PR malicioso, token filtrado, imagen manipulada, acceso al homelab desde GitHub) | **Modelo pull**: el homelab consulta GHCR; GitHub no tiene credenciales ni ruta hacia él, y no se abre ningún puerto. **Sin secretos** en el repo ni en Actions: la publicación usa solo `GITHUB_TOKEN`, y el paquete es público, así que el homelab no guarda tokens. **Permisos mínimos**: `contents: read` por defecto y `packages: write` solo en el job de `publicar.yml`, que corre por `workflow_run` (siempre con el archivo de `main`, solo tras CI verde en un push a `main`) o a mano desde `main`; los PR (`Docker (PR)`) construyen sin login y sin publicar, y no hay `pull_request_target`. Actions fijadas por SHA, nunca runner propio (repo público). Antes de cada actualización el homelab respalda y se niega con partidas activas; `deploy/.no-actualizar` o el timer deshabilitado congelan el despliegue. Riesgo residual: quien logre fusionar a `main` publica a producción, por eso `main` exige PR y CI | Revisión de los workflows; `main` protegida; probar `docker pull` sin sesión; `journalctl -u cien-chamacos-actualizar` |
 
 ## Riesgos aceptados para Navidad
 
