@@ -148,6 +148,17 @@ Todo como el usuario sin privilegios `gdegilberto` (no root), que debe estar en 
 5. **Verifica:** en GitHub, *Settings, Actions, Runners*: debe aparecer `homelab` en estado **Idle** (verde). *Offline* = el servicio no corre (`sudo ./svc.sh status`, o `tail ~/actions-runner/runner.log`); *Active* = está ejecutando un job.
 6. **Desinstalar:** `sudo ./svc.sh stop && sudo ./svc.sh uninstall`, luego `./config.sh remove --token <TOKEN-DE-REMOCION>` (token nuevo en la misma página de GitHub) y borra `~/actions-runner`. Si el equipo ya no existe, quita el runner a mano en *Settings, Actions, Runners*.
 
+### Particularidades de ZimaOS (probado en el homelab)
+
+Cosas que salieron en la primera instalación real y que no son obvias:
+
+- **`HOME` es `/DATA`.** El usuario `gdegilberto` tiene su casa en `/DATA`, así que `~/actions-runner` es `/DATA/actions-runner`. Todo se crea como ese usuario; si una carpeta queda de `root` (por haberla creado con `sudo`), `curl` falla con `(23) client returned ERROR on write` y se arregla con `sudo chown -R gdegilberto:samba <carpeta>`.
+- **`/DATA/.docker` no es la configuración del cliente de Docker.** Es el almacén interno del daemon (imágenes, capas, volúmenes), de `root` y con permisos cerrados. Como el cliente busca su configuración en `$HOME/.docker`, el usuario sin privilegios ve `Error loading config file: ... permission denied` y `docker compose -f ...` falla con `unknown shorthand flag: 'f'`. La solución es darle al cliente una carpeta propia: `mkdir -p /DATA/actions-runner/dockercfg` y, para el runner, `echo 'DOCKER_CONFIG=/DATA/actions-runner/dockercfg' >> /DATA/actions-runner/.env`, luego `cd /DATA/actions-runner && sudo ./svc.sh stop && sudo ./svc.sh start`. No abras los permisos de `/DATA/.docker`.
+- **El plugin de Compose** está en `/usr/lib/docker/cli-plugins` (Compose 2.32.4 al escribir esto); no hace falta instalarlo.
+- **`svc.sh` solo se encuentra desde la carpeta del runner** (`cd /DATA/actions-runner`).
+- **El puerto lo define `JUEGO_PUERTO` en `deploy/.env`** (en este homelab es 100, no 80); el despliegue y el healthcheck lo leen de ahí.
+- **Al pegar comandos largos en la terminal**, si el cliente los parte en dos líneas fallan (por ejemplo `curl` sin URL). Usa una variable (`URL=...`) para acortarlos.
+
 ### Endurecer el runner
 
 Un runner propio en un repo público es el punto más delicado del despliegue: ejecuta código de los workflows en tu red. Checklist:
