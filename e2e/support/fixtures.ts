@@ -81,7 +81,7 @@ export class Juego {
   /** Marca a ese equipo como el que ganó el botón y verifica las tres pantallas. */
   async marcarPrimero(equipo: 'A' | 'B') {
     await this.staff.tocar(this.boton(equipo));
-    await this.verificar();
+    await this.verificarRapido(); // corre el R5 del cara a cara
   }
 
   /** Revela las respuestas (por número) en el turno del control, verificando las pantallas en cada paso. */
@@ -154,6 +154,16 @@ export class Juego {
     if (['CaraACara', 'Control', 'Desempate'].includes(this.staff.comun.fase)) await tablero.verificarReveladas(this.reveladas());
     await tablero.verificarSinFuga(this.ocultas());
     expect(tablero.vigia.fugas, 'vistas del tablero con respuestas sin revelar').toEqual([]);
+  }
+
+  /**
+   * Verificación liviana para los momentos con reloj corriendo (R5 de 5 s, R10 de 10 s): las pantallas coinciden y
+   * el tablero no recibe ni muestra una respuesta sin revelar; no espera a que se dibuje lo revelado.
+   */
+  async verificarRapido() {
+    await this.sincronizar();
+    await this.tablero?.verificarSinFuga(this.ocultas());
+    if (this.tablero) expect(this.tablero.vigia.fugas, 'vistas del tablero con respuestas sin revelar').toEqual([]);
   }
 
   async cerrar() {
