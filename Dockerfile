@@ -52,4 +52,8 @@ ENV ASPNETCORE_HTTP_PORTS=8080 \
     ASPNETCORE_ENVIRONMENT=Production \
     DOTNET_gcServer=0
 EXPOSE 8080
+# M11: la imagen chiseled no trae curl ni shell; el chequeo es un subcomando de la propia app (GET /salud por loopback).
+HEALTHCHECK --interval=30s --timeout=6s --start-period=30s --retries=3 \
+  CMD ["dotnet", "CienChamacos.Api.dll", "--healthcheck"]
 ENTRYPOINT ["dotnet", "CienChamacos.Api.dll"]
+
