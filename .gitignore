@@ -35,3 +35,4 @@ appsettings.*.local.json
 !.vscode/extensions.json
 .DS_Store
 Thumbs.db
+deploy/.no-actualizar

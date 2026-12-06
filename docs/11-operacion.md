@@ -10,6 +10,7 @@ Cómo se corre el juego en el homelab (Linux amd64 con Docker). Decisiones en [A
 | `deploy/compose.yaml` | Servicio `juego` (una réplica, puerto `${JUEGO_PUERTO}:8080`, volumen `${JUEGO_DATOS}:/data`, sistema de archivos de solo lectura) y servicio `migrate` de una sola ejecución |
 | `deploy/.env` | Puerto, PINs, `OPS_CLAVE` e imágenes. Se copia de `deploy/.env.example`. **No se sube al repo** |
 | `deploy/update.sh` | Actualiza de forma segura (ver abajo) |
+| `deploy/actualizar-auto.sh` + `deploy/systemd/` | Actualización automática por pull: la corre un timer cada 5 min ([Despliegue continuo](#despliegue-continuo)) |
 | `deploy/preguntas-ejemplo.csv` | 12 preguntas ficticias para ensayar |
 
 ## El volumen `/data`
@@ -63,13 +64,66 @@ deploy/update.sh
 
 1. Llama `GET /ops/estado` y **se niega si hay partidas activas**. Termina la partida antes de actualizar.
 2. Pide un respaldo con `POST /ops/respaldo` y muestra el archivo. Si falla, no sigue.
-3. Si `JUEGO_IMAGEN` está fijada por digest (`...@sha256:...`), hace `pull`; si no, construye con el Dockerfile.
+3. Si `JUEGO_IMAGEN` está definida (imagen de GHCR por tag o por digest), hace `pull`; si no, construye con el Dockerfile.
 4. Detiene `juego`, corre `docker compose run --rm migrate` (las migraciones nunca se aplican al arrancar la app) y levanta la versión nueva.
 5. Espera hasta 30 s a que `/salud` responda.
 
 Antes de empezar se niega si `OPS_CLAVE` está vacía o sigue siendo la del ejemplo (`cambia-esta-clave`). Lee el `.env` sin ejecutarlo y le quita los `\r` si se editó en Windows.
 
 > **Riesgo de carrera:** entre la revisión de `/ops/estado` y el `stop` pasan unos segundos (más el build, si no hay imagen por digest). Si en ese rato alguien crea una partida o toca EMPEZAR, el script no lo ve: la partida se detiene a media actualización y vuelve en pausa recuperada con la versión nueva (R-PAU-05). No actualices durante el evento y avisa al staff antes de correr el script. Con imágenes fijadas por digest la ventana es más corta, porque el `pull` es rápido.
+
+## Despliegue continuo
+
+Modelo **pull**: GitHub publica la imagen y el homelab la jala. GitHub nunca entra al homelab (sin runner propio, sin SSH, sin secretos en el repo, sin puertos abiertos a internet). Amenazas en [Seguridad, A13](08-seguridad.md).
+
+```
+PR -> CI (y "Docker (PR)" si toca Dockerfile/deploy/src) -> squash a main -> CI en main
+   -> "Publicar imagen" -> GHCR (:sha-<corto> y :latest) -> el timer del homelab la detecta -> update.sh
+```
+
+1. **PR.** Corre el CI. Si el PR toca `Dockerfile`, `deploy/`, `src/` o dependencias, el workflow `Docker (PR)` construye las dos imágenes sin publicar; así una rotura del Dockerfile se ve antes de fusionar (no es un check requerido).
+2. **Publicar.** Al terminar el CI en `main` con éxito, `.github/workflows/publicar.yml` construye el mismo commit y publica `ghcr.io/gdegilberto/cien-chamacos-dijeron` y `...-migrate` con los tags `sha-<7 caracteres>` y `latest` (linux/amd64), usando solo `GITHUB_TOKEN`. También se puede lanzar a mano (`workflow_dispatch`, solo desde `main`).
+3. **Jalar.** `deploy/actualizar-auto.sh` baja `latest`, compara con la imagen del contenedor y, si hay una nueva **y no hay partidas activas**, corre `update.sh` (respaldo, migrate, arranque, `/salud`). Con partida activa no hace nada y reintenta en el siguiente ciclo. Un `flock` evita ejecuciones solapadas y todo queda en el journal.
+
+### Primera vez (pasos manuales del dueño)
+
+1. **Hacer público el paquete en GHCR.** Los paquetes nacen privados. Tras la primera publicación: GitHub, perfil, *Packages*, `cien-chamacos-dijeron` y `cien-chamacos-dijeron-migrate`, *Package settings*, *Danger Zone*, *Change visibility*, *Public*. Así el homelab hace `pull` sin credenciales ni tokens guardados. Verifica sin sesión: `docker pull ghcr.io/gdegilberto/cien-chamacos-dijeron:latest`. (Si el paquete queda sin vincular al repo, en *Package settings* conéctalo a este repo.)
+2. **Poner las imágenes en `deploy/.env`** (ver `deploy/.env.example`):
+   ```
+   JUEGO_IMAGEN=ghcr.io/gdegilberto/cien-chamacos-dijeron:latest
+   MIGRATE_IMAGEN=ghcr.io/gdegilberto/cien-chamacos-dijeron-migrate:latest
+   ```
+   Sin esas variables el compose sigue construyendo localmente con el Dockerfile.
+3. **Instalar y activar el timer** (ajusta `User=` y las rutas de los dos archivos):
+   ```bash
+   sudo cp deploy/systemd/cien-chamacos-actualizar.{service,timer} /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now cien-chamacos-actualizar.timer
+   systemctl list-timers cien-chamacos-actualizar.timer
+   journalctl -u cien-chamacos-actualizar.service -f      # log
+   ```
+   Prueba manual: `deploy/actualizar-auto.sh`. Con cron sirve igual: `*/5 * * * * /ruta/deploy/actualizar-auto.sh >> /var/log/cien-chamacos-actualizar.log 2>&1`.
+
+### Rollback por tag
+
+Cada commit de `main` deja su imagen `sha-<7 caracteres>` (el SHA corto del commit, visible en la pestaña *Actions* o en `git log`). Para volver a una versión anterior:
+
+```bash
+sudo systemctl disable --now cien-chamacos-actualizar.timer   # que no la pise con :latest
+# en deploy/.env, fija ambas imágenes al mismo tag:
+#   JUEGO_IMAGEN=ghcr.io/gdegilberto/cien-chamacos-dijeron:sha-abc1234
+#   MIGRATE_IMAGEN=ghcr.io/gdegilberto/cien-chamacos-dijeron-migrate:sha-abc1234
+deploy/update.sh                                              # respalda, migra y arranca esa versión
+```
+
+Las migraciones solo avanzan: si la versión mala trajo una migración, volver a una imagen anterior no la deshace. Restaura también el respaldo previo (ver [Respaldos](#respaldos)). Para volver a seguir `latest`, restaura las dos líneas y reactiva el timer.
+
+### Cuándo NO actualizar
+
+- **Congelamiento del 22 al 24 de diciembre y durante el evento.** Pausa el timer antes: `sudo systemctl disable --now cien-chamacos-actualizar.timer`. Verifica con `systemctl list-timers`. Se reactiva con `enable --now` después del evento.
+- Pausa rápida sin tocar systemd: `touch deploy/.no-actualizar` (el script sale sin hacer nada; bórralo para reanudar).
+- Con una partida activa el script ya pospone solo, pero el aviso no sustituye al congelamiento: una partida que empiece justo entre la revisión y el `stop` sufre el riesgo de carrera descrito en [Actualizar](#actualizar).
+- Fijar `JUEGO_IMAGEN` por digest (`@sha256:`) también detiene el seguimiento automático.
 
 ## Respaldos
 

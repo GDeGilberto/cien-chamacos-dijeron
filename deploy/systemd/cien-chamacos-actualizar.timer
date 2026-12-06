@@ -1,0 +1,13 @@
+# Ejemplo. Copia a /etc/systemd/system/ junto al .service y activa con:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now cien-chamacos-actualizar.timer
+# Pausar (congelamiento del 22 al 24 dic): sudo systemctl disable --now cien-chamacos-actualizar.timer
+[Unit]
+Description=Revisar cada 5 min si hay una imagen nueva de Cien Chamacos Dijeron
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=5min
+RandomizedDelaySec=30s
+
+[Install]
+WantedBy=timers.target

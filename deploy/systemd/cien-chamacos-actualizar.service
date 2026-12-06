@@ -1,0 +1,14 @@
+# Ejemplo. Copia a /etc/systemd/system/ y ajusta User y la ruta del repo.
+# El usuario debe poder usar Docker (grupo docker) y leer deploy/.env.
+[Unit]
+Description=Cien Chamacos Dijeron: actualizar imagen si hay una nueva y no hay partidas
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=CAMBIA_USUARIO
+WorkingDirectory=/opt/cien-chamacos/deploy
+ExecStart=/opt/cien-chamacos/deploy/actualizar-auto.sh
+TimeoutStartSec=20min
+Nice=10

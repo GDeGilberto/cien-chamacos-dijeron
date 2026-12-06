@@ -2,7 +2,7 @@
 # Actualiza el juego en el homelab sin perder partidas (ADR 0006, docs/11-operacion.md):
 #   1. revisa /ops/estado y se niega si hay partidas activas;
 #   2. pide un respaldo VACUUM INTO por /ops/respaldo;
-#   3. baja la imagen fijada por digest (o la construye), detiene el juego y corre "migrate";
+#   3. baja la imagen de GHCR si JUEGO_IMAGEN está definida (o la construye con el Dockerfile), detiene el juego y corre "migrate";
 #   4. levanta la versión nueva y espera /salud.
 # Uso: deploy/update.sh            (actualización normal)
 #      deploy/update.sh --primera-vez   (instalación nueva: el juego aún no responde)
@@ -63,7 +63,7 @@ else
 fi
 
 echo "== Imagen nueva"
-if [[ "$(valor JUEGO_IMAGEN)" == *@sha256:* ]]; then
+if [[ -n "$(valor JUEGO_IMAGEN)" ]]; then   # imagen de GHCR (tag o digest): se baja, no se construye
   "${compose[@]}" pull juego migrate
 else
   "${compose[@]}" build juego migrate
