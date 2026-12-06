@@ -1,0 +1,154 @@
+import { test as base, expect, type Browser, type BrowserContext } from '@playwright/test';
+import { CSV_EJEMPLO } from './rutas';
+import { leerPreguntas, type PreguntaCsv } from './csv';
+import { Presentador, reconocerPregunta, sinReloj, Staff, Tablero, type EquipoNuevo, LOS_TAMALEROS, LAS_POZOLERAS } from './pantallas';
+import { Servidor, type OpcionesServidor } from './servidor';
+
+/**
+ * Una sesión de juego de prueba: el servidor real y, para cada rol, un contexto de navegador propio
+ * (cookies y sessionStorage separados, como tres dispositivos distintos).
+ */
+export class Juego {
+  readonly preguntas: PreguntaCsv[] = leerPreguntas(CSV_EJEMPLO);
+  staff!: Staff;
+  tablero!: Tablero;
+  presentador?: Presentador;
+  readonly contextos: BrowserContext[] = [];
+
+  constructor(
+    readonly servidor: Servidor,
+    private readonly browser: Browser,
+  ) {}
+
+  async contexto(viewport = { width: 390, height: 844 }): Promise<BrowserContext> {
+    const ctx = await this.browser.newContext({
+      baseURL: this.servidor.url,
+      viewport,
+      locale: 'es-MX',
+      reducedMotion: 'reduce',
+    });
+    this.contextos.push(ctx);
+    return ctx;
+  }
+
+  /** Staff: abre /staff y entra con el PIN. */
+  async abrirStaff(entrar = true): Promise<Staff> {
+    const ctx = await this.contexto();
+    this.staff = new Staff(await ctx.newPage(), this.servidor.url);
+    if (entrar) await this.staff.iniciarSesion();
+    return this.staff;
+  }
+
+  /** Tablero: sin PIN ni cookie (como el navegador del proyector). */
+  async abrirTablero(viewport = { width: 1920, height: 1080 }): Promise<Tablero> {
+    const ctx = await this.contexto(viewport);
+    this.tablero = new Tablero(await ctx.newPage(), this.servidor.url);
+    await this.tablero.abrir();
+    return this.tablero;
+  }
+
+  async abrirPresentador(): Promise<Presentador> {
+    const ctx = await this.contexto();
+    this.presentador = new Presentador(await ctx.newPage(), this.servidor.url);
+    await this.presentador.iniciarSesion();
+    return this.presentador;
+  }
+
+  /** Staff + tablero + presentador, con la partida de ejemplo ya creada y en la pantalla "lista para empezar". */
+  async prepararPartida(opciones: { presentador?: boolean; a?: EquipoNuevo; b?: EquipoNuevo; multiplicadores?: number[] } = {}) {
+    await this.abrirStaff();
+    await this.abrirTablero();
+    if (opciones.presentador !== false) await this.abrirPresentador();
+    await this.staff.crearPartida(opciones.a ?? LOS_TAMALEROS, opciones.b ?? LAS_POZOLERAS, opciones.multiplicadores);
+    await this.sincronizar();
+  }
+
+  /** EMPEZAR PARTIDA, "Reglas" y SIGUIENTE hasta quedar en el cara a cara de la ronda 1. */
+  async empezar() {
+    await this.staff.tocar('EMPEZAR PARTIDA');
+    await expect.poll(() => this.staff.comun.ronda?.numero).toBe(0);
+    await this.sincronizar();
+    await this.staff.tocar('SIGUIENTE');
+    await this.staff.esperarFase('CaraACara');
+    await this.sincronizar();
+  }
+
+  /** La pregunta del CSV que está en juego (la reconoce por las respuestas que ve el staff). */
+  get pregunta(): PreguntaCsv {
+    return reconocerPregunta(this.preguntas, this.staff.estado.casillas);
+  }
+
+  /** Espera a que las pantallas abiertas muestren el mismo estado que el staff. */
+  async sincronizar() {
+    const otras = [this.tablero?.vigia, this.presentador?.vigia].filter((v) => !!v);
+    await expect
+      .poll(
+        () => {
+          const s = this.staff.vigia.comun;
+          if (!s) return 'sin vista del staff';
+          const dif = otras.filter((v) => !v.comun || JSON.stringify(sinReloj(v.comun)) !== JSON.stringify(sinReloj(s)));
+          return dif.length ? `desfasadas: ${dif.map((v) => v.rol).join(', ')}` : 'ok';
+        },
+        { message: 'las pantallas coinciden con el staff' },
+      )
+      .toBe('ok');
+  }
+
+  /** Lo que el tablero NO debe mostrar ahora: las respuestas de la pregunta actual que siguen sin revelar. */
+  ocultas(): string[] {
+    // Al cerrar la ronda el tablero puede mostrar lo no revelado como "vale 0" (R-BAN-03): cada prueba de cierre lo revisa aparte.
+    if (['FinRonda', 'Terminada', 'Abandonada', 'Preparando'].includes(this.staff.comun.fase)) return [];
+    return this.staff.estado.casillas.filter((c) => !c.revelada && c.puntos !== 0).map((c) => c.texto!);
+  }
+
+  reveladas(): string[] {
+    return this.staff.estado.casillas.filter((c) => c.revelada).map((c) => c.texto!);
+  }
+
+  /**
+   * Verificación de todos los pasos: el tablero coincide con el staff, muestra lo revelado
+   * y su DOM no contiene ni una respuesta sin revelar.
+   */
+  async verificar() {
+    await this.sincronizar();
+    const tablero = this.tablero;
+    if (!tablero) return;
+    await tablero.verificarReveladas(this.reveladas());
+    await tablero.verificarSinFuga(this.ocultas());
+    expect(tablero.vigia.fugas, 'vistas del tablero con respuestas sin revelar').toEqual([]);
+  }
+
+  async cerrar() {
+    for (const c of this.contextos) await c.close().catch(() => undefined);
+  }
+}
+
+interface Fixtures {
+  opcionesServidor: OpcionesServidor;
+  servidor: Servidor;
+  juego: Juego;
+}
+
+export const test = base.extend<Fixtures>({
+  opcionesServidor: [{}, { option: true }],
+  servidor: async ({ opcionesServidor }, use, info) => {
+    const s = await Servidor.crear(opcionesServidor);
+    await use(s);
+    if (info.status !== info.expectedStatus) await info.attach('log-del-servidor', { body: s.log, contentType: 'text/plain' });
+    await s.detener();
+  },
+  juego: async ({ servidor, browser }, use, info) => {
+    const j = new Juego(servidor, browser);
+    await use(j);
+    if (info.status !== info.expectedStatus) {
+      for (const [i, c] of j.contextos.entries()) {
+        for (const [k, p] of c.pages().entries()) {
+          await info.attach(`pantalla-${i}-${k}`, { body: await p.screenshot().catch(() => Buffer.alloc(0)), contentType: 'image/png' });
+        }
+      }
+    }
+    await j.cerrar();
+  },
+});
+
+export { expect };
