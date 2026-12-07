@@ -16,7 +16,7 @@
 } @else {
   <p class="fase c-subtitulo">{{ t.juego(nombreCorto(a.nombre(enControl())), comun.xs) }}</p>
 }
-<app-cabecera-staff />
+<app-cabecera-staff [grande]="true" />
 <p class="turno c-rotulo">{{ t.turnoDe(jugador().toUpperCase()) }}</p>
 
 <app-lista-respuestas

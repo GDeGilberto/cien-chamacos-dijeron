@@ -160,13 +160,41 @@ describe('SimuladorJuego', () => {
     expect(sim.vista('Tablero').epoca).toBe(sim.epoca);
   });
 
-  it('la pregunta no llega al tablero hasta que alguien gana el botón', async () => {
+  it('en el cara a cara la pregunta no llega al tablero hasta que el staff toca el ojo (D-45)', async () => {
     await mandar('EmpezarPartida');
     await mandar('SiguienteRonda');
     expect(tablero(sim).pregunta).toBeNull();
     expect(staff(sim).pregunta?.texto).toContain('posada');
+    expect(staff(sim).preguntaEnTablero).toBe(false);
     await mandar('MarcarPrimero', { equipo: 'A' });
+    expect(tablero(sim).pregunta).toBeNull();
+    await mandar('AlternarPreguntaEnTablero');
     expect(tablero(sim).pregunta?.texto).toContain('posada');
+    expect(staff(sim).preguntaEnTablero).toBe(true);
+    await mandar('AlternarPreguntaEnTablero');
+    expect(tablero(sim).pregunta).toBeNull();
+    expect(staff(sim).pregunta?.texto).toContain('posada');
+  });
+
+  it('la pregunta vuelve a nacer oculta con cada cara a cara y en las rondas siempre se ve', async () => {
+    await mandar('EmpezarPartida');
+    await mandar('SiguienteRonda');
+    await mandar('MarcarPrimero', { equipo: 'A' });
+    await mandar('AlternarPreguntaEnTablero');
+    await mandar('ResponderCara', { numero: 1 }); // gana el control: ronda
+    expect(staff(sim).comandosPermitidos).not.toContain('AlternarPreguntaEnTablero');
+    expect(tablero(sim).pregunta?.texto).toContain('posada');
+  });
+
+  it('una partida nueva nace en modo manual salvo que se pida con relojes (D-44)', () => {
+    const otro = new SimuladorJuego();
+    otro.crearPartida({ equipoA: { nombre: 'A', integrantes: [] }, equipoB: { nombre: 'B', integrantes: [] } }, 'p2');
+    expect((otro.vista('Staff').payload as VistaStaff).comun.modoManual).toBe(true);
+    otro.cerrar();
+    const conRelojes = new SimuladorJuego();
+    conRelojes.crearPartida({ equipoA: { nombre: 'A', integrantes: [] }, equipoB: { nombre: 'B', integrantes: [] }, modoManual: false }, 'p3');
+    expect((conRelojes.vista('Staff').payload as VistaStaff).comun.modoManual).toBe(false);
+    conRelojes.cerrar();
   });
 
   it('un commandId repetido devuelve el mismo resultado sin aplicar dos veces', async () => {

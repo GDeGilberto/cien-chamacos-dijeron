@@ -84,7 +84,9 @@ export function pantallaPara(vista: VistaTablero | null, sinPartida: boolean): P
     case 'CaraACara':
       return 'cara';
     case 'Desempate':
-      return vista.pregunta || c.primeroEnCara ? 'cara' : 'empate';
+      // La pregunta del cara a cara va al tablero solo si el staff la muestra (D-45): ya no avisa que arrancó el duelo.
+      // El "¡Empate!" es la intro de cada pregunta de desempate; del ciclo 2 en adelante y en el sorteo ya se está en el duelo.
+      return vista.pregunta || c.primeroEnCara || (c.ciclo ?? 1) > 1 || vista.aviso?.startsWith('¡Volado') ? 'cara' : 'empate';
     case 'Control':
       return 'ronda';
     case 'Robo':

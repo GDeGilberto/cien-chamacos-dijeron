@@ -7,13 +7,7 @@
         <span class="pildora c-rotulo">{{ e }}</span>
       }
     </div>
-    <app-cabecera-staff />
-    @if (respuestaUno(); as uno) {
-      <div class="tarjeta">
-        <p class="c-rotulo">{{ t.respuestaUno }}</p>
-        <p class="uno c-titulo">{{ uno.texto }} {{ uno.puntos }}</p>
-      </div>
-    }
+    <app-cabecera-staff [enorme]="true" />
     <p class="ayuda c-cuerpo">{{ t.elQueGane }}<br />{{ t.tocaEquipo }}</p>
     @if (a.puede('MarcarPrimero')) {
       <div class="equipos">
@@ -69,7 +63,7 @@
     @if (contestaRival()) {
       <app-intentos [comun]="comun" [ultimos]="1" />
     }
-    <app-cabecera-staff [compacta]="true" />
+    <app-cabecera-staff [compacta]="true" [grande]="true" />
     <p class="instruccion c-rotulo">{{ t.queRespondio(jugador().toUpperCase()) }}</p>
     <app-lista-respuestas
       [casillas]="a.vista()!.casillas"

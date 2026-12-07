@@ -26,6 +26,7 @@ export const PARTIDA_EJEMPLO: PartidaNueva = {
   equipoA: { nombre: 'Los Tamaleros', integrantes: ['Luis', 'Ana', 'Beto'] },
   equipoB: { nombre: 'Las Pozoleras', integrantes: ['Carmen', 'Diana', 'Elena'] },
   multiplicadores: [1, 1, 2, 3],
+  modoManual: false, // el guion de demostración usa "Ya repitió" y relojes
 };
 
 type Paso = [TipoComando, object?];
