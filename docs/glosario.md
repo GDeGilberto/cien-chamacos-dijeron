@@ -19,7 +19,7 @@ Términos del juego y técnicos. Las reglas están en [03-reglas-del-juego.md](0
 | **Pregunta de reemplazo** | La que entra al llegar al tope de ciclos. Se reservan 2 por partida |
 | **Control** | Derecho de un equipo a contestar por turnos en la ronda. El equipo con el control juega; no puede pasar |
 | **Turno** | La oportunidad de un jugador del equipo con el control para dar una respuesta |
-| **"Ya repetí"** | Toque que arranca los 5 s del turno (R-CTL-03) |
+| **"Ya repetí"** | Toque que arranca los 5 s del turno (R-CTL-03). No existe en modo manual (R-GEN-04) |
 | **Aviso** | Lo que recibe el staff cuando vence un reloj. Nunca decide solo |
 | **"Dar más tiempo"** | +5 s, una vez por respuesta del cara a cara o por turno |
 | **Revelar** | Voltear una casilla porque la dijeron. Suma al banco |

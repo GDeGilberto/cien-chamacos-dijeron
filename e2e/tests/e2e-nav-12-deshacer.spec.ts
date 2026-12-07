@@ -86,4 +86,32 @@ test.describe('E2E-NAV-12 deshacer (R-DSH-01 a 04)', () => {
     await expect(staff.page.getByRole('alertdialog')).toHaveCount(0);
     expect(tablero.vigia.vistas.filter((v) => v.payload.comun.fase === 'Robo').length).toBe(1); // solo el robo que se deshizo
   });
+
+  test('E2E_NAV_12_deshacer_el_cierre_automatico_de_la_ronda_vuelve_al_robo_y_vuelve_a_ocultar_las_restantes', async ({ juego }) => {
+    await juego.prepararPartida();
+    await juego.empezar();
+    const { staff, tablero } = juego;
+    const p = juego.pregunta;
+
+    await juego.marcarPrimero('A');
+    await staff.responder(1);
+    await staff.esperarFase('Control');
+    await juego.marcarX(2);
+    await staff.tocar('MARCAR X');
+    await staff.esperarFase('Robo');
+    await staff.tocar('FALLO'); // el servidor cierra la ronda y reparte 30 a A (R-ROB-05, R-BAN-02)
+    await staff.esperarFase('FinRonda');
+    expect([staff.comun.a.puntos, staff.comun.b.puntos]).toEqual([30, 0]);
+
+    // El cierre automático sí se puede deshacer (R-DSH-02): vuelve al robo, sin reparto y con las restantes ocultas.
+    expect(staff.comandos).toContain('Deshacer');
+    await staff.tocar('DESHACER');
+    await staff.esperarFase('Robo');
+    await juego.verificar();
+    expect([staff.comun.a.puntos, staff.comun.b.puntos]).toEqual([0, 0]);
+    expect(staff.comun.banco).toBe(30);
+    expect(tablero.vigia.estado.casillas.filter((c) => !c.revelada).every((c) => c.texto === null && c.puntos === null)).toBe(true);
+    await tablero.verificarSinFuga(p.respuestas.filter((r) => r.numero > 1).map((r) => r.texto));
+    expect(tablero.vigia.fugas).toEqual([]);
+  });
 });

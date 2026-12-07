@@ -71,7 +71,7 @@ test('E2E_NAV_15_reinicio_del_servidor_con_un_r10_activo_vuelve_en_pausa_recuper
   await staff.esperarFase('FinRonda');
   await juego.verificar();
   expect(staff.comun.banco).toBe(68);
-  await expect(staff.page.getByText('Propuesta: Las Pozoleras se lleva 68.')).toBeVisible();
+  await expect(staff.page.getByText('Reparto hecho: Las Pozoleras se lleva 68.')).toBeVisible();
   expect(tablero.vigia.fugas).toEqual([]);
 });
 

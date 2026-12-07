@@ -17,7 +17,7 @@ export async function agotarCiclos(juego: Juego) {
 }
 /**
  * Juega la pregunta en curso de forma corta: `para` gana el boton, dice la #1 (atajo, control), revela todo el resto
- * sin errores y reparte el banco entero a `para`.
+ * sin errores; al revelar la última el servidor cierra la ronda y reparte el banco entero a `para` (R-BAN-02).
  */
 export async function ganarRonda(juego: Juego, para: 'A' | 'B') {
   const { staff } = juego;
@@ -29,6 +29,6 @@ export async function ganarRonda(juego: Juego, para: 'A' | 'B') {
   await juego.revelar(...Array.from({ length: n - 1 }, (_, i) => i + 2));
   await staff.esperarFase('FinRonda');
   await juego.verificar();
-  await juego.confirmarReparto(para);
+  expect(juego.staff.vigia.ultima?.payload.beneficiario).toBe(para);
 }
 

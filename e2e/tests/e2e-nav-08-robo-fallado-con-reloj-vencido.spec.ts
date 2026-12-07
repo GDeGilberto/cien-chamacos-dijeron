@@ -48,15 +48,17 @@ test('E2E_NAV_08_robo_fallado_vence_el_r10_el_staff_marca_fallo_y_no_se_puede_de
   expect(r.rechazo?.codigo).toBe('EstadoInvalido');
   await hub.cerrar();
 
-  // El staff marca "Falló" (la respuesta del robo no estaba): banco 30 para A (R-ROB-05).
+  // El staff marca "Falló" (la respuesta del robo no estaba): el servidor reparte el banco 30 a A (R-ROB-05, R-BAN-02).
   await staff.tocar(staff.page.getByRole('alertdialog').getByRole('button', { name: 'SÍ, NO ESTÁ' }));
   await staff.esperarFase('FinRonda');
   await juego.verificar();
   expect(staff.comun.banco).toBe(30);
   expect(staff.comun.reloj).toBeNull();
-  await expect(staff.page.getByText('Propuesta: Los Tamaleros se lleva 30.')).toBeVisible();
-  await expect(staff.page.getByRole('button', { name: /^DAR 30 A TAMALEROS/ })).toBeVisible();
-  await expect(tablero.page.getByText('FIN DE RONDA · BANCO 30')).toBeVisible();
+  expect(staff.vigia.ultima?.payload.beneficiario).toBe('A');
+  expect([staff.comun.a.puntos, staff.comun.b.puntos]).toEqual([30, 0]);
+  await expect(staff.page.getByText('Reparto hecho: Los Tamaleros se lleva 30.')).toBeVisible();
+  await expect(staff.page.getByRole('button', { name: /^CORREGIR: DAR A POZOLERAS/ })).toBeVisible();
+  await expect(tablero.page.getByText('¡LOS TAMALEROS SE LLEVAN 30!')).toBeVisible();
 });
 
 test('E2E_NAV_08_variante_fallo_con_el_boton_fallo_antes_de_que_venza_el_reloj', async ({ juego }) => {
@@ -73,5 +75,5 @@ test('E2E_NAV_08_variante_fallo_con_el_boton_fallo_antes_de_que_venza_el_reloj',
   await staff.esperarFase('FinRonda');
   await juego.verificar();
   expect(staff.comun.banco).toBe(30);
-  await expect(staff.page.getByText('Propuesta: Las Pozoleras se lleva 30.')).toBeVisible();
+  await expect(staff.page.getByText('Reparto hecho: Las Pozoleras se lleva 30.')).toBeVisible();
 });
