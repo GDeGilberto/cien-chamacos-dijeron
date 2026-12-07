@@ -114,7 +114,9 @@ test.describe('E2E-NAV-25 Orden de las preguntas (D-42, D-43)', () => {
     for (let i = 0; i < 4; i++) {
       await page.keyboard.press('ArrowUp');
       await expect.poll(() => idsDelCsv(juego).indexOf('P05')).toBe(3 - i);
-      // Tras mover, la pantalla devuelve el foco al asa; esperar a que vuelva antes de la siguiente tecla.
+      // El archivo cambia antes de que la pantalla termine de guardar, y mientras guarda descarta las teclas.
+      // El anuncio aparece justo al terminar (y ahí vuelve el foco al asa): esperarlo antes de la siguiente tecla.
+      await expect(page.getByTestId('anuncio')).toContainText(`en la posición ${4 - i} de 12.`);
       await expect(page.locator('[data-asa="P05"]')).toBeFocused();
     }
     await expect.poll(() => idsDelCsv(juego)[0]).toBe('P05');
