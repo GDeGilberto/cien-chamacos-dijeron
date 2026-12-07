@@ -20,20 +20,6 @@ h1,
 .amarillo {
   color: var(--text-accent);
 }
-.tarjeta {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 14px;
-  border-radius: var(--radius-lg);
-  background: var(--color-navy-800);
-}
-.tarjeta .c-rotulo {
-  color: var(--text-secondary);
-}
-.naranja {
-  border: 3px solid var(--color-orange-500);
-}
 .ayuda {
   color: var(--text-secondary);
   text-align: center;

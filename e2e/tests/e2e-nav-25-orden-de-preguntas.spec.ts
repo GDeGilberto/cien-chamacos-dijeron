@@ -41,6 +41,8 @@ test.describe('E2E-NAV-25 Orden de las preguntas (D-42, D-43)', () => {
     const mover = async (id: string, tecla: 'ArrowUp' | 'ArrowDown') => {
       // La pantalla debe haber terminado el movimiento anterior (reflejar el archivo) antes de aceptar otra tecla.
       await expect.poll(() => idsEnPantalla(page)).toEqual(idsDelCsv(juego));
+      // Mientras guarda, el asa está deshabilitada y la pantalla descarta las teclas: esperar a que se habilite.
+      await expect(page.locator(`[data-asa="${id}"]`)).toBeEnabled();
       await page.locator(`[data-asa="${id}"]`).focus();
       await page.keyboard.press(tecla);
     };
@@ -49,6 +51,7 @@ test.describe('E2E-NAV-25 Orden de las preguntas (D-42, D-43)', () => {
     await expect.poll(() => idsDelCsv(juego).slice(0, 3)).toEqual(['P01', 'P03', 'P02']);
     await expect(page.locator('[data-asa="P03"]')).toBeFocused();
     await expect.poll(() => idsEnPantalla(page)).toEqual(idsDelCsv(juego));
+    await expect(page.locator('[data-asa="P03"]')).toBeEnabled();
     await page.keyboard.press('ArrowUp');
     await expect.poll(() => idsDelCsv(juego).slice(0, 3)).toEqual(['P03', 'P01', 'P02']);
     await mover('P01', 'ArrowDown');
@@ -117,6 +120,7 @@ test.describe('E2E-NAV-25 Orden de las preguntas (D-42, D-43)', () => {
       // El archivo cambia antes de que la pantalla termine de guardar, y mientras guarda descarta las teclas.
       // El anuncio aparece justo al terminar (y ahí vuelve el foco al asa): esperarlo antes de la siguiente tecla.
       await expect(page.getByTestId('anuncio')).toContainText(`en la posición ${4 - i} de 12.`);
+      await expect(page.locator('[data-asa="P05"]')).toBeEnabled();
       await expect(page.locator('[data-asa="P05"]')).toBeFocused();
     }
     await expect.poll(() => idsDelCsv(juego)[0]).toBe('P05');

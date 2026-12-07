@@ -48,6 +48,8 @@
 :host(.v-tablero.atenuado) {
   position: relative;
   isolation: isolate;
+  /* Aro del color del equipo, del mismo grosor que el borde verde del que tiene el control (igual que el staff). */
+  border: 8px solid transparent;
 }
 /* Equipo que espera: fondo en gris (capa propia con filtro) para que no compita con el que tiene el control. */
 :host(.v-tablero.atenuado)::before {
@@ -72,6 +74,10 @@
 :host(.v-tablero.en-control) .estado {
   color: var(--color-indigo-900);
   background: var(--color-green-500);
+}
+:host(.v-tablero.atenuado) .estado {
+  color: var(--color-neutral-0);
+  background: var(--color-red-700);
 }
 :host(.v-tablero) .puntos {
   font-size: 128px;

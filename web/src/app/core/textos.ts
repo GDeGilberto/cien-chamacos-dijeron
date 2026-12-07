@@ -125,8 +125,6 @@ export const TEXTOS = {
     otraVez: 'OTRA VEZ · NO SE VIO QUIÉN',
     caraACara: 'CARA A CARA',
     desempate: 'DESEMPATE',
-    presionoPrimero: 'PRESIONÓ PRIMERO',
-    contestaRival: 'AHORA CONTESTA',
     queRespondio: (jugador: string) => `¿QUÉ RESPONDIÓ ${jugador}? TOCA LA RESPUESTA`,
     repetidaAyuda: 'Si dice una ya revelada, tócala: cuenta como repetida',
     noEsta: 'NO ESTÁ',

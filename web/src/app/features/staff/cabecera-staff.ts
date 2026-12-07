@@ -14,7 +14,7 @@ import { AccionesStaff } from './acciones-staff';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (acciones.comun(); as c) {
-      @if (!compacta()) {
+      @if (!compacta() || conMarcador()) {
       <div class="marcador">
         <app-marcador [equipo]="c.a" lado="A" variante="celular" [apagado]="apagado()" [turno]="activo() === 'A'" [atenuado]="activo() === 'B'" />
         <app-marcador [equipo]="c.b" lado="B" variante="celular" [apagado]="apagado()" [turno]="activo() === 'B'" [atenuado]="activo() === 'A'" />
@@ -70,6 +70,10 @@ export class CabeceraStaff {
   readonly apagado = input(false);
   /** Sin marcador: solo la fila de la pregunta (cara a cara, donde el espacio vertical escasea). */
   readonly compacta = input(false);
+  /** Muestra las tarjetas de equipo aunque la cabecera sea compacta (cara a cara con alguien respondiendo). */
+  readonly conMarcador = input(false);
+  /** Equipo que actúa ahora, cuando la pantalla lo sabe mejor que la fase (p. ej. contesta el rival en el cara a cara). */
+  readonly equipoActivo = input<Equipo | null | undefined>(undefined);
   /** Pregunta protagonista: letra grande y marco, para cuando el staff la lee en voz alta (no hay presentador). */
   readonly grande = input(false);
   /** Todavía más grande: la pregunta es lo principal de la pantalla (cara a cara, antes de marcar quién fue primero). */
@@ -85,6 +89,8 @@ export class CabeceraStaff {
   protected readonly activo = computed<Equipo | null>(() => {
     const c = this.acciones.comun();
     if (!c) return null;
+    const explicito = this.equipoActivo();
+    if (explicito !== undefined) return explicito;
     if (c.fase === 'Robo') return c.a.enControl ? 'B' : c.b.enControl ? 'A' : null;
     if (c.fase === 'CaraACara' || c.fase === 'Desempate') return c.primeroEnCara;
     return c.a.enControl ? 'A' : c.b.enControl ? 'B' : null;
