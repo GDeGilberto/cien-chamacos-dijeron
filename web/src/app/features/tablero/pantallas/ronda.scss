@@ -46,19 +46,6 @@
   color: #fff;
   text-transform: uppercase;
 }
-.respuestas {
-  display: flex;
-  flex: 1;
-  gap: 28px;
-  min-height: 0;
-}
-.col {
-  display: grid;
-  flex: 1;
-  grid-template-rows: repeat(var(--filas), 1fr);
-  gap: 18px;
-  min-width: 0;
-}
 .marcador {
   display: flex;
   align-items: center;
