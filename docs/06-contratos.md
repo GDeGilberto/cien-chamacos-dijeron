@@ -83,9 +83,11 @@ Todos los manda el **staff**, salvo `RelojVencido` (sistema). El presentador es 
 | `CambiarModoManual` | `{ activo }` | No terminal | R-GEN-04 |
 | `ConfirmarReparto` | `{ equipo: "A" \| "B" }` | FinRonda, con un equipo distinto del beneficiario actual (corrección; sin equipo → `EstadoInvalido`) | R-BAN-02, D-36 |
 | `AjustarMarcador` | `{ equipo, puntos, motivo }` | FinRonda (o no terminal en modo manual) | R-BAN-04, R-GEN-04 |
-| `SiguienteRonda` | — | Preparando ya empezada, o FinRonda (ya repartida por el servidor) | R-GEN-01 |
+| `RevelarRestante` | `{ numero }` | FinRonda, con esa respuesta sin salir y aún sin mostrar (si no → `DatosInvalidos`) | R-BAN-03, D-38 |
+| `RevelarRestantes` | — | FinRonda, con al menos una por mostrar (si no falta ninguna → `EstadoInvalido`) | R-BAN-03, D-38 |
+| `SiguienteRonda` | — | Preparando ya empezada, o FinRonda ya repartida y con todas las restantes mostradas (con alguna por mostrar → `EstadoInvalido`) | R-GEN-01, D-38 |
 
-`RevelarRestantes` ya no existe (D-36): el servidor reparte y revela las restantes solo al cerrar la ronda.
+`RevelarRestante` y `RevelarRestantes` no cambian el `turnoId`, no son una acción deshacible (no borran ni reemplazan el Deshacer del cierre) y no tocan banco ni marcador. Como el resto, llevan `commandId` (idempotente) y `turnoId` (obligatorio).
 | `Pausar` / `Reanudar` | — | No terminal, con la primera ronda ya abierta. `Pausar` con rol `Sistema` = pausa automática (D-21) | R-PAU-01 a 05 |
 | `Deshacer` | — | Ronda abierta | R-DSH-01 a 04 |
 | `TerminarPartida` | — | No terminal | R-FIN-02 |
@@ -113,10 +115,12 @@ Un `commandId` repetido no es error: devuelve el mismo resultado que la primera 
 
 Ver `src/Domain/Vistas.cs`. Lo esencial:
 
-- `VistaTablero.casillas[i].texto` y `.puntos` son **null** si la casilla no está revelada. Al cerrar la ronda se revelan las restantes con su texto, y el tablero las muestra como "valen 0" (R-BAN-03).
+- `VistaTablero.casillas[i].texto` y `.puntos` son **null** si la casilla no está revelada. En `FinRonda`, cada restante que el staff muestra (`RevelarRestante`) llega con `revelada: false`, su `texto` y `puntos: 0`, y el tablero la pinta como "NO SALIÓ"; mientras el staff no la muestre sigue en null (R-BAN-03, D-38).
+- `VistaTablero.fallo` (`{ id, tipo, equipo } | null`): el último fallo de la partida, para animar la X grande (D-39). `tipo` es `CaraACara` ("No está"), `Turno` (X del equipo en control) o `Robo` (el rival no acertó; llega ya con la fase en `FinRonda`); `equipo` es el que falló. `id` solo crece (también después de Deshacer), así que la pantalla anima solo un `id` que no había visto: la primera vista que recibe, o una reconexión con el mismo `id`, no la repite. Es null al abrir una ronda o el desempate. No lleva texto de respuestas (ADR 0009). El tablero anima `CaraACara` y `Robo`; la X de turno ya sale del contador `xs`.
 - `VistaTablero.pregunta` es null en el cara a cara hasta que el staff marca quién ganó el botón.
 - `VistaStaff.comandosPermitidos` dice qué botones mostrar. La pantalla no decide reglas. El servidor lo calcula preguntándole al motor si aceptaría cada comando, así que nunca contradice a `Decidir`.
 - `VistaStaff.beneficiario` (`"A" | "B" | null`): en `FinRonda`, el equipo al que el servidor repartió el banco; null en las demás fases. La pantalla lo usa para mostrarlo y para ofrecer `ConfirmarReparto` al otro equipo (R-BAN-02).
+- `VistaStaff.restantesPorMostrar` (`number[]`): en `FinRonda`, los números de las respuestas que faltaron y el tablero aún no muestra; vacío en las demás fases o si no faltó ninguna. Con la lista vacía, `SiguienteRonda` está permitido (D-38).
 - `VistaStaff.preguntasLibres` (`{ id, categoria, texto }[]`) trae las preguntas que se pueden elegir en `PreguntasAgotadas` (R-PRG-03); vacío en las demás fases. Si viene vacío en esa fase, se sigue con la hoja impresa.
 - `VistaComun.ronda` es null antes de EMPEZAR y trae `numero: 0` en la pantalla "Reglas" (D-28).
 - `VistaComun.reloj`: corriendo trae `venceEpochMs`; en pausa, `restanteMs` (null en la pausa recuperada); con un aviso de tiempo pendiente, `restanteMs: 0` (el tablero muestra 0:00).

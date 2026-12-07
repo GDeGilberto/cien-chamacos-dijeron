@@ -77,7 +77,7 @@ stateDiagram-v2
   Control --> Robo: 3.ª X (R-CTL-07)
   Control --> FinRonda: todas reveladas; el servidor reparte (R-CTL-08, R-BAN-02)
   Robo --> FinRonda: responde o vence; el servidor reparte el banco al cerrar (R-ROB-04, 05, R-BAN-02)
-  FinRonda --> CaraACara: SiguienteRonda (ConfirmarReparto solo corrige)
+  FinRonda --> CaraACara: SiguienteRonda (con las restantes ya mostradas; ConfirmarReparto solo corrige)
   FinRonda --> Desempate: última ronda empatada (R-DES-01)
   FinRonda --> Terminada: última ronda (R-FIN-01)
   Desempate --> Terminada: resuelto o volado (R-DES-03)

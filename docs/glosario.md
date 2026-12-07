@@ -23,12 +23,14 @@ Términos del juego y técnicos. Las reglas están en [03-reglas-del-juego.md](0
 | **Aviso** | Lo que recibe el staff cuando vence un reloj. Nunca decide solo |
 | **"Dar más tiempo"** | +5 s, una vez por respuesta del cara a cara o por turno |
 | **Revelar** | Voltear una casilla porque la dijeron. Suma al banco |
-| **X** | Un error del equipo con el control. Con 3 X hay robo. Los fallos del cara a cara no son X |
+| **X** | Un error del equipo con el control. Con 3 X hay robo. Los fallos del cara a cara no son X (aunque el tablero también muestre una X grande al fallar, D-39) |
 | **Repetida** | Dijeron una respuesta ya revelada. No es X; contestan otra vez |
 | **"No está"** | La respuesta dicha no está en el tablero |
 | **Robo** | Tras la 3.ª X, el otro equipo da una sola respuesta en 10 s para llevarse el banco (R-ROB) |
 | **Banco** | Puntos en juego de la ronda: suma de reveladas × multiplicador. Lo calcula el servidor (R-BAN-01) |
 | **Reparto** | Al cerrar la ronda el servidor pasa el banco al marcador de un equipo. El staff solo puede corregir a quién (R-BAN-02) |
+| **Restantes** | Las respuestas que no salieron en la ronda. Valen 0. Al cerrar la ronda el staff las muestra en el tablero (MOSTRAR, una o todas) y hasta entonces no se puede pasar a la siguiente (R-BAN-03, D-38) |
+| **Fallo (X animada)** | Respuesta fallada que el tablero anima con una X grande: X de turno, "No está" en el cara a cara o robo fallado. El servidor manda un id que solo crece para animarla una sola vez (D-39) |
 | **Ajuste de marcador** | Corrección del marcador de una ronda ya repartida, con motivo, registrada en el log (R-BAN-04) |
 | **Marcador** | Puntos acumulados de cada equipo en la partida |
 | **Desempate** | Cara a cara extra si hay empate al final. Solo decide al ganador (R-DES) |
