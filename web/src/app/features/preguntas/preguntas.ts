@@ -167,10 +167,10 @@ export class PantallaPreguntas implements OnInit, OnDestroy {
     if (!a || a.pointerId !== ev.pointerId) return;
     a.y = ev.clientY;
     const filas = [...this.host.nativeElement.querySelectorAll<HTMLElement>('li[data-fila]')];
-    let destino = filas.length - 1;
+    let destino = filas.length - 1; // la fila (hueco) sobre la que está el puntero; más abajo de todas, la última
     for (let i = 0; i < filas.length; i++) {
       const r = filas[i].getBoundingClientRect();
-      if (ev.clientY < r.top + r.height / 2) {
+      if (ev.clientY < r.top + r.height) {
         destino = i;
         break;
       }
@@ -205,7 +205,6 @@ export class PantallaPreguntas implements OnInit, OnDestroy {
       this.adoptar(await this.api.revolverPreguntas());
       this.confirmandoRevolver.set(false);
       this.aviso.set({ texto: this.t.revueltas, error: false });
-      this.anuncio.set(this.t.revueltas);
     } catch (e) {
       if (this.esDeSesion(e)) return this.sesionVencida();
       this.confirmandoRevolver.set(false);
