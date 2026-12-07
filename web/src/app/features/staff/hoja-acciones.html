@@ -19,15 +19,15 @@
         @if (a.audio(); as au) {
           <li class="sonido" role="group" [attr.aria-label]="t.sonidoTitulo">
             <p class="c-rotulo">{{ t.sonidoTitulo }}</p>
-            <button type="button" class="opcion c-cuerpo-grande" role="switch" [attr.aria-checked]="au.silenciado" [disabled]="a.bloqueado()" (click)="a.ajustarAudio({ silenciado: !au.silenciado })">
+            <button type="button" class="opcion c-cuerpo-grande" role="switch" [attr.aria-checked]="au.silenciado" [disabled]="a.bloqueado() || !!a.pendiente()" (click)="a.ajustarAudio({ silenciado: !au.silenciado })">
               {{ t.sonidoSilencio }} <span class="interruptor" [class.on]="au.silenciado" aria-hidden="true"></span>
             </button>
-            <button type="button" class="opcion c-cuerpo-grande" role="switch" [attr.aria-checked]="au.musica" [disabled]="a.bloqueado()" (click)="a.ajustarAudio({ musica: !au.musica })">
+            <button type="button" class="opcion c-cuerpo-grande" role="switch" [attr.aria-checked]="au.musica" [disabled]="a.bloqueado() || !!a.pendiente()" (click)="a.ajustarAudio({ musica: !au.musica })">
               {{ t.sonidoMusica }} <span class="interruptor" [class.on]="au.musica" aria-hidden="true"></span>
             </button>
             <label class="c-cuerpo volumen" for="sonido-volumen">
               {{ t.sonidoVolumen }} <span class="c-nota">{{ au.volumen }}</span>
-              <input id="sonido-volumen" type="range" min="0" max="100" step="5" [value]="au.volumen" [disabled]="a.bloqueado()" (change)="cambiarVolumen($event)" />
+              <input id="sonido-volumen" type="range" min="0" max="100" step="5" [value]="au.volumen" [disabled]="a.bloqueado() || !!a.pendiente()" (change)="cambiarVolumen($event)" />
             </label>
             <p class="c-nota ayuda">{{ t.sonidoAyuda }}</p>
           </li>
