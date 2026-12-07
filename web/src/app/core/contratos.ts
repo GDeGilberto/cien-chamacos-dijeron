@@ -43,6 +43,9 @@ export type FormaDeGanar = 'Puntos' | 'Desempate' | 'Moneda';
 /** De dónde salió una pregunta nueva a mitad de ronda o desempate (Eventos.cs). */
 export type OrigenPregunta = 'Reemplazo' | 'Desempate' | 'Elegida';
 
+/** Qué fue lo que falló (Estado.cs, D-39). */
+export type TipoFallo = 'CaraACara' | 'Turno' | 'Robo';
+
 export const FASES_TERMINALES: readonly Fase[] = ['Terminada', 'Abandonada'];
 
 // ---------- Vistas (Vistas.cs) ----------
@@ -129,11 +132,27 @@ export interface VistaComun {
   intentos: IntentoVista[];
 }
 
+/**
+ * Último fallo de la partida (D-39): X de turno, "No está" en el cara a cara o robo fallado.
+ * `id` solo crece (también tras Deshacer): la pantalla anima la X de un id que no ha visto y no repite al reconectar.
+ * `equipo` es el que falló. Se limpia (null) al abrir una ronda.
+ */
+export interface FalloVista {
+  id: number;
+  tipo: TipoFallo;
+  equipo: Equipo;
+}
+
+/**
+ * En FinRonda, las casillas que faltaron llegan con `revelada: false`, `texto` y `puntos: 0` solo cuando el staff
+ * las mostró (RevelarRestante); mientras tanto siguen sin texto (D-38).
+ */
 export interface VistaTablero {
   comun: VistaComun;
   pregunta: PreguntaVista | null;
   casillas: CasillaVista[];
   aviso: string | null;
+  fallo: FalloVista | null;
 }
 
 export interface VistaStaff {
@@ -148,6 +167,8 @@ export interface VistaStaff {
   preguntasLibres: PreguntaLibreVista[];
   /** Solo en FinRonda: a quién repartió el servidor el banco (R-BAN-02). */
   beneficiario: Equipo | null;
+  /** Solo en FinRonda: números de las respuestas que faltaron y el tablero aún no muestra (D-38); vacío en las demás fases. */
+  restantesPorMostrar: number[];
 }
 
 export interface VistaPresentador {
@@ -204,6 +225,10 @@ export interface PayloadsComando {
   RepetidaRobo: Record<string, never>;
   /** Corrección del reparto automático: el banco pasa a este equipo (R-BAN-02, D-36). */
   ConfirmarReparto: { equipo: Equipo };
+  /** Muestra en el tablero una respuesta que faltó, con 0 puntos (R-BAN-03, D-38). Solo en FinRonda. */
+  RevelarRestante: { numero: number };
+  /** Muestra de una vez todas las que faltaron (R-BAN-03, D-38). */
+  RevelarRestantes: Record<string, never>;
   AjustarMarcador: { equipo: Equipo; puntos: number; motivo: string };
   Pausar: Record<string, never>;
   Reanudar: Record<string, never>;

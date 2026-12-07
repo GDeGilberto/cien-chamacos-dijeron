@@ -11,7 +11,7 @@ const aparece = (texto: string, palabra: string) =>
 
 const ESCENAS_TABLERO: (number | string)[] = [
   ESCENAS['bienvenida'], ESCENAS['reglas'], ESCENAS['cara'], ESCENAS['responde'], ESCENAS['rival'], ESCENAS['control'],
-  ESCENAS['ronda'], ESCENAS['x'], ESCENAS['robo'], ESCENAS['fin'], ESCENAS['reparto'],
+  ESCENAS['ronda'], ESCENAS['x'], ESCENAS['robo'], ESCENAS['fin'], ESCENAS['reparto'], ESCENAS['fin-completo'],
   'desempate', 'desempate-cara', 'sorteo', 'elige-control', 'pausa', 'ganador',
 ];
 
@@ -120,4 +120,80 @@ describe('Tablero en modo manual (R-GEN-04)', () => {
       }
     });
   }
+});
+
+describe('X de un fallo en el tablero (D-39)', () => {
+  const mandar = (sim: ReturnType<typeof simuladorEn>, tipo: string, payload: object = {}) =>
+    sim.enviar({ tipo: tipo as never, payload: payload as never, commandId: `c-${Math.random()}`, turnoId: (sim.vista('Staff').payload as VistaStaff).comun.turnoId });
+  const x = (el: HTMLElement) => el.querySelector('app-fallo-tablero');
+
+  it('robo fallado: sale la X con el equipo que falló aunque la fase ya sea fin de ronda, y se quita sola', async () => {
+    const sim = simuladorEn(ESCENAS['robo']);
+    try {
+      const { f, el } = await montarPantalla(PantallaTablero, sim);
+      expect(x(el)).toBeNull();
+      await mandar(sim, 'ResponderRobo', { numero: null });
+      await vi.waitFor(() => {
+        f.detectChanges();
+        expect(x(el)).not.toBeNull();
+      });
+      expect(x(el)!.getAttribute('data-tipo')).toBe('Robo');
+      expect(x(el)!.textContent).toContain(TEXTOS.tablero.roboFallado);
+      expect(x(el)!.textContent).toContain('Las Pozoleras');
+      expect((sim.vista('Tablero').payload as VistaTablero).comun.fase).toBe('FinRonda');
+      await vi.waitFor(
+        () => {
+          f.detectChanges();
+          expect(x(el)).toBeNull();
+        },
+        { timeout: 4000 },
+      );
+    } finally {
+      sim.cerrar();
+    }
+  });
+
+  it('cara a cara: "No está" muestra la X del equipo que respondió', async () => {
+    const sim = simuladorEn(ESCENAS['responde']);
+    try {
+      const { f, el } = await montarPantalla(PantallaTablero, sim);
+      expect(x(el)).toBeNull();
+      await mandar(sim, 'ResponderCara', { numero: null });
+      await vi.waitFor(() => {
+        f.detectChanges();
+        expect(x(el)).not.toBeNull();
+      });
+      expect(x(el)!.getAttribute('data-tipo')).toBe('CaraACara');
+      expect(x(el)!.textContent).toContain(TEXTOS.tablero.noEstaX);
+    } finally {
+      sim.cerrar();
+    }
+  });
+
+  it('un fallo que ya estaba en la primera vista no se anima (reconexión)', async () => {
+    const sim = simuladorEn(ESCENAS['fin']); // ya hay un robo fallado en la vista
+    try {
+      expect((sim.vista('Tablero').payload as VistaTablero).fallo?.tipo).toBe('Robo');
+      const { f, el } = await montarPantalla(PantallaTablero, sim);
+      f.detectChanges();
+      expect(x(el)).toBeNull();
+    } finally {
+      sim.cerrar();
+    }
+  });
+
+  it('la X de turno sigue en su pantalla y no se duplica con la del fallo', async () => {
+    const turno = simuladorEn(ESCENAS['ronda']);
+    try {
+      const { f, el } = await montarPantalla(PantallaTablero, turno);
+      await mandar(turno, 'MarcarX');
+      await vi.waitFor(() => {
+        f.detectChanges();
+        expect(el.querySelector('.velo-x')).not.toBeNull();
+      });
+      expect(x(el)).toBeNull();
+    } finally {
+      turno.cerrar();
+    }
+  });
 });

@@ -51,6 +51,10 @@
     }
   }
 
+  @if (falloVisible(); as fallo) {
+    <app-fallo-tablero [fallo]="fallo" [equipo]="falloEquipo()" />
+  }
+
   @if (v?.comun?.pausa; as pausa) {
     <app-pausa-tablero [tipo]="pausa" />
   }

@@ -64,14 +64,80 @@ describe('SimuladorJuego', () => {
     }
   });
 
-  it('al cerrar la ronda el tablero recibe las restantes con texto y 0 puntos (R-BAN-03)', async () => {
+  it('al cerrar la ronda las restantes siguen ocultas hasta que el staff las muestra (R-BAN-03, D-38)', async () => {
     for (const [tipo, payload] of GUION_DEMO.slice(0, 14)) await mandar(tipo, payload ?? {});
-    const restantes = tablero(sim).casillas.filter((c) => !c.revelada);
-    expect(restantes.length).toBe(4);
-    for (const c of restantes) {
-      expect(c.texto).not.toBeNull();
-      expect(c.puntos).toBe(0);
-    }
+    const ocultas = () => tablero(sim).casillas.filter((c) => !c.revelada);
+    expect(ocultas().length).toBe(4);
+    for (const c of ocultas()) expect([c.texto, c.puntos]).toEqual([null, null]);
+    expect(staff(sim).restantesPorMostrar.length).toBe(4);
+    expect(staff(sim).comandosPermitidos).not.toContain('SiguienteRonda');
+    expect(staff(sim).comandosPermitidos).toContain('RevelarRestantes');
+    expect((await mandar('SiguienteRonda')).rechazo?.codigo).toBe('EstadoInvalido');
+
+    const turno = staff(sim).comun.turnoId;
+    const [primera] = staff(sim).restantesPorMostrar;
+    expect((await mandar('RevelarRestante', { numero: primera })).aceptado).toBe(true);
+    expect(staff(sim).comun.turnoId).toBe(turno); // no cambia el turno (D-38)
+    const mostrada = tablero(sim).casillas.find((c) => c.numero === primera)!;
+    expect(mostrada.revelada).toBe(false);
+    expect(mostrada.texto).not.toBeNull();
+    expect(mostrada.puntos).toBe(0);
+    expect(ocultas().filter((c) => c.texto === null).length).toBe(3);
+    expect((await mandar('RevelarRestante', { numero: primera })).rechazo?.codigo).toBe('DatosInvalidos');
+
+    expect((await mandar('RevelarRestantes')).aceptado).toBe(true);
+    expect(staff(sim).restantesPorMostrar).toEqual([]);
+    for (const c of ocultas()) expect(c.puntos).toBe(0);
+    expect(staff(sim).comandosPermitidos).toContain('SiguienteRonda');
+    expect(staff(sim).comun.a.puntos).toBe(54); // lo que faltó no cambia el marcador
+  });
+
+  it('RevelarRestante con el mismo commandId se aplica una sola vez', async () => {
+    for (const [tipo, payload] of GUION_DEMO.slice(0, 14)) await mandar(tipo, payload ?? {});
+    const [n] = staff(sim).restantesPorMostrar;
+    const id = nuevoCommandId();
+    const r1 = await mandar('RevelarRestante', { numero: n }, id);
+    const version = sim.estadoActual!.version;
+    expect(await mandar('RevelarRestante', { numero: n }, id)).toEqual(r1);
+    expect(sim.estadoActual!.version).toBe(version);
+  });
+
+  it('si no faltó ninguna respuesta, la siguiente ronda está habilitada y no hay nada que mostrar', async () => {
+    for (const [tipo, payload] of GUION_DEMO.slice(0, 14)) await mandar(tipo, payload ?? {});
+    await mandar('RevelarRestantes');
+    expect((await mandar('RevelarRestantes')).rechazo?.codigo).toBe('EstadoInvalido');
+    expect(staff(sim).restantesPorMostrar).toEqual([]);
+  });
+
+  it('deshacer el cierre de la ronda vuelve a ocultar lo ya mostrado', async () => {
+    for (const [tipo, payload] of GUION_DEMO.slice(0, 14)) await mandar(tipo, payload ?? {});
+    await mandar('RevelarRestantes');
+    expect(staff(sim).puedeDeshacer).toBe(true);
+    await mandar('Deshacer');
+    expect(staff(sim).comun.fase).toBe('Robo');
+    expect(tablero(sim).casillas.filter((c) => !c.revelada).every((c) => c.texto === null)).toBe(true);
+  });
+
+  it('la señal de fallo del tablero lleva id que crece, tipo y equipo (D-39)', async () => {
+    expect(tablero(sim).fallo).toBeNull();
+    for (const [tipo, payload] of GUION_DEMO.slice(0, 5)) await mandar(tipo, payload ?? {}); // ... el rival dice "No está"
+    expect(tablero(sim).fallo).toEqual({ id: 1, tipo: 'CaraACara', equipo: 'B' });
+    for (const [tipo, payload] of GUION_DEMO.slice(5, 9)) await mandar(tipo, payload ?? {}); // una X de turno
+    expect(tablero(sim).fallo).toEqual({ id: 2, tipo: 'Turno', equipo: 'A' });
+    for (const [tipo, payload] of GUION_DEMO.slice(9, 14)) await mandar(tipo, payload ?? {}); // 2 X más y robo fallado
+    expect(tablero(sim).fallo).toEqual({ id: 5, tipo: 'Robo', equipo: 'B' });
+    expect(tablero(sim).comun.fase).toBe('FinRonda');
+  });
+
+  it('deshacer no reutiliza el id del fallo y la ronda nueva lo limpia', async () => {
+    for (const [tipo, payload] of GUION_DEMO.slice(0, 9)) await mandar(tipo, payload ?? {});
+    const id = tablero(sim).fallo!.id;
+    await mandar('Deshacer');
+    expect(tablero(sim).fallo?.id).toBe(id);
+    await mandar('MarcarX');
+    expect(tablero(sim).fallo!.id).toBeGreaterThan(id);
+    for (const [tipo, payload] of GUION_DEMO.slice(9)) await mandar(tipo, payload ?? {});
+    expect(tablero(sim).fallo).toBeNull();
   });
 
   it('cada vista trae la época del servidor', () => {

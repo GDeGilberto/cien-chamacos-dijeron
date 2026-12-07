@@ -4,6 +4,7 @@ import {
   CasillaVista,
   Equipo,
   EquipoVista,
+  FalloVista,
   Fase,
   FASES_TERMINALES,
   PartidaNueva,
@@ -61,7 +62,11 @@ export interface EstadoSim {
   reemplazosUsados: number;
   desempatePregunta: number;
   reveladas: number[];
+  /** Restantes que el staff ya mostró en el tablero (FinRonda); valen 0 y no están en `reveladas` (R-BAN-03, D-38). */
   valeCero: number[];
+  /** Cuenta de fallos de toda la partida y el último (D-39); el id no se reutiliza ni al deshacer. */
+  fallos: number;
+  ultimoFallo: FalloVista | null;
   xs: number;
   banco: number;
   enControl: Equipo | null;
@@ -110,6 +115,10 @@ const NO_DESHACIBLES: TipoComando[] = [
   'RelojVencido',
 ];
 
+/** No cuentan como acción: conservan el Deshacer que había. Mostrar restantes tampoco cambia el turnoId (D-23, D-38). */
+const SIN_ACCION: TipoComando[] = ['Pausar', 'Reanudar', 'CambiarModoManual', 'RevelarRestante', 'RevelarRestantes'];
+const SIN_TURNO_NUEVO: TipoComando[] = SIN_ACCION;
+
 export function crearEstado(partidaId: string, nueva: PartidaNueva, preguntas = PREGUNTAS_DEMO): EstadoSim {
   return {
     partidaId,
@@ -127,6 +136,8 @@ export function crearEstado(partidaId: string, nueva: PartidaNueva, preguntas = 
     desempatePregunta: 0,
     reveladas: [],
     valeCero: [],
+    fallos: 0,
+    ultimoFallo: null,
     xs: 0,
     banco: 0,
     enControl: null,
@@ -212,7 +223,22 @@ function abrirCara(e: EstadoSim, pregunta: number, ciclo = 1, topes = 0) {
   e.intentos = [];
 }
 
+/** Una respuesta fallada: sube el contador y deja el id para que el tablero anime la X (D-39). */
+function registrarFallo(e: EstadoSim, tipo: FalloVista['tipo'], equipo: Equipo) {
+  e.fallos += 1;
+  e.ultimoFallo = { id: e.fallos, tipo, equipo };
+}
+
+/** Respuestas que ni salieron ni se han mostrado todavía, en orden (FinRonda, D-38). */
+function pendientes(e: EstadoSim): number[] {
+  if (e.fase !== 'FinRonda') return [];
+  return (preguntaActual(e)?.respuestas ?? [])
+    .map((r) => r.numero)
+    .filter((n) => !e.reveladas.includes(n) && !e.valeCero.includes(n));
+}
+
 function abrirRonda(e: EstadoSim) {
+  e.ultimoFallo = null;
   e.ronda += 1;
   e.fase = 'CaraACara';
   const indice = e.ronda - 1;
@@ -238,19 +264,13 @@ function ganaControl(e: EstadoSim, equipo: Equipo) {
 /** En modo manual no existe "Ya repetí": el turno nace respondiendo (R-GEN-04, D-37). */
 const pasoInicial = (e: EstadoSim): PasoControl => (e.modoManual ? 'Respondiendo' : 'EsperaYaRepeti');
 
-/** El servidor reparte el banco y revela las restantes con 0 puntos al cerrar la ronda (R-BAN-02, R-BAN-03). */
+/** El servidor reparte el banco al cerrar la ronda (R-BAN-02); las restantes las muestra el staff (R-BAN-03, D-38). */
 function cerrarRonda(e: EstadoSim, beneficiario: Equipo) {
   e.fase = 'FinRonda';
   e.reloj = null;
   e.pasoControl = null;
   e.marcador[beneficiario] += e.banco;
   e.reparto = { beneficiario };
-  for (const r of preguntaActual(e)?.respuestas ?? []) {
-    if (!e.reveladas.includes(r.numero)) {
-      e.reveladas.push(r.numero);
-      e.valeCero.push(r.numero);
-    }
-  }
 }
 
 function ganaDesempate(e: EstadoSim, equipo: Equipo) {
@@ -322,7 +342,9 @@ export function permitidos(e: EstadoSim): TipoComando[] {
       lista.push('ResponderRobo', 'RepetidaRobo');
       break;
     case 'FinRonda':
-      lista.push('ConfirmarReparto', 'AjustarMarcador', 'SiguienteRonda');
+      lista.push('ConfirmarReparto', 'AjustarMarcador');
+      // D-38: la siguiente ronda espera a que el staff muestre todo lo que faltó; sin faltantes, está habilitada.
+      lista.push(...(pendientes(e).length ? (['RevelarRestante', 'RevelarRestantes'] as const) : (['SiguienteRonda'] as const)));
       break;
     case 'PreguntasAgotadas':
       lista.push('ElegirPregunta');
@@ -353,6 +375,12 @@ export function decidir(estado: EstadoSim, sobre: SobreComando, ahora: number): 
     return rechazar('TurnoObsoleto', 'El turno cambió');
   }
   if (!permitidos(estado).includes(tipo)) return rechazar('EstadoInvalido', `${tipo} no aplica en ${estado.fase}`);
+  if (tipo === 'RevelarRestante') {
+    const { numero } = sobre.payload as PayloadsComando['RevelarRestante'];
+    if (!pendientes(estado).includes(numero)) {
+      return rechazar('DatosInvalidos', `La respuesta ${numero} no está por mostrar`);
+    }
+  }
   if (tipo === 'ConfirmarReparto') {
     const { equipo } = sobre.payload as PayloadsComando['ConfirmarReparto'];
     if (!equipo || equipo === estado.reparto?.beneficiario) return rechazar('EstadoInvalido', 'Solo se corrige a otro equipo');
@@ -368,13 +396,13 @@ export function decidir(estado: EstadoSim, sobre: SobreComando, ahora: number): 
     e.aviso = null;
     const error = aplicar(e, tipo, sobre.payload as PayloadsComando[TipoComando], ahora);
     if (error) return rechazar('DatosInvalidos', error);
-    const conservaDeshacer = tipo === 'Pausar' || tipo === 'Reanudar' || tipo === 'CambiarModoManual';
+    const conservaDeshacer = SIN_ACCION.includes(tipo);
     e.anterior = conservaDeshacer ? estado.anterior : NO_DESHACIBLES.includes(tipo) ? null : estado;
   }
   e.anuncio =
     tipo === 'Deshacer' ? `${PREFIJO_DESHACER}: ${estado.ultimaAccion ?? 'la última acción'}` : tipo === 'OtraVez' ? '¡Otra vez!' : null;
   e.version = estado.version + 1;
-  if (!['Pausar', 'Reanudar', 'CambiarModoManual'].includes(tipo)) e.turnoId = estado.turnoId + 1;
+  if (!SIN_TURNO_NUEVO.includes(tipo)) e.turnoId = estado.turnoId + 1;
   return { estado: e, resultado: aceptado(e.version), avisoDeshacer };
 }
 
@@ -383,6 +411,8 @@ function deshacer(estado: EstadoSim, ahora: number): EstadoSim {
   const e: EstadoSim = structuredClone({ ...estado.anterior!, anterior: null });
   e.pausa = estado.pausa;
   e.modoManual = estado.modoManual;
+  e.fallos = estado.fallos; // el id de fallo no se reutiliza (D-39)
+  e.ultimoFallo = estado.ultimoFallo;
   e.ultimaAccion = null;
   e.aviso = null;
   if (e.modoManual && e.pasoControl === 'EsperaYaRepeti') e.pasoControl = 'Respondiendo'; // R-GEN-04
@@ -456,6 +486,7 @@ function aplicar(e: EstadoSim, tipo: TipoComando, payload: PayloadsComando[TipoC
       const puntos = numero === null ? null : revelar(e, numero, e.fase !== 'Desempate');
       e.intentos = [...e.intentos, { equipo: quien, jugador: jugadorEnTurno(e, quien) ?? nombre(quien), numero }];
       e.ultimaAccion = numero === null ? `${nombre(quien)}: no está` : `${nombre(quien)}: ${respuesta(e, numero)!.texto}`;
+      if (numero === null) registrarFallo(e, 'CaraACara', quien);
       if (cara.paso === 'RespondePrimero') {
         if (numero === 1) {
           if (e.fase === 'Desempate') ganaDesempate(e, quien);
@@ -525,6 +556,7 @@ function aplicar(e: EstadoSim, tipo: TipoComando, payload: PayloadsComando[TipoC
       e.xs += 1;
       e.turno[equipo] += 1;
       e.ultimaAccion = `X a ${nombre(equipo)}`;
+      registrarFallo(e, 'Turno', equipo);
       if (e.xs >= 3) {
         e.fase = 'Robo';
         e.pasoControl = null;
@@ -559,6 +591,7 @@ function aplicar(e: EstadoSim, tipo: TipoComando, payload: PayloadsComando[TipoC
         cerrarRonda(e, ladron);
       } else {
         e.ultimaAccion = 'Robo fallado';
+        registrarFallo(e, 'Robo', ladron);
         cerrarRonda(e, e.enControl!);
       }
       return null;
@@ -576,6 +609,14 @@ function aplicar(e: EstadoSim, tipo: TipoComando, payload: PayloadsComando[TipoC
       e.ultimaAccion = `${e.banco} a ${nombre(equipo)}`;
       return null;
     }
+    case 'RevelarRestante': {
+      const { numero } = payload as PayloadsComando['RevelarRestante'];
+      e.valeCero.push(numero);
+      return null;
+    }
+    case 'RevelarRestantes':
+      e.valeCero.push(...pendientes(e));
+      return null;
     case 'AjustarMarcador': {
       const { equipo, puntos, motivo } = payload as PayloadsComando['AjustarMarcador'];
       if (!motivo?.trim() || !Number.isFinite(puntos) || puntos === 0) return 'Faltan puntos o motivo';
@@ -588,6 +629,7 @@ function aplicar(e: EstadoSim, tipo: TipoComando, payload: PayloadsComando[TipoC
         abrirRonda(e);
       } else if (e.marcador.A === e.marcador.B) {
         e.fase = 'Desempate';
+        e.ultimoFallo = null;
         e.desempatePregunta = 1;
         abrirCara(e, INDICE_DESEMPATE);
       } else {
@@ -716,9 +758,9 @@ function intentosVista(e: EstadoSim): IntentoVista[] {
 
 function casillas(e: EstadoSim, ocultar: boolean): CasillaVista[] {
   return (preguntaActual(e)?.respuestas ?? []).map((r) => {
-    // Las que se revelan al cerrar (R-BAN-03) no cuentan como reveladas: el tablero las recibe con texto y 0 puntos.
+    // Las restantes que el staff mostró (R-BAN-03, D-38) no cuentan como reveladas: el tablero las recibe con texto y 0 puntos.
     const cero = e.valeCero.includes(r.numero);
-    const revelada = e.reveladas.includes(r.numero) && !cero;
+    const revelada = e.reveladas.includes(r.numero);
     const visible = revelada || cero || !ocultar;
     return {
       numero: r.numero,
@@ -762,7 +804,13 @@ function avisoTablero(e: EstadoSim): string | null {
 }
 
 export function vistaTablero(e: EstadoSim): VistaTablero {
-  return { comun: vistaComun(e), pregunta: preguntaVista(e, true), casillas: casillas(e, true), aviso: avisoTablero(e) };
+  return {
+    comun: vistaComun(e),
+    pregunta: preguntaVista(e, true),
+    casillas: casillas(e, true),
+    aviso: avisoTablero(e),
+    fallo: e.ultimoFallo,
+  };
 }
 
 export function vistaStaff(e: EstadoSim): VistaStaff {
@@ -776,6 +824,7 @@ export function vistaStaff(e: EstadoSim): VistaStaff {
     aviso: e.reloj?.vencido ? e.aviso : null,
     preguntasLibres: e.fase === 'PreguntasAgotadas' ? preguntasLibres(e) : [],
     beneficiario: e.fase === 'FinRonda' ? (e.reparto?.beneficiario ?? null) : null,
+    restantesPorMostrar: pendientes(e),
   };
 }
 

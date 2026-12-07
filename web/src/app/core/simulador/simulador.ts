@@ -44,8 +44,9 @@ export const GUION_DEMO: Paso[] = [
   ['MarcarX'], // 10
   ['YaRepeti'], // 11
   ['MarcarX'], // 12 robo
-  ['ResponderRobo', { numero: null }], // 13 fin de ronda: el servidor reparte y revela las restantes solo
-  ['SiguienteRonda'], // 14 ronda 2
+  ['ResponderRobo', { numero: null }], // 14 fin de ronda: el servidor reparte; faltan 4 respuestas por mostrar
+  ['RevelarRestantes'], // 15 el staff muestra lo que faltó (D-38)
+  ['SiguienteRonda'], // 16 ronda 2
 ];
 
 export const ESCENAS: Record<string, number> = {
@@ -61,7 +62,8 @@ export const ESCENAS: Record<string, number> = {
   robo: 13,
   fin: 14,
   reparto: 14,
-  ronda2: 15,
+  'fin-completo': 15,
+  ronda2: 16,
 };
 
 let contadorPartidas = 0;
@@ -124,7 +126,7 @@ export class SimuladorJuego {
     const base = () => {
       this.estado = null;
       this.crearPartida(PARTIDA_EJEMPLO);
-      this.irAEscena(15);
+      this.irAEscena(16);
     };
     const ajustar = (cambios: Partial<EstadoSim>) => {
       this.cambiar({ ...this.estado!, ...cambios, version: this.estado!.version + 1, turnoId: this.estado!.turnoId + 1 });
