@@ -71,3 +71,12 @@ h1,
   border-radius: var(--radius-pill);
   color: var(--text-secondary);
 }
+
+.titulo h1 {
+  font-size: 24px;
+  white-space: nowrap;
+}
+.titulo .pildora {
+  padding: 4px 8px;
+  white-space: nowrap;
+}
