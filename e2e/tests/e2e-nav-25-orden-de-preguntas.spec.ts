@@ -111,6 +111,8 @@ test.describe('E2E-NAV-25 Orden de las preguntas (D-42, D-43)', () => {
     for (let i = 0; i < 4; i++) {
       await page.keyboard.press('ArrowUp');
       await expect.poll(() => idsDelCsv(juego).indexOf('P05')).toBe(3 - i);
+      // Tras mover, la pantalla devuelve el foco al asa; esperar a que vuelva antes de la siguiente tecla.
+      await expect(page.locator('[data-asa="P05"]')).toBeFocused();
     }
     await expect.poll(() => idsDelCsv(juego)[0]).toBe('P05');
     const orden = idsDelCsv(juego);
