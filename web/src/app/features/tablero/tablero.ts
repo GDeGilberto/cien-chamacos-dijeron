@@ -17,6 +17,7 @@ import { SeguidorDePartida } from '../../core/seguidor-de-partida';
 import { TEXTOS } from '../../core/textos';
 import { ServicioSonido } from '../../core/sonido/servicio-sonido';
 import { Aviso } from '../../shared/ui/aviso';
+import { Confeti } from '../../shared/ui/confeti';
 import { ControlSonido } from '../../shared/ui/control-sonido';
 import { Escenario } from './escenario';
 import { CaraACaraTablero } from './pantallas/cara-a-cara';
@@ -106,6 +107,7 @@ export function pantallaPara(vista: VistaTablero | null, sinPartida: boolean): P
     Escenario,
     Aviso,
     ControlSonido,
+    Confeti,
     EsperaTablero,
     PresentacionTablero,
     ReglasTablero,

@@ -2,7 +2,16 @@ import { VistaTablero } from '../contratos';
 
 /** Cada sonido que el tablero sabe hacer. Los eventos de la vista se traducen a estos nombres (sin tocar el audio). */
 export type Cue =
-  'acierto' | 'x' | 'boton' | 'robo' | 'tic' | 'cobro' | 'fanfarria' | 'inicioRonda';
+  | 'acierto'
+  | 'x'
+  | 'boton'
+  | 'robo'
+  | 'tic'
+  | 'cobro'
+  | 'fanfarria'
+  | 'inicioRonda'
+  | 'aplausos'
+  | 'pausa';
 
 /** Cuántas casillas reveladas hay (las del cierre de ronda no cuentan: ahí no se acierta nada). */
 function reveladas(v: VistaTablero): number {
@@ -24,11 +33,17 @@ export function detectarCues(antes: VistaTablero | null, ahora: VistaTablero | n
     cues.push('inicioRonda');
   if (!a.primeroEnCara && n.primeroEnCara && (n.fase === 'CaraACara' || n.fase === 'Desempate'))
     cues.push('boton');
-  if (n.xs > a.xs) cues.push('x');
+  // Equivocarse: sube el contador de X o el intento del cara a cara/desempate es "no está".
+  const fallosCara = (v: VistaTablero) => v.comun.intentos.filter((i) => i.noEsta).length;
+  if (n.xs > a.xs || fallosCara(ahora) > fallosCara(antes)) cues.push('x');
+  if (n.pausa && !a.pausa) cues.push('pausa');
   if (n.fase === 'Robo' && a.fase !== 'Robo') cues.push('robo');
   if (n.fase !== 'FinRonda' && reveladas(ahora) > reveladas(antes) && n.xs <= a.xs)
     cues.push('acierto');
-  if (n.fase === 'FinRonda' && a.fase !== 'FinRonda') cues.push('cobro');
+  if (n.fase === 'FinRonda' && a.fase !== 'FinRonda') {
+    cues.push('cobro');
+    if (n.a.puntos !== a.a.puntos || n.b.puntos !== a.b.puntos) cues.push('aplausos');
+  }
   if (n.fase === 'Terminada' && a.fase !== 'Terminada') cues.push('fanfarria');
   return cues;
 }

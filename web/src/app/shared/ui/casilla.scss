@@ -53,8 +53,23 @@
 }
 
 .volteo {
-  animation: volteo var(--motion-flip) cubic-bezier(0.2, 0.8, 0.3, 1.2) both;
+  animation:
+    volteo var(--motion-flip) cubic-bezier(0.2, 0.8, 0.3, 1.2) both,
+    rebote 0.45s ease-out var(--motion-flip) both;
   transform-origin: 50% 50%;
+}
+
+@keyframes rebote {
+  /* `scale` va aparte de `transform` para no pelear con el volteo. */
+  0% {
+    scale: 1;
+  }
+  40% {
+    scale: 1.08;
+  }
+  100% {
+    scale: 1;
+  }
 }
 
 @keyframes volteo {

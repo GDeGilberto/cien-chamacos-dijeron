@@ -46,6 +46,40 @@ describe('detectarCues', () => {
     expect(cues).not.toContain('acierto');
   });
 
+  it('suena el aplauso al cobrar solo si cambió el marcador, y la pausa al pausar', () => {
+    const base = vistaEn(13);
+    const fin = vistaEn(14);
+    const conPuntos = {
+      ...fin,
+      comun: { ...fin.comun, a: { ...fin.comun.a, puntos: base.comun.a.puntos + 10 } },
+    };
+    expect(detectarCues(base, conPuntos)).toContain('aplausos');
+    expect(
+      detectarCues(base, { ...fin, comun: { ...fin.comun, a: base.comun.a, b: base.comun.b } }),
+    ).not.toContain('aplausos');
+    expect(detectarCues(base, { ...base, comun: { ...base.comun, pausa: 'Operativa' } })).toContain(
+      'pausa',
+    );
+  });
+
+  it('suena el buzzer cuando un intento del cara a cara es "no está"', () => {
+    const base = vistaEn(2);
+    const intento = {
+      equipo: 'A' as const,
+      jugador: 'Luis',
+      noEsta: true,
+      numero: null,
+      texto: null,
+      puntos: null,
+    };
+    expect(
+      detectarCues(base, {
+        ...base,
+        comun: { ...base.comun, intentos: [...base.comun.intentos, intento] },
+      }),
+    ).toContain('x');
+  });
+
   it('no suena nada si es otra partida', () => {
     const base = vistaEn(13);
     const otra = { ...vistaEn(14), comun: { ...vistaEn(14).comun, partidaId: 'otra' } };

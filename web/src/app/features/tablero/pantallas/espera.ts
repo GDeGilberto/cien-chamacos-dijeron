@@ -40,7 +40,12 @@ import { Mascota } from '../../../shared/ui/mascota';
       padding: 18px 80px; border-radius: 18px; font: 400 60px/1.2 var(--fuente-titulo); color: var(--color-indigo-900);
       background: var(--efecto-oro); box-shadow: 0 8px 0 var(--efecto-oro-sombra);
     }
-    .mascota { position: absolute; left: 1380px; top: 600px; }
+    .mascota { position: absolute; left: 1380px; top: 600px; animation: salta 1.6s ease-in-out infinite; }
+    .titulo { animation: entra 0.9s cubic-bezier(0.2, 0.8, 0.3, 1.2) both; }
+    .placa { animation: brilla 2.4s ease-in-out infinite; }
+    @keyframes salta { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-26px); } }
+    @keyframes entra { from { opacity: 0; transform: scale(0.8); } to { opacity: 1; transform: scale(1); } }
+    @keyframes brilla { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.18) drop-shadow(0 0 18px rgb(255 198 46 / 70%)); } }
   `,
 })
 export class EsperaTablero {

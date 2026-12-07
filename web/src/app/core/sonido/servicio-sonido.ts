@@ -102,6 +102,12 @@ export class ServicioSonido {
     const cues: Cue[] = detectarCues(this.vistaPrevia, vista);
     this.vistaPrevia = vista;
     cues.forEach((c) => this.motor.reproducir(c));
+    // La música sube en espera/presentación/final y baja mientras se juega una ronda.
+    const enRonda =
+      !!vista &&
+      ['CaraACara', 'Desempate', 'Control', 'Robo', 'FinRonda'].includes(vista.comun.fase) &&
+      (vista.comun.ronda?.numero ?? 0) > 0;
+    this.motor.bajarMusica(enRonda);
     const c = vista?.comun;
     // El reloj solo cuenta si corre: en pausa o modo manual no hay tic-tac.
     this.vence = c && c.reloj && !c.pausa && !c.modoManual ? c.reloj.venceEpochMs : null;
