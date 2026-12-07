@@ -39,6 +39,8 @@ test.describe('E2E-NAV-25 Orden de las preguntas (D-42, D-43)', () => {
     await expect(page.locator('.flecha')).toHaveCount(0); // ya no hay botones subir/bajar
 
     const mover = async (id: string, tecla: 'ArrowUp' | 'ArrowDown') => {
+      // La pantalla debe haber terminado el movimiento anterior (reflejar el archivo) antes de aceptar otra tecla.
+      await expect.poll(() => idsEnPantalla(page)).toEqual(idsDelCsv(juego));
       await page.locator(`[data-asa="${id}"]`).focus();
       await page.keyboard.press(tecla);
     };
@@ -46,6 +48,7 @@ test.describe('E2E-NAV-25 Orden de las preguntas (D-42, D-43)', () => {
     await mover('P03', 'ArrowUp');
     await expect.poll(() => idsDelCsv(juego).slice(0, 3)).toEqual(['P01', 'P03', 'P02']);
     await expect(page.locator('[data-asa="P03"]')).toBeFocused();
+    await expect.poll(() => idsEnPantalla(page)).toEqual(idsDelCsv(juego));
     await page.keyboard.press('ArrowUp');
     await expect.poll(() => idsDelCsv(juego).slice(0, 3)).toEqual(['P03', 'P01', 'P02']);
     await mover('P01', 'ArrowDown');
