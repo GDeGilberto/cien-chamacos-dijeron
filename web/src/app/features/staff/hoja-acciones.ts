@@ -38,6 +38,10 @@ export class HojaAcciones {
     if (r?.aceptado) this.cerrar();
   }
 
+  protected cambiarVolumen(e: Event) {
+    void this.a.ajustarAudio({ volumen: Number((e.target as HTMLInputElement).value) });
+  }
+
   protected alternarManual() {
     void this.a.alternarManual();
   }

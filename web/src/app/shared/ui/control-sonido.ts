@@ -44,20 +44,21 @@ import { ServicioSonido } from '../../core/sonido/servicio-sonido';
   styles: `
     :host {
       position: absolute;
-      left: 24px;
-      bottom: 20px;
+      left: 480px;
+      top: 32px;
       z-index: 40;
-      opacity: 0.35;
-      transition: opacity 0.2s;
     }
-    :host(:hover),
-    :host(:focus-within) {
-      opacity: 1;
-    }
+    /* Arriba, entre EN VIVO y la píldora de ronda: abajo taparía el marcador. Atenuado hasta que se le acerca el cursor. */
     .barra {
       display: flex;
       align-items: center;
       gap: 12px;
+      opacity: 0.35;
+      transition: opacity 0.2s;
+    }
+    :host(:hover) .barra,
+    :host(:focus-within) .barra {
+      opacity: 1;
     }
     button {
       padding: 6px 14px;
@@ -73,7 +74,7 @@ import { ServicioSonido } from '../../core/sonido/servicio-sonido';
       opacity: 1;
     }
     input {
-      width: 180px;
+      width: 120px;
       accent-color: var(--color-gold-500);
     }
   `,

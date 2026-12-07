@@ -49,6 +49,23 @@ describe('Hoja de más acciones (P-STF-20/21)', () => {
     }
   });
 
+  it('el sonido del tablero se ve y se cambia desde la hoja (D-41)', async () => {
+    const { f, sim, hoja } = await abrirHoja(ESCENAS['ronda']);
+    try {
+      expect(hoja()!.textContent).toContain(t.sonidoTitulo);
+      const silencio = [...hoja()!.querySelectorAll('[role="switch"]')].find((b) => b.textContent?.includes(t.sonidoSilencio)) as HTMLButtonElement;
+      expect(silencio.getAttribute('aria-checked')).toBe('false');
+      silencio.click();
+      await vi.waitFor(() => {
+        f.detectChanges();
+        expect(silencio.getAttribute('aria-checked')).toBe('true');
+      });
+      expect(sim.estadoActual!.audio).toEqual({ volumen: 70, silenciado: true, musica: true });
+    } finally {
+      sim.cerrar();
+    }
+  });
+
   it('terminar pide mantener pulsado', async () => {
     const { f, sim, hoja } = await abrirHoja(ESCENAS['ronda']);
     try {

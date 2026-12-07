@@ -14,7 +14,7 @@ function vistaStaff(seq: number, turnoId = seq, partidaId = 'p1'): SobreVista {
       ciclo: null, modoManual: false, preguntaDesempate: null, ahoraEpochMs: Date.now(), intentos: [],
     },
     pregunta: null, casillas: [], comandosPermitidos: ['MarcarX'], puedeDeshacer: false, ultimaAccion: null, aviso: null,
-    preguntasLibres: [], beneficiario: null, restantesPorMostrar: [],
+    preguntasLibres: [], beneficiario: null, restantesPorMostrar: [], audio: { volumen: 70, silenciado: false, musica: true },
   };
   return { tipo: 'Staff', epoca: 'e1', seq, payload };
 }

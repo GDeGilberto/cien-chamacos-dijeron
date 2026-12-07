@@ -135,6 +135,16 @@ public sealed class PublicadorEspia(Bitacora? bitacora = null) : IPublicadorDeVi
         return Task.CompletedTask;
     }
 
+    public IReadOnlyList<AudioVista> Audios => [.. _audios];
+
+    private readonly ConcurrentQueue<AudioVista> _audios = new();
+
+    public Task AjustarAudioAsync(string partidaId, AudioVista audio, EstadoPartida estado, CancellationToken ct)
+    {
+        _audios.Enqueue(audio);
+        return Task.CompletedTask;
+    }
+
     public void Olvidar(string partidaId) => _olvidadas.Enqueue(partidaId);
 }
 

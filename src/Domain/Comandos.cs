@@ -28,6 +28,10 @@ public sealed record TerminarPartida : Comando;
 /// <summary>Modo manual de respaldo: sin relojes automáticos (R-GEN-04).</summary>
 public sealed record CambiarModoManual(bool Activo) : Comando;
 
+/// <summary>Sonido del tablero, mandado desde el celular del staff (D-41). Volumen 0 a 100. No es parte de la partida:
+/// no pasa por el motor, no genera eventos ni se guarda en el log; el servidor solo lo recuerda en memoria y lo pone en la vista.</summary>
+public sealed record AjustarAudio(int Volumen, bool Silenciado, bool Musica) : Comando;
+
 // ---------- Cara a cara (R-CAC-*) ----------
 
 /// <summary>El staff marca qué equipo ganó el botón (R-CAC-01, D19).</summary>

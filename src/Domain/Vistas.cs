@@ -50,15 +50,26 @@ public sealed record VistaComun(
 /// anima solo los ids que no había visto, así no se repite al reconectar. <see cref="Equipo"/> es el equipo que falló.</summary>
 public sealed record FalloVista(long Id, TipoFallo Tipo, Equipo Equipo);
 
+/// <summary>Sonido del tablero que fijó el staff (D-41). Volumen 0 a 100. Va en la vista del tablero y del staff; no es parte de la partida.</summary>
+public sealed record AudioVista(int Volumen, bool Silenciado, bool Musica)
+{
+    public const int VolumenInicial = 70;
+
+    /// <summary>Lo que ve el staff mientras no haya tocado nada: la configuración de arranque del tablero.</summary>
+    public static AudioVista Inicial { get; } = new(VolumenInicial, false, true);
+}
+
 /// <summary>Proyector. La pregunta solo aparece cuando ya se leyó (después de MarcarPrimero).
 /// <see cref="Fallo"/>: el último fallo de la partida, null mientras no haya o al abrir una ronda (D-39).
-/// En FinRonda, las casillas que faltaron llegan con texto y 0 puntos solo cuando el staff las mostró (D-38).</summary>
+/// En FinRonda, las casillas que faltaron llegan con texto y 0 puntos solo cuando el staff las mostró (D-38).
+/// <see cref="Audio"/>: el sonido que fijó el staff, null si nunca lo tocó (el tablero usa sus preferencias locales; D-41).</summary>
 public sealed record VistaTablero(
     VistaComun Comun,
     PreguntaVista? Pregunta,
     IReadOnlyList<CasillaVista> Casillas,
     string? Aviso,
-    FalloVista? Fallo);
+    FalloVista? Fallo,
+    AudioVista? Audio = null);
 
 /// <summary>Celular del staff: ve todo y sabe qué puede tocar. <see cref="Beneficiario"/>: a quién repartió el servidor
 /// el banco al cerrar la ronda (null fuera de FinRonda), para mostrarlo y ofrecer la corrección (R-BAN-02).
@@ -73,7 +84,8 @@ public sealed record VistaStaff(
     string? Aviso,
     IReadOnlyList<PreguntaLibreVista> PreguntasLibres,
     Equipo? Beneficiario,
-    IReadOnlyList<int> RestantesPorMostrar);
+    IReadOnlyList<int> RestantesPorMostrar,
+    AudioVista? Audio = null);
 
 /// <summary>Celular del presentador: solo lectura con guion (en Navidad no manda comandos).</summary>
 public sealed record VistaPresentador(

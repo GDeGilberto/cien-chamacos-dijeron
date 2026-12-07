@@ -71,6 +71,11 @@
         "id": 3,
         "tipo": "CaraACara",
         "equipo": "B"
+      },
+      "audio": {
+        "volumen": 40,
+        "silenciado": false,
+        "musica": true
       }
     },
     "staff": {
@@ -156,7 +161,12 @@
       "beneficiario": "B",
       "restantesPorMostrar": [
         2
-      ]
+      ],
+      "audio": {
+        "volumen": 40,
+        "silenciado": false,
+        "musica": true
+      }
     },
     "presentador": {
       "comun": {
@@ -400,6 +410,16 @@
       "commandId": "11111111-2222-3333-4444-555555555555",
       "turnoId": 42,
       "payload": {}
+    },
+    {
+      "tipo": "AjustarAudio",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {
+        "volumen": 40,
+        "silenciado": false,
+        "musica": true
+      }
     },
     {
       "tipo": "RelojVencido",

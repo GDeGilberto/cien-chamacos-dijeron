@@ -1,5 +1,5 @@
 import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
-import { VistaTablero } from '../contratos';
+import { AudioVista, VistaTablero } from '../contratos';
 import { RelojServidor } from '../reloj-servidor';
 import { Cue, detectarCues, segundoDeTic } from './cues';
 import { Sintetizador } from './sintetizador';
@@ -97,8 +97,23 @@ export class ServicioSonido {
     if (v > 0) this.silenciado.set(false);
   }
 
+  /** Último ajuste del staff ya aplicado, para no pisar lo que se mueva a mano en el tablero con la misma vista. */
+  private audioDelStaff: AudioVista | null = null;
+
+  /** D-41: lo que fijó el staff desde su celular manda sobre las preferencias locales, una sola vez por cambio. */
+  private aplicarDelStaff(audio: AudioVista | null | undefined) {
+    if (!audio) return;
+    const previo = this.audioDelStaff;
+    if (previo && previo.volumen === audio.volumen && previo.silenciado === audio.silenciado && previo.musica === audio.musica) return;
+    this.audioDelStaff = audio;
+    this.volumen.set(Math.min(1, Math.max(0, audio.volumen / 100)));
+    this.silenciado.set(audio.silenciado);
+    this.musica.set(audio.musica);
+  }
+
   /** El tablero llama esto con cada vista nueva. */
   alVer(vista: VistaTablero | null) {
+    this.aplicarDelStaff(vista?.audio);
     const cues: Cue[] = detectarCues(this.vistaPrevia, vista);
     this.vistaPrevia = vista;
     cues.forEach((c) => this.motor.reproducir(c));
