@@ -116,11 +116,15 @@ export class Juego {
     }
   }
 
-  /** En FinRonda: da el banco a ese equipo (con la confirmación de dos toques) y espera al reparto. */
-  async confirmarReparto(equipo: 'A' | 'B') {
-    await this.staff.tocarLocal(new RegExp(`^DAR \\d+ A ${equipo === 'A' ? 'TAMALEROS' : 'POZOLERAS'}`));
-    await this.staff.tocar('SÍ, DAR PUNTOS');
-    await expect.poll(() => this.staff.comando('ConfirmarReparto')).toBe(false);
+  /**
+   * En FinRonda el servidor ya repartió el banco (R-BAN-02). Corrige el reparto: lo pasa a ese equipo (dos toques)
+   * y espera a que el servidor lo confirme con el beneficiario nuevo.
+   */
+  async corregirReparto(equipo: 'A' | 'B') {
+    const corto = equipo === 'A' ? 'TAMALEROS' : 'POZOLERAS';
+    await this.staff.tocarLocal(new RegExp(`^CORREGIR: DAR A ${corto}`));
+    await this.staff.tocar(new RegExp(`^TOCA OTRA VEZ: DAR \\d+ A ${corto}`));
+    await expect.poll(() => this.staff.vigia.ultima?.payload.beneficiario).toBe(equipo);
     await this.verificar();
   }
 

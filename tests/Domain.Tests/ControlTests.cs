@@ -24,7 +24,7 @@ public class ControlTests
     public void R_CTL_01_la_rotacion_sigue_entre_rondas()
     {
         var j = Juego.EnRonda1().ControlDeA().Y(C.Revelar(2)).Y(C.X()).Y(C.X()).Y(C.X()); // 4 turnos: queda Ana
-        j.Y(C.Robo(null)).Y(C.Confirmar()).Y(C.Siguiente());
+        j.Y(C.Robo(null)).Y(C.Siguiente());
         j.RondaRapida(Equipo.B).Y(C.Siguiente());
 
         j.ControlDeA();
@@ -183,7 +183,7 @@ public class ControlTests
     }
 
     [Fact]
-    public void R_CTL_08_con_todas_reveladas_el_banco_es_del_equipo_en_control()
+    public void R_CTL_08_con_todas_reveladas_el_servidor_reparte_el_banco_al_equipo_en_control()
     {
         var j = Juego.EnRonda1().ControlDeA()
             .Y(C.Revelar(2)).Y(C.X()).Y(C.Revelar(3)).Y(C.Revelar(4)).Y(C.X()).Y(C.Revelar(5));
@@ -196,10 +196,12 @@ public class ControlTests
         Assert.Equal(100, e.Banco);
         Assert.Null(e.Reloj);
         Assert.Equal(Fase.FinRonda, e.Fase);
-        Assert.False(e.Repartida);
-        Assert.Equal(Equipo.A, e.Propuesta);
-        Assert.Equal("Propuesta: Los Tamaleros se lleva 100.", j.Staff.Aviso);
+        Assert.Equal(Equipo.A, e.Beneficiario);
+        Assert.Equal(new Marcador(100, 0), e.Marcador);
+        Assert.Equal("Reparto hecho: Los Tamaleros se lleva 100.", j.Staff.Aviso);
         Assert.DoesNotContain(j.Log, ev => ev is RoboIniciado);
+        var cierre = Assert.IsType<RondaCerrada>(j.Log.Last(ev => ev is RondaCerrada));
+        Assert.Equal((Equipo.A, 100), (cierre.Beneficiario, cierre.Puntos));
     }
 }
 
@@ -266,7 +268,7 @@ public class RoboTests
     }
 
     [Fact]
-    public void R_ROB_04_robo_acertado_suma_y_el_banco_es_del_que_roba()
+    public void R_ROB_04_robo_acertado_suma_y_el_servidor_reparte_el_banco_al_que_roba()
     {
         var j = Juego.EnRonda1().RoboDeB();
         var reloj = j.Estado.Reloj!;
@@ -278,7 +280,8 @@ public class RoboTests
         Assert.Null(j.Estado.Reloj);
         Assert.Contains(new OrdenReloj(reloj.TimerId, reloj.Generacion, null), j.Ultima.Relojes);
         Assert.Equal(Fase.FinRonda, j.Estado.Fase);
-        Assert.Equal(Equipo.B, j.Estado.Propuesta);
+        Assert.Equal(Equipo.B, j.Estado.Beneficiario);
+        Assert.Equal(new Marcador(0, 82), j.Estado.Marcador);
     }
 
     [Fact]
@@ -290,10 +293,11 @@ public class RoboTests
         j.Y(C.Robo(4));
 
         Assert.Equal(164, j.Estado.Banco);
+        Assert.Equal(164, j.Estado.Marcador.B);
     }
 
     [Fact]
-    public void R_ROB_05_robo_fallado_el_banco_es_del_equipo_en_control()
+    public void R_ROB_05_robo_fallado_el_servidor_reparte_el_banco_al_equipo_en_control()
     {
         var j = Juego.EnRonda1().RoboDeB();
 
@@ -302,7 +306,8 @@ public class RoboTests
         Assert.Equal(70, j.Estado.Banco);
         Assert.Null(j.Estado.Reloj);
         Assert.Equal(Fase.FinRonda, j.Estado.Fase);
-        Assert.Equal(Equipo.A, j.Estado.Propuesta);
+        Assert.Equal(Equipo.A, j.Estado.Beneficiario);
+        Assert.Equal(new Marcador(70, 0), j.Estado.Marcador);
         j.Rechazado(C.RepetidaRobo(), CodigoRechazo.EstadoInvalido);
     }
 
@@ -326,49 +331,89 @@ public class BancoTests
     }
 
     [Fact]
-    public void R_BAN_02_confirmar_da_el_banco_al_propuesto()
+    public void R_BAN_02_el_servidor_reparte_solo_y_conserva_el_banco_para_corregir()
     {
         var j = Juego.EnRonda1().RoboDeB().Y(C.Robo(null));
 
-        j.Y(C.Confirmar());
-
         Assert.Equal(new Marcador(70, 0), j.Estado.Marcador);
-        Assert.Equal(0, j.Estado.Banco);
-        Assert.True(j.Estado.Repartida);
-        j.Rechazado(C.Confirmar(), CodigoRechazo.EstadoInvalido);
+        Assert.Equal(70, j.Estado.Banco);
+        Assert.Equal(Equipo.A, j.Estado.Beneficiario);
+        Assert.Equal(Equipo.A, j.Staff.Beneficiario);
+        Assert.DoesNotContain(j.Log, ev => ev is RepartoCorregido);
     }
 
     [Fact]
-    public void R_BAN_02_corregir_da_el_mismo_banco_al_otro_equipo()
+    public void R_BAN_02_corregir_pasa_el_mismo_banco_al_otro_equipo()
     {
         var j = Juego.EnRonda1().RoboDeB().Y(C.Robo(null));
 
-        j.Y(C.Confirmar(Equipo.B));
+        j.Y(C.Corregir(Equipo.B));
+
+        Assert.Equal(new Marcador(0, 70), j.Estado.Marcador);
+        Assert.Equal(Equipo.B, j.Estado.Beneficiario);
+        var corregido = Assert.IsType<RepartoCorregido>(j.Log[^1]);
+        Assert.Equal((Equipo.A, Equipo.B, 70), (corregido.De, corregido.A, corregido.Puntos));
+        Assert.Contains(nameof(ConfirmarReparto), j.Staff.ComandosPermitidos);
+    }
+
+    [Fact]
+    public void R_BAN_02_se_puede_corregir_mas_de_una_vez_en_el_fin_de_ronda()
+    {
+        var j = Juego.EnRonda1().RoboDeB().Y(C.Robo(null)).Y(C.Corregir(Equipo.B)).Y(C.Corregir(Equipo.A));
+
+        Assert.Equal(new Marcador(70, 0), j.Estado.Marcador);
+        Assert.Equal(Equipo.A, j.Estado.Beneficiario);
+    }
+
+    [Fact]
+    public void R_BAN_02_corregir_exige_un_equipo_distinto_del_beneficiario_y_el_fin_de_ronda()
+    {
+        var j = Juego.EnRonda1().RoboDeB();
+        j.Rechazado(C.Corregir(Equipo.B), CodigoRechazo.EstadoInvalido); // aún no se cerró la ronda
+
+        j.Y(C.Robo(null));
+        j.Rechazado(C.Corregir(), CodigoRechazo.EstadoInvalido); // sin equipo
+        j.Rechazado(C.Corregir(Equipo.A), CodigoRechazo.EstadoInvalido); // ya lo tiene A
+    }
+
+    [Fact]
+    public void R_BAN_02_corregir_respeta_que_el_marcador_no_baje_de_0()
+    {
+        var j = Juego.EnRonda1().RoboDeB().Y(C.Robo(null)).Y(C.Ajustar(Equipo.A, -40, "ajuste de prueba"));
+
+        j.Y(C.Corregir(Equipo.B));
 
         Assert.Equal(new Marcador(0, 70), j.Estado.Marcador);
     }
 
     [Fact]
-    public void R_BAN_03_las_restantes_se_muestran_y_valen_0()
+    public void R_BAN_02_no_se_corrige_despues_de_abrir_la_siguiente_ronda()
     {
-        var j = Juego.EnRonda1().RoboDeB().Y(C.Robo(null)).Y(C.Confirmar());
+        var j = Juego.EnRonda1().RoboDeB().Y(C.Robo(null)).Y(C.Siguiente());
+
+        j.Rechazado(C.Corregir(Equipo.B), CodigoRechazo.EstadoInvalido);
+        Assert.DoesNotContain(nameof(ConfirmarReparto), j.Staff.ComandosPermitidos);
+    }
+
+    [Fact]
+    public void R_BAN_03_al_cerrar_la_ronda_las_restantes_llegan_solas_con_0_puntos()
+    {
+        var j = Juego.EnRonda1().RoboDeB();
         Assert.All(j.Tablero.Casillas.Where(c => c.Numero >= 4), c => Assert.Null(c.Texto));
 
-        j.Y(C.Restantes());
+        j.Y(C.Robo(null));
 
         var ocultas = j.Tablero.Casillas.Where(c => c.Numero >= 4).ToList();
         Assert.Equal(["POZOLE", "BOLO/AGUINALDO", "ROMERITOS"], ocultas.Select(c => c.Texto));
         Assert.All(ocultas, c => Assert.Equal(0, c.Puntos));
         Assert.All(ocultas, c => Assert.False(c.Revelada));
-        Assert.Equal(0, j.Estado.Banco);
         Assert.Equal(new Marcador(70, 0), j.Estado.Marcador);
-        j.Rechazado(C.Restantes(), CodigoRechazo.EstadoInvalido);
     }
 
     [Fact]
     public void R_BAN_04_ajuste_con_motivo_queda_en_el_log()
     {
-        var j = Juego.EnRonda1().RoboDeB().Y(C.Robo(null)).Y(C.Confirmar());
+        var j = Juego.EnRonda1().RoboDeB().Y(C.Robo(null));
 
         j.Y(C.Ajustar(Equipo.B, 10, "PONCHE se contó al equipo equivocado"));
 
@@ -382,27 +427,25 @@ public class BancoTests
     [Fact]
     public void R_BAN_04_sin_motivo_o_con_0_puntos_son_datos_invalidos()
     {
-        var j = Juego.EnRonda1().RoboDeB().Y(C.Robo(null)).Y(C.Confirmar());
+        var j = Juego.EnRonda1().RoboDeB().Y(C.Robo(null));
 
         j.Rechazado(C.Ajustar(Equipo.B, 10, "  "), CodigoRechazo.DatosInvalidos);
         j.Rechazado(C.Ajustar(Equipo.B, 0, "nada"), CodigoRechazo.DatosInvalidos);
     }
 
     [Fact]
-    public void R_BAN_04_fuera_del_fin_de_ronda_repartido_se_rechaza()
+    public void R_BAN_04_fuera_del_fin_de_ronda_se_rechaza()
     {
         var j = Juego.EnRonda1().ControlDeA();
         j.Rechazado(C.Ajustar(Equipo.B, 10, "motivo"), CodigoRechazo.EstadoInvalido);
         j.Y(C.X()).Y(C.X()).Y(C.X());
-        j.Rechazado(C.Ajustar(Equipo.B, 10, "motivo"), CodigoRechazo.EstadoInvalido);
-        j.Y(C.Robo(null));
         j.Rechazado(C.Ajustar(Equipo.B, 10, "motivo"), CodigoRechazo.EstadoInvalido);
     }
 
     [Fact]
     public void R_BAN_04_el_marcador_no_baja_de_0()
     {
-        var j = Juego.EnRonda1().RoboDeB().Y(C.Robo(null)).Y(C.Confirmar());
+        var j = Juego.EnRonda1().RoboDeB().Y(C.Robo(null));
 
         j.Y(C.Ajustar(Equipo.A, -100, "se contó de más"));
 

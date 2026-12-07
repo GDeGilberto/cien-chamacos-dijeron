@@ -20,8 +20,15 @@ test('E2E_NAV_20_modo_manual_una_ronda_con_robo_sin_ningun_reloj_ni_aviso', asyn
   await staff.responder(1);
   await staff.esperarFase('Control');
   expect(staff.comun.reloj).toBeNull();
+  // En modo manual no existe el paso "Ya repetí" (R-GEN-04, D-37): ni el comando ni el botón, y se puede marcar de inmediato.
+  expect(staff.comandos).not.toContain('YaRepeti');
+  await expect(staff.boton('YA REPITIÓ LA PREGUNTA · INICIAR 5 s')).toHaveCount(0);
   await juego.revelar(2);
+  expect(staff.comandos).not.toContain('YaRepeti'); // el turno siguiente tampoco espera
+  await staff.responder(1); // Repetida: dijo una ya revelada; no suma X
+  expect(staff.comun.xs).toBe(0);
   await juego.marcarX(2);
+  expect(staff.comandos).not.toContain('YaRepeti');
   await staff.tocar('MARCAR X');
   await staff.esperarFase('Robo');
   expect(staff.comun.reloj).toBeNull(); // sin R10
@@ -42,5 +49,7 @@ test('E2E_NAV_20_modo_manual_una_ronda_con_robo_sin_ningun_reloj_ni_aviso', asyn
   await staff.esperarFase('FinRonda');
   await juego.verificar();
   expect(staff.comun.reloj).toBeNull();
+  expect(staff.vigia.ultima?.payload.beneficiario).toBe('B'); // robo acertado: el servidor reparte solo al que robó
+  expect(staff.comun.b.puntos).toBeGreaterThan(0);
   expect(tablero.vigia.fugas).toEqual([]);
 });

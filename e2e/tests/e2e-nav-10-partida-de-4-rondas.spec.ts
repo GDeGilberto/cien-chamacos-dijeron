@@ -18,7 +18,7 @@ test('E2E_NAV_10_partida_de_4_rondas_con_multiplicadores_1_1_2_3_y_ganador', asy
     await juego.verificar();
     expect(staff.comun.banco).toBe(banco);
     expect(staff.comun.ronda?.multiplicador).toBe(mult);
-    await juego.confirmarReparto(para);
+    expect(staff.vigia.ultima?.payload.beneficiario).toBe(para); // el servidor repartió solo al cerrar (R-BAN-02)
     expect([staff.comun.a.puntos, staff.comun.b.puntos]).toEqual(marcador);
     for (const v of [tablero.vigia, presentador!.vigia]) {
       expect([v.comun?.a.puntos, v.comun?.b.puntos]).toEqual(marcador);

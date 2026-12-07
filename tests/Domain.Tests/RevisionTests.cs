@@ -111,6 +111,22 @@ public class RevisionTests
     }
 
     [Fact]
+    public void R_DSH_04_deshacer_el_cierre_de_la_ronda_vuelve_a_ocultar_las_restantes_en_el_tablero()
+    {
+        var j = Juego.Nuevo(preguntas: Datos.BancoCentinela()).Y(C.Empezar()).Y(C.Siguiente()).RoboDeB().Y(C.Robo(null));
+        Assert.Contains("ZZZ-P1-R6", System.Text.Json.JsonSerializer.Serialize(j.Tablero), StringComparison.Ordinal); // restantes con 0
+
+        j.Y(C.Deshacer());
+
+        var tablero = System.Text.Json.JsonSerializer.Serialize(j.Tablero);
+        Assert.DoesNotContain("ZZZ-P1-R4", tablero, StringComparison.Ordinal);
+        Assert.DoesNotContain("ZZZ-P1-R5", tablero, StringComparison.Ordinal);
+        Assert.DoesNotContain("ZZZ-P1-R6", tablero, StringComparison.Ordinal);
+        Assert.All(j.Tablero.Casillas.Where(c => c.Numero >= 4), c => Assert.Null(c.Texto));
+        Assert.Equal(Fase.Robo, j.Estado.Fase);
+    }
+
+    [Fact]
     public void R_DSH_04_deshacer_un_acierto_del_cara_a_cara_no_filtra_la_respuesta_al_tablero()
     {
         var j = Juego.EnRonda1().Y(C.Primero(Equipo.A)).Y(C.Cara(3));

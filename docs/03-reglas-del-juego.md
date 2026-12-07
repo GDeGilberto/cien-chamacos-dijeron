@@ -23,23 +23,24 @@ Comandos (nombres de `src/Domain/Comandos.cs`). La partida se crea antes por RES
 |---|---|---|
 | `CambiarModoManual(activo)` | Activa o quita el modo manual sin relojes | R-GEN-04 |
 | `EmpezarPartida` | Reserva preguntas y presenta a los equipos | R-PRE-03, R-PRG-02 |
-| `SiguienteRonda` | Abre la siguiente ronda, el desempate o el final | R-GEN-01, R-FIN-01 |
+| `SiguienteRonda` | Abre la siguiente ronda, el desempate o el final (la ronda anterior ya está repartida) | R-GEN-01, R-FIN-01 |
 | `MarcarPrimero(equipo)` | Qué equipo ganó el botón | R-CAC-01 |
 | `OtraVez` | Repetir el duelo (no se vio quién fue, o reiniciar botones) | R-CAC-02, R-CAC-11 |
 | `ResponderCara(numero?)` | Respuesta en cara a cara o desempate; `null` = "No está" | R-CAC-04 a 08 |
 | `RepetidaCara` | El rival dijo una ya revelada | R-CAC-07 |
 | `AsignarControl(equipo)` | El staff elige el control tras el 2.º tope | R-CAC-09 |
 | `ElegirPregunta(id)` | Elegir pregunta a mano si se agotaron | R-PRG-03 |
-| `YaRepeti` | Arranca los 5 s del turno | R-CTL-03 |
+| `YaRepeti` | Arranca los 5 s del turno (no existe en modo manual) | R-CTL-03, R-GEN-04 |
 | `Revelar(numero)` | Acierto en un turno | R-CTL-01, R-CTL-08 |
 | `MarcarX` | Error en un turno | R-CTL-04, R-CTL-07 |
 | `MarcarRepetida` | Repetida en un turno | R-CTL-06 |
 | `DarMasTiempo` | +5 s, una vez | R-CAC-03, R-CTL-05 |
 | `ResponderRobo(numero?)` | La única respuesta del robo; `null` = falló | R-ROB-04, R-ROB-05 |
 | `RepetidaRobo` | Repetida en el robo | R-ROB-03 |
-| `ConfirmarReparto(equipo?)` | Confirma o corrige quién se lleva el banco | R-BAN-02 |
-| `RevelarRestantes` | Muestra lo que no salió | R-BAN-03 |
-| `AjustarMarcador(equipo, puntos, motivo)` | Corrige un reparto ya confirmado | R-BAN-04 |
+| `ConfirmarReparto(equipo)` | **Corrige** el reparto que ya hizo el servidor: pasa el banco al otro equipo (solo en `FinRonda`; el equipo debe ser distinto del beneficiario actual) | R-BAN-02, D-36 |
+| `AjustarMarcador(equipo, puntos, motivo)` | Corrige el marcador de una ronda ya repartida | R-BAN-04 |
+
+`RevelarRestantes` **desaparece** (D-36): el servidor revela las restantes solo al cerrar la ronda (R-BAN-03).
 | `LanzarMoneda` | Sorteo del desempate | R-DES-03 |
 | `Pausar`, `Reanudar` | Pausa operativa y salida de cualquier pausa | R-PAU-01 a 05 |
 | `Deshacer` | Revierte la última acción del dueño | R-DSH-01 a 04 |
@@ -106,7 +107,7 @@ Las ❓ del plan quedaron cerradas por D18 (preguntas 8 a 15) y R-CAC-01/02 camb
 | R-CTL-05 | "Dar más tiempo" una vez por turno | Sí |
 | R-CTL-06 | Repetida: no hay X y responde otra vez | Sí |
 | R-CTL-07 | Con 3 X, robo | Sí |
-| R-CTL-08 | Con todas reveladas, el banco es del equipo en control | Sí |
+| R-CTL-08 | Con todas reveladas, la ronda se cierra sola y el servidor da el banco al equipo en control | Sí |
 
 ### Robo (R-ROB)
 
@@ -115,16 +116,16 @@ Las ❓ del plan quedaron cerradas por D18 (preguntas 8 a 15) y R-CAC-01/02 camb
 | R-ROB-01 | Una sola respuesta en 10 s | Sí |
 | R-ROB-02 | Sin R5; al vencer el R10, el staff recibe aviso | Sí |
 | R-ROB-03 | Una respuesta ya revelada cuenta como Repetida | Sí |
-| R-ROB-04 | Si aciertan, la respuesta robada suma al banco y el banco es suyo | Sí |
-| R-ROB-05 | Si fallan, el banco es del equipo en control | Sí |
+| R-ROB-04 | Si aciertan, la respuesta robada suma al banco y el servidor da el banco al que robó | Sí |
+| R-ROB-05 | Si fallan, el servidor da el banco al equipo en control | Sí |
 
 ### Banco (R-BAN)
 
 | ID | Regla | Navidad |
 |---|---|---|
 | R-BAN-01 | Banco = suma de reveladas × multiplicador. Lo calcula el servidor | Sí |
-| R-BAN-02 | El staff confirma o corrige el reparto | Sí |
-| R-BAN-03 | Las reveladas al cerrar valen 0 | Sí |
+| R-BAN-02 | El servidor reparte el banco al cerrar la ronda; el staff solo puede corregir a quién (mientras sea `FinRonda`) | Sí |
+| R-BAN-03 | Al cerrar la ronda el servidor revela las restantes en el tablero y valen 0 | Sí |
 | R-BAN-04 | Ajuste de marcador con motivo, en el log, solo en el fin de ronda (o desde el admin, después de Navidad). *Resuelta por D18, pregunta 13* | Sí |
 
 ### Desempate (R-DES)
@@ -153,7 +154,7 @@ Las ❓ del plan quedaron cerradas por D18 (preguntas 8 a 15) y R-CAC-01/02 camb
 | ID | Regla | Navidad |
 |---|---|---|
 | R-PAU-01 | Pausa operativa (la pone el dueño) y pausa del sistema (automática o de recuperación, la quita el staff) | Sí |
-| R-PAU-02 | Al reanudar: un turno vuelve a esperar "Ya repetí"; el robo sigue con lo que quedaba, con mínimo 5 s. *Resuelta por D18, pregunta 11* | Sí |
+| R-PAU-02 | Al reanudar: un turno vuelve a esperar "Ya repetí" (en modo manual sigue respondiendo); el robo sigue con lo que quedaba, con mínimo 5 s. *Resuelta por D18, pregunta 11* | Sí |
 | R-PAU-03 | En pausa no hay botones de juego ni Deshacer | Sí |
 | R-PAU-04 | Pausa automática si se caen todos los que conducen. En Navidad basta con que se caiga el staff (no hay traspaso) | Sí |
 | R-PAU-05 | Pausa recuperada tras un reinicio; ningún reloj se dispara solo | Sí |
@@ -163,7 +164,7 @@ Las ❓ del plan quedaron cerradas por D18 (preguntas 8 a 15) y R-CAC-01/02 camb
 | ID | Regla | Navidad |
 |---|---|---|
 | R-DSH-01 | Solo la última acción del dueño, en la ronda abierta. El presentador como dueño también puede (aplica cuando haya traspaso). *Resuelta por D18, pregunta 12* | Sí |
-| R-DSH-02 | Nunca después de un evento de reloj ni de un reparto confirmado | Sí |
+| R-DSH-02 | Nunca después de un evento de reloj, de una corrección de reparto ni de un ajuste de marcador. El cierre automático de la ronda sí se puede deshacer | Sí |
 | R-DSH-03 | Cancela los relojes que esa acción inició | Sí |
 | R-DSH-04 | Aviso de 3 s en las tres pantallas, sin rehacer | Sí |
 
@@ -217,7 +218,7 @@ Cada viñeta "Entonces" es una aserción. Lo que no se menciona no cambia.
 - **Cuando** el staff manda `Revelar(1)` (TAMALES)
 - **Entonces** banco = 60 (30 × 2).
 
-- **Dado** una configuración de 3 rondas con ×1, ×2, ×3 y el reparto de la ronda 3 confirmado con marcador A 150 – B 90
+- **Dado** una configuración de 3 rondas con ×1, ×2, ×3 y la ronda 3 cerrada y repartida con marcador A 150 – B 90
 - **Cuando** el staff manda `SiguienteRonda`
 - **Entonces** no se abre una ronda 4: la partida pasa a `Terminada` con ganador A (R-FIN-01).
 
@@ -466,7 +467,7 @@ Cada viñeta "Entonces" es una aserción. Lo que no se menciona no cambia.
 
 - **Dado** `Control` de A, reveladas 1 a 5 (banco 92), X 2
 - **Cuando** el staff manda `Revelar(6)` (ROMERITOS)
-- **Entonces** banco 100; R5 cancelado; estado `FinRonda` / `PorConfirmar` con propuesta "A se lleva 100"; no hay robo.
+- **Entonces** banco 100; R5 cancelado; la ronda se cierra sola: estado `FinRonda`, marcador 100 – 0 (el servidor dio el banco a A); no hay robo (R-BAN-02, R-BAN-03).
 
 ### R-ROB-01 · Una respuesta en 10 s
 
@@ -494,7 +495,7 @@ Cada viñeta "Entonces" es una aserción. Lo que no se menciona no cambia.
 
 - **Dado** banco 70, `Robo` de B
 - **Cuando** el staff manda `ResponderRobo(4)` (POZOLE)
-- **Entonces** POZOLE revelada; banco 82; R10 cancelado; `FinRonda` con propuesta "B se lleva 82".
+- **Entonces** POZOLE revelada; banco 82; R10 cancelado; `FinRonda` con el banco ya repartido: marcador 0 – 82 (B).
 
 - Variante en ronda 3 (×2): banco 140 → 164 con POZOLE.
 
@@ -502,7 +503,7 @@ Cada viñeta "Entonces" es una aserción. Lo que no se menciona no cambia.
 
 - **Dado** banco 70, `Robo` de B
 - **Cuando** el staff manda `ResponderRobo(null)`
-- **Entonces** banco 70; R10 cancelado; `FinRonda` con propuesta "A se lleva 70".
+- **Entonces** banco 70; R10 cancelado; `FinRonda` con el banco ya repartido: marcador 70 – 0 (A).
 
 ### R-BAN-01 · El servidor calcula el banco
 
@@ -510,29 +511,31 @@ Cada viñeta "Entonces" es una aserción. Lo que no se menciona no cambia.
 - **Cuando** se revelan TAMALES y POZOLE
 - **Entonces** banco 126 ((30 + 12) × 3). Ningún comando trae el monto.
 
-### R-BAN-02 · Confirmar o corregir
+### R-BAN-02 · El servidor reparte; el staff solo corrige
 
-- **Dado** `FinRonda` / `PorConfirmar`, propuesta "A se lleva 70", marcador 0 – 0
-- **Cuando** el staff manda `ConfirmarReparto()`
-- **Entonces** marcador 70 – 0; banco 0; estado `Repartida`.
+- **Dado** `Robo` de B con banco 70, marcador 0 – 0
+- **Cuando** el staff manda `ResponderRobo(null)`
+- **Entonces** el servidor cierra la ronda y reparte: marcador 70 – 0; `FinRonda`; el banco (70) y el beneficiario (A) se conservan para poder corregir. No hay comando de confirmar.
 
-- **Dado** la misma propuesta
+- **Dado** `FinRonda` con el banco 70 repartido a A
 - **Cuando** el staff manda `ConfirmarReparto(B)`
-- **Entonces** marcador 0 – 70 (el monto no cambia).
+- **Entonces** marcador 0 – 70 (el monto no cambia; evento `RepartoCorregido`); se puede volver a corregir mientras siga el `FinRonda`.
 
-### R-BAN-03 · Lo que se revela al cerrar vale 0
+- `ConfirmarReparto` sin equipo, con el equipo que ya es beneficiario o fuera de `FinRonda` → `EstadoInvalido`. El marcador no baja de 0 (D-15).
 
-- **Dado** `Repartida` con marcador 70 – 0 y POZOLE, BOLO/AGUINALDO y ROMERITOS ocultas
-- **Cuando** el staff manda `RevelarRestantes`
-- **Entonces** el tablero las muestra; banco y marcador siguen en 0 y 70 – 0.
+### R-BAN-03 · Lo que no salió se revela solo y vale 0
+
+- **Dado** `Robo` de B con POZOLE, BOLO/AGUINALDO y ROMERITOS ocultas
+- **Cuando** la ronda se cierra (robo acertado o fallado, o todas reveladas)
+- **Entonces** el tablero muestra las restantes con su texto y 0 puntos; banco y marcador no cambian por ellas. No hay comando para revelarlas.
 
 ### R-BAN-04 · Ajuste de marcador
 
-- **Dado** `Repartida`, marcador 70 – 0
+- **Dado** `FinRonda` ya repartida, marcador 70 – 0
 - **Cuando** el staff manda `AjustarMarcador(B, 10, "PONCHE se contó al equipo equivocado")`
 - **Entonces** marcador 70 – 10; el log guarda equipo, puntos y motivo.
 
-- Con motivo vacío → `DatosInvalidos`. En `Control`, `Robo` o `PorConfirmar` → `EstadoInvalido`.
+- Con motivo vacío → `DatosInvalidos`. En `Control` o `Robo` → `EstadoInvalido`.
 
 ### R-DES-01 · Desempate con pregunta nueva
 
@@ -632,15 +635,19 @@ Cada viñeta "Entonces" es una aserción. Lo que no se menciona no cambia.
 - **Cuando** el staff manda `Deshacer`
 - **Entonces** rechazo `EstadoInvalido`: la última acción es de una ronda cerrada.
 
-### R-DSH-02 · No después de un reloj ni de un reparto
+### R-DSH-02 · No después de un reloj, una corrección ni un ajuste
 
 - **Dado** 3.ª X en `t = 0` y R10 venció en `t = 10` (`AvisoRobo`)
 - **Cuando** el staff manda `Deshacer`
 - **Entonces** rechazo `EstadoInvalido`.
 
-- **Dado** `Repartida`
+- **Dado** `FinRonda` tras `ConfirmarReparto(B)` o tras `AjustarMarcador`
 - **Cuando** el staff manda `Deshacer`
-- **Entonces** rechazo `EstadoInvalido`. Para corregir: `AjustarMarcador` (R-BAN-04).
+- **Entonces** rechazo `EstadoInvalido`. Para volver a corregir: `ConfirmarReparto` o `AjustarMarcador` (R-BAN-02, R-BAN-04).
+
+- **Dado** `FinRonda` recién cerrada por un `ResponderRobo(4)` (marcador 0 – 82)
+- **Cuando** el staff manda `Deshacer`
+- **Entonces** vuelve a `Robo` con marcador 0 – 0, banco 70 y las restantes otra vez ocultas en el tablero (el cierre automático sí se deshace).
 
 ### R-DSH-03 · Cancela los relojes de la acción
 
@@ -696,7 +703,7 @@ En el desempate, "Control de X" = "X gana la partida" (R-DES-02), y el tope sigu
 
 ### Robo
 
-| Respuesta del equipo que roba | Banco | Propuesta de reparto | Regla |
+| Respuesta del equipo que roba | Banco | Beneficiario del reparto | Regla |
 |---|---|---|---|
 | En tablero y oculta | Banco + puntos × multiplicador | Equipo que roba | R-ROB-04 |
 | Ya revelada | Sin cambio; contesta otra vez; R10 sigue | — (sigue `Robo`) | R-ROB-03 |
@@ -705,18 +712,22 @@ En el desempate, "Control de X" = "X gana la partida" (R-DES-02), y el tope sigu
 
 ### Reparto del banco
 
-| Cómo terminó la ronda | Propuesta del servidor | Acción del staff | Efecto en el marcador | Regla |
-|---|---|---|---|---|
-| Todas reveladas con menos de 3 X | Equipo en control | `ConfirmarReparto()` | + banco al equipo en control | R-CTL-08, R-BAN-02 |
-| Robo acertado | Equipo que robó (banco + robada) | `ConfirmarReparto()` | + banco al que robó | R-ROB-04 |
-| Robo fallado | Equipo en control | `ConfirmarReparto()` | + banco al equipo en control | R-ROB-05 |
-| Cualquiera | La de arriba | `ConfirmarReparto(otro)` | + mismo banco al otro equipo | R-BAN-02 |
-| Ya repartida | — | `RevelarRestantes` | Ninguno | R-BAN-03 |
-| Ya repartida | — | `AjustarMarcador(eq, pts, motivo)` | + pts al equipo, con motivo en el log | R-BAN-04 |
+| Cómo terminó la ronda | Beneficiario (lo reparte el servidor al cerrar) | Efecto en el marcador | Regla |
+|---|---|---|---|
+| Todas reveladas con menos de 3 X | Equipo en control | + banco al equipo en control | R-CTL-08, R-BAN-02 |
+| Robo acertado | Equipo que robó (banco + robada) | + banco al que robó | R-ROB-04, R-BAN-02 |
+| Robo fallado | Equipo en control | + banco al equipo en control | R-ROB-05, R-BAN-02 |
+
+| Después, en `FinRonda` | Comando | Efecto | Regla |
+|---|---|---|---|
+| Corregir a quién se dio | `ConfirmarReparto(otro)` | − banco al beneficiario, + mismo banco al otro (no baja de 0) | R-BAN-02 |
+| Corregir el marcador | `AjustarMarcador(eq, pts, motivo)` | + pts al equipo, con motivo en el log | R-BAN-04 |
+
+Al cerrar la ronda las restantes se revelan solas con 0 puntos (R-BAN-03).
 
 ### Final
 
-| Situación al confirmar el último reparto y tocar `SiguienteRonda` | Resultado | Regla |
+| Situación al cerrar la última ronda y tocar `SiguienteRonda` | Resultado | Regla |
 |---|---|---|
 | A > B | `Terminada`, gana A | R-FIN-01 |
 | A = B | `Desempate` con la pregunta reservada | R-FIN-01, R-DES-01 |
@@ -728,7 +739,7 @@ En el desempate, "Control de X" = "X gana la partida" (R-DES-02), y el tope sigu
 
 Aplica las correcciones de la sección 13 del plan y D19: sin empate de 150 ms. Cada flecha lleva su regla.
 
-**Deshacer** (R-DSH-01) regresa al estado anterior a la última acción. Si ese estado tenía un reloj corriendo, se vuelve a su subestado de aviso, sin reloj. Abajo solo se dibujan los casos del plan (`Robo → Control` y salir de `FinRonda` antes de confirmar).
+**Deshacer** (R-DSH-01) regresa al estado anterior a la última acción. Si ese estado tenía un reloj corriendo, se vuelve a su subestado de aviso, sin reloj. Abajo solo se dibujan los casos del plan (`Robo → Control` y salir de `FinRonda` si el cierre fue la última acción).
 
 ### 6.1 Partida
 
@@ -831,13 +842,12 @@ stateDiagram-v2
     Robo --> FinRonda : ResponderRobo No está · R-ROB-05
     Robo --> Control : Deshacer la tercera X · R-DSH-01, R-DSH-03
     state FinRonda {
-        [*] --> PorConfirmar
-        PorConfirmar --> Repartida : ConfirmarReparto · R-BAN-02
-        Repartida --> Repartida : RevelarRestantes · R-BAN-03
+        [*] --> Repartida : el servidor reparte y revela las restantes · R-BAN-02, R-BAN-03
+        Repartida --> Repartida : ConfirmarReparto, corrección · R-BAN-02
         Repartida --> Repartida : AjustarMarcador · R-BAN-04
     }
-    FinRonda --> Control : Deshacer antes de confirmar · R-DSH-01, R-DSH-02
-    FinRonda --> Robo : Deshacer antes de confirmar · R-DSH-01, R-DSH-02
+    FinRonda --> Control : Deshacer el cierre, sin corregir ni ajustar · R-DSH-01, R-DSH-02
+    FinRonda --> Robo : Deshacer el cierre, sin corregir ni ajustar · R-DSH-01, R-DSH-02
     FinRonda --> [*] : SiguienteRonda · R-GEN-01
 ```
 
@@ -867,6 +877,7 @@ El plan lo pide como respaldo obligatorio: **el staff controla todo sin relojes 
 - **Navidad:** sí. El staff lo activa o lo quita con `CambiarModoManual(activo)` en cualquier fase no terminal.
 - **Dado** el modo manual activo, **cuando** cualquier comando abriría un R5 o un R10, **entonces** no se programa ningún reloj y el tablero no muestra reloj.
 - En modo manual, además, `AsignarControl(equipo)` y `AjustarMarcador` se permiten en cualquier fase no terminal. Todo lo demás sigue estas reglas.
+- **No existe el paso `EsperaYaRepeti`**: el turno nace y sigue en `Respondiendo` (al abrir un turno, tras revelar o X, al reanudar, al deshacer y al activar el modo con un turno esperando). `YaRepeti` se rechaza con `EstadoInvalido` y no aparece en `comandosPermitidos`; `MarcarRepetida`, `Revelar` y `MarcarX` funcionan de inmediato (D-25, D-29).
 - Si en `PreguntasAgotadas` no queda ninguna pregunta libre: se sigue con la hoja impresa (runbook).
 
 ## Decisiones del integrador (5 dic 2026)
@@ -887,13 +898,13 @@ Respuestas a las dudas de la primera versión de este documento. Las tomó el l�
 | D-10 | Se acepta la propuesta: vuelve al subestado de espera sin reloj; no se encadena (tras deshacer, hace falta una acción nueva); `Pausar`/`Reanudar` no cuentan |
 | D-11 | Se acepta la propuesta: en toda fase no terminal; el aviso se conserva |
 | D-12 | 10 s |
-| D-13 | `ConfirmarReparto(equipo?)`: sin equipo confirma lo calculado; con equipo, se lo da a ese equipo. El monto se corrige con `AjustarMarcador` |
+| D-13 | *Reemplazada por D-36.* Antes: `ConfirmarReparto(equipo?)` confirmaba lo calculado o lo daba a otro equipo |
 | D-14 | Se reservan **2** de desempate al EMPEZAR (rondas + 2 de reemplazo + 2 de desempate). La pareja sigue la fila del cara a cara. El staff toca `LanzarMoneda` y el servidor decide al azar (queda en el log) |
 | D-15 | Se permiten puntos negativos (distintos de 0) con motivo obligatorio; el marcador no baja de 0 |
 | D-16 | En el orden del CSV, saltando las ya jugadas en partidas anteriores del mismo servidor. El CSV no trae `revisada`: todo lo que está en el CSV se considera revisado |
 | D-17 | ID `R-GEN-04` (arriba), comando `CambiarModoManual(activo)` |
 | D-18 | Presentador con PIN. Sin admin en Navidad: los PIN están en el `.env` del servidor. Lo demás, en [08-seguridad.md](08-seguridad.md) y [06-contratos.md](06-contratos.md) |
-| D-19 | Se agregan al código: `Fase.PreguntasAgotadas`, `PasoCara.EligeControl` y `PasoCara.Sorteo`, y los comandos `AsignarControl`, `ElegirPregunta`, `RevelarRestantes`, `LanzarMoneda`, `CambiarModoManual`, y `ConfirmarReparto(equipo?)` |
+| D-19 | Se agregan al código: `Fase.PreguntasAgotadas`, `PasoCara.EligeControl` y `PasoCara.Sorteo`, y los comandos `AsignarControl`, `ElegirPregunta`, `LanzarMoneda`, `CambiarModoManual` y `ConfirmarReparto(equipo)` (`RevelarRestantes` se quitó después, D-36) |
 
 ### Decisiones tomadas al implementar el motor (5 dic 2026)
 
@@ -904,19 +915,21 @@ Ambigüedades que el documento no resolvía. Se eligió lo más simple; Gilberto
 | D-20 | R-PRE-03 con D-14: EMPEZAR exige rondas + 2 de reemplazo + **2** de desempate (8 con 4 rondas). Los ejemplos de R-PRE-03 ("hacen falta 7"; "se reservan 7, P8 y P9 libres") y R-PRG-03 ("libres P8, P9") se leen con 8: con 9 preguntas solo P9 queda libre y P8 es la 2.ª de desempate. Queda anotado como `desync` para confirmar. "Staff conectado" lo revisa Application; el motor solo cuenta las preguntas válidas según R-PRG-01 |
 | D-21 | Pausa automática (R-PAU-04): Application manda `Pausar` con rol `Sistema` al acabar la gracia, y queda `TipoPausa.Sistema`. `IMotor.Recuperar` deja `Recuperada`; es idempotente: si ya había pausa (de cualquier tipo) no emite nada y se conserva la que había, y antes de abrir la primera ronda tampoco. `Pausar` en `Preparando` → `EstadoInvalido`. En la recuperada, lo que le queda al reloj se calcula al reanudar con la fecha límite (R-PAU-05) |
 | D-22 | Un `RelojVencido` de generación vieja, cancelado o congelado en pausa se acepta sin eventos: no es un rechazo y no cambia nada |
-| D-23 | El `turnoId` sube con los eventos que cambian quién responde o la fase (marcar primero, respuestas, X, revelar, control, rondas, pausa, reanudar, deshacer). No sube con relojes (iniciar, cancelar, vencer), "Dar más tiempo", "Ya repetí", repetidas, ajustes, restantes ni modo manual: así un reloj que vence no invalida la X que el staff ya tocó |
+| D-23 | El `turnoId` sube con los eventos que cambian quién responde o la fase (marcar primero, respuestas, X, revelar, control, rondas, pausa, reanudar, deshacer). No sube con relojes (iniciar, cancelar, vencer), "Dar más tiempo", "Ya repetí", repetidas, ajustes ni modo manual: así un reloj que vence no invalida la X que el staff ya tocó |
 | D-24 | "Dar más tiempo" solo desde el aviso (reloj en cero), como en la máquina de estados; con el reloj corriendo, `EstadoInvalido` |
-| D-25 | `Revelar` y `MarcarX` también se aceptan en `EsperaYaRepeti` (sin "Ya repetí"); `MarcarRepetida`, solo con el jugador respondiendo. `ResponderCara` o `Revelar` con una ya revelada → `DatosInvalidos` (para eso está Repetida) |
+| D-25 | `Revelar` y `MarcarX` también se aceptan en `EsperaYaRepeti` (sin "Ya repetí"); en modo manual ese paso no existe (D-37); `MarcarRepetida`, solo con el jugador respondiendo. `ResponderCara` o `Revelar` con una ya revelada → `DatosInvalidos` (para eso está Repetida) |
 | D-26 | `ResponderRobo(n)` con una ya revelada cuenta como `RepetidaRobo` (R-ROB-03): no gasta la respuesta ni toca el R10 |
 | D-27 | La fila del cara a cara avanza en los dos equipos cada vez que se juega un ciclo completo (resuelto o fallado), también entre rondas y en el desempate. "Otra vez" no la mueve |
 | D-28 | `EmpezarPartida` deja la fase en `Preparando` con ronda 0 (pantalla "Reglas"). La vista lleva `ronda.numero = 0` para distinguirla de "antes de empezar" (`ronda = null`) |
-| D-29 | Modo manual: `AsignarControl` con la ronda abierta en `CaraACara`, `Control`, `Robo` o `PreguntasAgotadas` (deja X en 0); `AjustarMarcador` en cualquier fase no terminal. Activarlo cancela el reloj en curso sin aviso; quitarlo no arranca ninguno. No se cambia en pausa (R-PAU-03) |
-| D-30 | Deshacer: `Pausar`, `Reanudar` y `CambiarModoManual` no cuentan como acción ni borran la última; al deshacer se conserva el modo manual. Sí se deshacen `ElegirPregunta`, "Dar más tiempo", "Ya repetí" y las repetidas. Borran la posibilidad de deshacer: un reloj vencido, el reparto confirmado y abrir ronda o desempate |
+| D-29 | Modo manual: `AsignarControl` con la ronda abierta en `CaraACara`, `Control`, `Robo` o `PreguntasAgotadas` (deja X en 0); `AjustarMarcador` en cualquier fase no terminal. Activarlo cancela el reloj en curso sin aviso y pasa un turno que esperaba "Ya repetí" a `Respondiendo` (D-37); quitarlo no arranca ninguno. No se cambia en pausa (R-PAU-03) |
+| D-30 | Deshacer: `Pausar`, `Reanudar` y `CambiarModoManual` no cuentan como acción ni borran la última; al deshacer se conserva el modo manual. Sí se deshacen `ElegirPregunta`, "Dar más tiempo", "Ya repetí" y las repetidas. Borran la posibilidad de deshacer: un reloj vencido, una corrección de reparto, un ajuste de marcador y abrir ronda o desempate. El cierre automático de la ronda no la borra (D-36) |
 | D-31 | La moneda sale del `commandId` de `LanzarMoneda` (FNV-1a de sus bytes: par = A, impar = B). Es determinista y queda en el evento `MonedaLanzada` con su semilla. Se acepta que el resultado dependa de un dato que genera la pantalla del staff: el staff es de confianza y de todos modos puede asignar el control a mano; no se busca resistencia a manipulación |
 | D-32 | En el desempate, la respuesta acertada se revela en el tablero pero no suma banco (R-DES-02) |
 | D-33 | La época del dueño (R-GEN-03) no viaja en `Comando`: en Navidad no hay traspaso y la valida Application, igual que el `commandId` repetido. El motor valida rol y `turnoId` |
 | D-34 | Los eventos guardan solo ids de pregunta, no su texto. Al crearse, la partida guarda en la tabla `Partidas` su copia de la configuración y de las preguntas; la reconstrucción usa el log + esa copia, nunca el CSV actual (que pudo editarse). Ver [ADR 0003](adr/0003-log-de-acciones-y-deshacer.md) |
-| D-35 | El `turnoId` es obligatorio en los comandos de juego; sin él → `DatosInvalidos`. Es opcional solo en `Pausar`, `Reanudar`, `TerminarPartida`, `CambiarModoManual` y `RelojVencido`. Orden de validación del motor: rol → partida terminada (`EstadoInvalido`) → `turnoId` → pausa → fase. Un `AjustarMarcador` borra la posibilidad de deshacer, como un reparto. Al deshacer en modo manual no queda aviso de tiempo. El tablero ve "Se deshizo la última acción" sin detalle (puede nombrar una respuesta que vuelve a estar oculta); staff y presentador ven el detalle |
+| D-35 | El `turnoId` es obligatorio en los comandos de juego; sin él → `DatosInvalidos`. Es opcional solo en `Pausar`, `Reanudar`, `TerminarPartida`, `CambiarModoManual` y `RelojVencido`. Orden de validación del motor: rol → partida terminada (`EstadoInvalido`) → `turnoId` → pausa → fase. Un `AjustarMarcador` o una corrección de reparto borran la posibilidad de deshacer. Al deshacer en modo manual no queda aviso de tiempo. El tablero ve "Se deshizo la última acción" sin detalle (puede nombrar una respuesta que vuelve a estar oculta); staff y presentador ven el detalle |
+| D-36 | Reparto automático (observación 9). Al cerrar la ronda (última respuesta revelada, o `ResponderRobo`), el servidor emite `RondaCerrada { beneficiario, puntos }`: suma el banco al beneficiario, deja el banco y el beneficiario guardados y revela las restantes con 0 puntos. No existe `PorConfirmar` ni `RevelarRestantes`. `ConfirmarReparto(equipo)` es una corrección (`RepartoCorregido { de, a, puntos }`) válida solo en `FinRonda` y con un equipo distinto del beneficiario actual; sin equipo se rechaza con `EstadoInvalido`; puede repetirse. Corregir y `AjustarMarcador` borran el deshacer; el cierre automático no. `SiguienteRonda` exige `FinRonda`. Las partidas guardadas antes de este cambio no se migran. Reemplaza a D-13 |
+| D-37 | Modo manual sin "Ya repetí" (observación 3). `PasoControl.EsperaYaRepeti` no existe en modo manual: los turnos nacen en `Respondiendo`; activar el modo, reanudar o deshacer también dejan `Respondiendo`. La pantalla no oculta nada por su cuenta: `YaRepeti` simplemente no sale en `comandosPermitidos` |
 
 ## Dudas abiertas (historial)
 

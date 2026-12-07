@@ -1,7 +1,7 @@
 import { expect, test } from '../support/fixtures';
 import { HubEnPagina, nuevoCommandId } from '../support/hub';
 
-test('E2E_NAV_09_cierre_de_ronda_corregir_el_reparto_revelar_restantes_y_ajustar_el_marcador', async ({ juego }) => {
+test('E2E_NAV_09_cierre_de_ronda_las_restantes_llegan_solas_con_0_corregir_el_reparto_y_ajustar_el_marcador', async ({ juego }) => {
   await juego.prepararPartida();
   await juego.empezar();
   const { staff, tablero } = juego;
@@ -15,36 +15,37 @@ test('E2E_NAV_09_cierre_de_ronda_corregir_el_reparto_revelar_restantes_y_ajustar
   await juego.marcarX(2);
   await staff.tocar('MARCAR X');
   await staff.esperarFase('Robo');
+  const sinRevelar = p.respuestas.filter((r) => r.numero > 2);
+  const casillasTablero = () => tablero.vigia.estado.casillas.filter((c) => !c.revelada);
+  // Antes de cerrar, el tablero no trae el texto de las que faltan.
+  expect(casillasTablero().every((c) => c.texto === null && c.puntos === null)).toBe(true);
   await staff.tocar('FALLO');
   await staff.esperarFase('FinRonda');
   await juego.verificar();
   expect(staff.comun.banco).toBe(46);
-  await expect(staff.page.getByText('Propuesta: Los Tamaleros se lleva 46.')).toBeVisible();
 
-  // Mientras no se revelen las restantes, el tablero no trae su texto (ni en el mensaje ni en el DOM).
-  const sinRevelar = p.respuestas.filter((r) => r.numero > 2);
-  const casillasTablero = () => tablero.vigia.estado.casillas.filter((c) => !c.revelada);
-  expect(casillasTablero().every((c) => c.texto === null && c.puntos === null)).toBe(true);
-  await tablero.verificarSinFuga(sinRevelar.map((r) => r.texto));
+  // El servidor repartió solo (R-BAN-02): A se lleva 46 y no hay nada que confirmar.
+  expect([staff.comun.a.puntos, staff.comun.b.puntos]).toEqual([46, 0]);
+  expect(staff.vigia.ultima?.payload.beneficiario).toBe('A');
+  await expect(staff.page.getByText('Reparto hecho: Los Tamaleros se lleva 46.')).toBeVisible();
+  await expect(tablero.page.getByText('¡LOS TAMALEROS SE LLEVAN 46!')).toBeVisible();
 
-  // Corregir el reparto: se lo dan a Las Pozoleras (el monto no cambia, D-13). Pide confirmación.
-  await staff.tocarLocal(/^DAR 46 A POZOLERAS/);
-  await expect(staff.page.getByText('¿Dar 46 puntos a Las Pozoleras?')).toBeVisible();
-  await staff.tocar('SÍ, DAR PUNTOS');
+  // Las restantes llegaron solas, sin comando, y valen 0 (R-BAN-03). No existe RevelarRestantes.
+  expect(staff.comandos).not.toContain('RevelarRestantes');
+  for (const r of sinRevelar) await expect.poll(() => tablero.contiene(r.texto), { message: `el tablero ya muestra ${r.texto}` }).toBe(true);
+  expect(casillasTablero().every((c) => c.texto !== null && c.puntos === 0)).toBe(true);
+
+  // Corregir el reparto: se lo dan a Las Pozoleras (el monto no cambia, D-13/D-36). Dos toques y sin UI optimista.
+  await staff.tocarLocal(/^CORREGIR: DAR A POZOLERAS/);
+  await expect(staff.page.getByRole('button', { name: /^TOCA OTRA VEZ: DAR 46 A POZOLERAS/ })).toBeVisible();
+  expect(staff.comun.b.puntos).toBe(0); // nada cambia hasta el segundo toque
+  await staff.tocar(/^TOCA OTRA VEZ: DAR 46 A POZOLERAS/);
   await expect.poll(() => staff.comun.b.puntos).toBe(46);
   await juego.verificar();
   expect(staff.comun.a.puntos).toBe(0);
-  expect(staff.comun.banco).toBe(0); // el banco pasó al marcador (R-BAN-02)
+  expect(staff.comun.banco).toBe(46); // el banco se conserva para poder corregir otra vez
+  expect(staff.vigia.ultima?.payload.beneficiario).toBe('B');
   await expect(tablero.page.getByText('¡LAS POZOLERAS SE LLEVAN 46!')).toBeVisible();
-  expect(casillasTablero().every((c) => c.texto === null)).toBe(true);
-  await tablero.verificarSinFuga(sinRevelar.map((r) => r.texto));
-
-  // Revelar las restantes: el tablero las muestra "valen 0" y ni el banco ni el marcador cambian (R-BAN-03).
-  await staff.tocar('REVELAR RESTANTES');
-  await juego.verificar();
-  expect(staff.comun.b.puntos).toBe(46);
-  expect(staff.comun.a.puntos).toBe(0);
-  expect(staff.comun.banco).toBe(0);
   // Fin de ronda con el tablero completo: 2 reveladas normales y el resto como faltantes ("NO SALIÓ"), sin chips.
   const fin = tablero.page.locator('app-fin-ronda-tablero');
   await expect(fin.locator('app-casilla')).toHaveCount(p.respuestas.length);
@@ -52,11 +53,13 @@ test('E2E_NAV_09_cierre_de_ronda_corregir_el_reparto_revelar_restantes_y_ajustar
   await expect(fin.locator('app-casilla.faltante')).toHaveCount(sinRevelar.length);
   await expect(fin.locator('.faltante-etiqueta')).toHaveText(sinRevelar.map(() => 'NO SALIÓ'));
   await expect(fin.locator('.chips')).toHaveCount(0);
-  for (const r of sinRevelar) await expect.poll(() => tablero.contiene(r.texto), { message: `el tablero ya muestra ${r.texto}` }).toBe(true);
-  // Lo que se revela al cerrar vale 0 puntos en el mensaje del tablero.
   expect(casillasTablero().every((c) => c.texto !== null && c.puntos === 0)).toBe(true);
   expect(tablero.comun.b.puntos).toBe(46);
-  expect(staff.comandos).not.toContain('RevelarRestantes');
+  // Se puede corregir de nuevo mientras siga el fin de ronda.
+  await juego.corregirReparto('A');
+  expect([staff.comun.a.puntos, staff.comun.b.puntos]).toEqual([46, 0]);
+  await juego.corregirReparto('B');
+  expect([staff.comun.a.puntos, staff.comun.b.puntos]).toEqual([0, 46]);
 
   // Ajuste de marcador: el motivo es obligatorio (en la pantalla y en el servidor) y el cambio llega a las pantallas.
   await staff.masAcciones();

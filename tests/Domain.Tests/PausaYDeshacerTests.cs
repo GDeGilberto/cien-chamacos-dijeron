@@ -202,9 +202,35 @@ public class DeshacerTests
     }
 
     [Fact]
-    public void R_DSH_02_no_se_deshace_un_reparto_confirmado()
+    public void R_DSH_02_el_cierre_automatico_de_la_ronda_se_puede_deshacer()
     {
-        var j = Juego.EnRonda1().RoboDeB().Y(C.Robo(null)).Y(C.Confirmar());
+        var j = Juego.EnRonda1().RoboDeB().Y(C.Robo(4));
+        Assert.True(j.Staff.PuedeDeshacer);
+        Assert.Equal(new Marcador(0, 82), j.Estado.Marcador);
+
+        j.Y(C.Deshacer());
+
+        var e = j.Estado;
+        Assert.Equal(Fase.Robo, e.Fase);
+        Assert.Equal(new Marcador(0, 0), e.Marcador);
+        Assert.Equal(70, e.Banco);
+        Assert.False(e.RestantesReveladas);
+        Assert.Null(e.Beneficiario);
+        Assert.DoesNotContain(4, e.Reveladas);
+    }
+
+    [Fact]
+    public void R_DSH_02_no_se_deshace_un_reparto_corregido()
+    {
+        var j = Juego.EnRonda1().RoboDeB().Y(C.Robo(null)).Y(C.Corregir(Equipo.B));
+
+        j.Rechazado(C.Deshacer(), CodigoRechazo.EstadoInvalido);
+    }
+
+    [Fact]
+    public void R_DSH_02_no_se_deshace_un_ajuste_de_marcador()
+    {
+        var j = Juego.EnRonda1().RoboDeB().Y(C.Robo(null)).Y(C.Ajustar(Equipo.B, 10, "ajuste de prueba"));
 
         j.Rechazado(C.Deshacer(), CodigoRechazo.EstadoInvalido);
     }

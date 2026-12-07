@@ -46,7 +46,7 @@ test('E2E_NAV_07_robo_acertado_3_x_y_b_dice_pozole', async ({ juego }) => {
   expect(staff.comandos).not.toContain('YaRepeti');
   expect(staff.comandos).not.toContain('DarMasTiempo');
 
-  // B dice POZOLE (10): el banco sube a 68 y se propone a B (R-ROB-04). Sin reloj.
+  // B dice POZOLE (10): el banco sube a 68 y el servidor lo reparte solo a B (R-ROB-04, R-BAN-02). Sin reloj.
   await staff.tocarLocal('ACIERTO'); // solo resalta la lista; el acierto se registra al tocar la respuesta
   await staff.tocar(new RegExp(`^${pozole.numero}\\. `));
   await staff.esperarFase('FinRonda');
@@ -54,8 +54,10 @@ test('E2E_NAV_07_robo_acertado_3_x_y_b_dice_pozole', async ({ juego }) => {
   expect(tablero.vigia.fugas).toEqual([]);
   expect(staff.comun.banco).toBe(68);
   expect(staff.comun.reloj).toBeNull();
-  expect(staff.comun.b.enControl).toBe(false); // el robo no cambia quién tenía el control: la propuesta va por Propuesta
-  await expect(staff.page.getByText('Propuesta: Las Pozoleras se lleva 68.')).toBeVisible();
-  await expect(staff.page.getByRole('button', { name: /^DAR 68 A POZOLERAS/ })).toBeVisible();
-  await expect(tablero.page.getByText('FIN DE RONDA · BANCO 68')).toBeVisible();
+  expect(staff.comun.b.enControl).toBe(false); // el robo no cambia quién tenía el control: el beneficiario va aparte
+  expect(staff.vigia.ultima?.payload.beneficiario).toBe('B');
+  expect([staff.comun.a.puntos, staff.comun.b.puntos]).toEqual([0, 68]);
+  await expect(staff.page.getByText('Reparto hecho: Las Pozoleras se lleva 68.')).toBeVisible();
+  await expect(staff.page.getByRole('button', { name: /^CORREGIR: DAR A TAMALEROS/ })).toBeVisible();
+  await expect(tablero.page.getByText('¡LAS POZOLERAS SE LLEVAN 68!')).toBeVisible();
 });

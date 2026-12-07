@@ -76,7 +76,8 @@ export interface EstadoSim {
   pausa: TipoPausa | null;
   ganador: Equipo | null;
   modoManual: boolean;
-  reparto: { calculado: Equipo; confirmado: boolean } | null;
+  /** Reparto automático al cerrar la ronda (R-BAN-02): a quién se dio el banco; el staff puede corregirlo. */
+  reparto: { beneficiario: Equipo } | null;
   turnoId: number;
   version: number;
   ultimaAccion: string | null;
@@ -101,7 +102,6 @@ const NO_DESHACIBLES: TipoComando[] = [
   'CambiarModoManual',
   'Deshacer',
   'ConfirmarReparto',
-  'RevelarRestantes',
   'AjustarMarcador',
   'SiguienteRonda',
   'EmpezarPartida',
@@ -228,18 +228,29 @@ function abrirRonda(e: EstadoSim) {
 function ganaControl(e: EstadoSim, equipo: Equipo) {
   e.fase = 'Control';
   e.enControl = equipo;
-  e.pasoControl = 'EsperaYaRepeti';
+  e.pasoControl = pasoInicial(e);
   e.cara = null;
   e.reloj = null;
   e.xs = 0;
   if (todasReveladas(e)) cerrarRonda(e, equipo);
 }
 
-function cerrarRonda(e: EstadoSim, calculado: Equipo) {
+/** En modo manual no existe "Ya repetí": el turno nace respondiendo (R-GEN-04, D-37). */
+const pasoInicial = (e: EstadoSim): PasoControl => (e.modoManual ? 'Respondiendo' : 'EsperaYaRepeti');
+
+/** El servidor reparte el banco y revela las restantes con 0 puntos al cerrar la ronda (R-BAN-02, R-BAN-03). */
+function cerrarRonda(e: EstadoSim, beneficiario: Equipo) {
   e.fase = 'FinRonda';
   e.reloj = null;
   e.pasoControl = null;
-  e.reparto = { calculado, confirmado: false };
+  e.marcador[beneficiario] += e.banco;
+  e.reparto = { beneficiario };
+  for (const r of preguntaActual(e)?.respuestas ?? []) {
+    if (!e.reveladas.includes(r.numero)) {
+      e.reveladas.push(r.numero);
+      e.valeCero.push(r.numero);
+    }
+  }
 }
 
 function ganaDesempate(e: EstadoSim, equipo: Equipo) {
@@ -303,7 +314,7 @@ export function permitidos(e: EstadoSim): TipoComando[] {
       break;
     }
     case 'Control':
-      if (e.pasoControl === 'EsperaYaRepeti') lista.push('YaRepeti');
+      if (e.pasoControl === 'EsperaYaRepeti' && !e.modoManual) lista.push('YaRepeti');
       lista.push('Revelar', 'MarcarX', 'MarcarRepetida');
       if (masTiempo) lista.push('DarMasTiempo');
       break;
@@ -311,11 +322,7 @@ export function permitidos(e: EstadoSim): TipoComando[] {
       lista.push('ResponderRobo', 'RepetidaRobo');
       break;
     case 'FinRonda':
-      if (!e.reparto?.confirmado) lista.push('ConfirmarReparto');
-      else {
-        if (todasReveladas(e) === false) lista.push('RevelarRestantes');
-        lista.push('AjustarMarcador', 'SiguienteRonda');
-      }
+      lista.push('ConfirmarReparto', 'AjustarMarcador', 'SiguienteRonda');
       break;
     case 'PreguntasAgotadas':
       lista.push('ElegirPregunta');
@@ -329,7 +336,7 @@ export function permitidos(e: EstadoSim): TipoComando[] {
 }
 
 export function puedeDeshacer(e: EstadoSim): boolean {
-  return !!e.anterior && !e.pausa && !terminal(e) && !(e.fase === 'FinRonda' && e.reparto?.confirmado);
+  return !!e.anterior && !e.pausa && !terminal(e);
 }
 
 // ---------- Decidir ----------
@@ -346,6 +353,10 @@ export function decidir(estado: EstadoSim, sobre: SobreComando, ahora: number): 
     return rechazar('TurnoObsoleto', 'El turno cambió');
   }
   if (!permitidos(estado).includes(tipo)) return rechazar('EstadoInvalido', `${tipo} no aplica en ${estado.fase}`);
+  if (tipo === 'ConfirmarReparto') {
+    const { equipo } = sobre.payload as PayloadsComando['ConfirmarReparto'];
+    if (!equipo || equipo === estado.reparto?.beneficiario) return rechazar('EstadoInvalido', 'Solo se corrige a otro equipo');
+  }
 
   let e: EstadoSim;
   let avisoDeshacer: string | undefined;
@@ -374,6 +385,7 @@ function deshacer(estado: EstadoSim, ahora: number): EstadoSim {
   e.modoManual = estado.modoManual;
   e.ultimaAccion = null;
   e.aviso = null;
+  if (e.modoManual && e.pasoControl === 'EsperaYaRepeti') e.pasoControl = 'Respondiendo'; // R-GEN-04
   if (e.reloj) {
     if (e.reloj.tipo === 'Turno') {
       e.reloj = null;
@@ -502,7 +514,7 @@ function aplicar(e: EstadoSim, tipo: TipoComando, payload: PayloadsComando[TipoC
       revelar(e, numero);
       const equipo = e.enControl!;
       e.turno[equipo] += 1;
-      e.pasoControl = 'EsperaYaRepeti';
+      e.pasoControl = pasoInicial(e);
       e.reloj = null;
       e.ultimaAccion = `Reveló ${r.texto} +${r.puntos * mult(e)}`;
       if (todasReveladas(e)) cerrarRonda(e, equipo);
@@ -518,7 +530,7 @@ function aplicar(e: EstadoSim, tipo: TipoComando, payload: PayloadsComando[TipoC
         e.pasoControl = null;
         e.reloj = nuevoReloj(e, 'Robo', ahora, R10);
       } else {
-        e.pasoControl = 'EsperaYaRepeti';
+        e.pasoControl = pasoInicial(e);
         e.reloj = null;
       }
       return null;
@@ -555,22 +567,15 @@ function aplicar(e: EstadoSim, tipo: TipoComando, payload: PayloadsComando[TipoC
       e.ultimaAccion = 'Repetida en el robo';
       return null;
     case 'ConfirmarReparto': {
+      // Corrección del reparto automático (R-BAN-02, D-36): el banco pasa del beneficiario al otro equipo.
       const { equipo } = payload as PayloadsComando['ConfirmarReparto'];
-      const destino = equipo ?? e.reparto!.calculado;
-      e.marcador[destino] += e.banco;
-      e.reparto = { calculado: destino, confirmado: true };
-      e.ultimaAccion = `${e.banco} a ${nombre(destino)}`;
+      const de = e.reparto!.beneficiario;
+      e.marcador[de] = Math.max(0, e.marcador[de] - e.banco);
+      e.marcador[equipo] += e.banco;
+      e.reparto = { beneficiario: equipo };
+      e.ultimaAccion = `${e.banco} a ${nombre(equipo)}`;
       return null;
     }
-    case 'RevelarRestantes':
-      for (const r of preguntaActual(e)?.respuestas ?? []) {
-        if (!e.reveladas.includes(r.numero)) {
-          e.reveladas.push(r.numero);
-          e.valeCero.push(r.numero);
-        }
-      }
-      e.ultimaAccion = 'Reveló las restantes';
-      return null;
     case 'AjustarMarcador': {
       const { equipo, puntos, motivo } = payload as PayloadsComando['AjustarMarcador'];
       if (!motivo?.trim() || !Number.isFinite(puntos) || puntos === 0) return 'Faltan puntos o motivo';
@@ -610,7 +615,10 @@ function aplicar(e: EstadoSim, tipo: TipoComando, payload: PayloadsComando[TipoC
     case 'CambiarModoManual': {
       const { activo } = payload as PayloadsComando['CambiarModoManual'];
       e.modoManual = activo;
-      if (activo) e.reloj = null;
+      if (activo) {
+        e.reloj = null;
+        if (e.pasoControl === 'EsperaYaRepeti') e.pasoControl = 'Respondiendo'; // D-37
+      }
       e.ultimaAccion = activo ? 'Modo manual activado' : 'Modo manual desactivado';
       return null;
     }
@@ -767,6 +775,7 @@ export function vistaStaff(e: EstadoSim): VistaStaff {
     ultimaAccion: e.ultimaAccion,
     aviso: e.reloj?.vencido ? e.aviso : null,
     preguntasLibres: e.fase === 'PreguntasAgotadas' ? preguntasLibres(e) : [],
+    beneficiario: e.fase === 'FinRonda' ? (e.reparto?.beneficiario ?? null) : null,
   };
 }
 
@@ -822,6 +831,8 @@ function guionDe(e: EstadoSim): [string, string | null] {
       if (e.pasoControl === 'Respondiendo')
         return ['Espera en silencio. Si contesta, dile al staff cuál respuesta es.', null];
       const faltan = (q?.respuestas.length ?? 0) - e.reveladas.length;
+      if (e.modoManual)
+        return [`${j}, repite la pregunta y responde. Quedan ${faltan} respuestas.`, 'Escucha la respuesta; el staff la marca.'];
       return [`${j}, repite la pregunta y responde. Quedan ${faltan} respuestas.`, 'El staff toca “Ya repitió” y corren 5 s.'];
     }
     case 'Robo': {
@@ -832,7 +843,7 @@ function guionDe(e: EstadoSim): [string, string | null] {
       ];
     }
     case 'FinRonda': {
-      const destino = e.reparto!.calculado;
+      const destino = e.reparto!.beneficiario;
       return [`¡${n(destino)} se llevan ${e.banco} puntos!`, e.ronda < e.multiplicadores.length ? 'Sigue la próxima ronda.' : 'Viene el resultado final.'];
     }
     case 'PreguntasAgotadas':

@@ -147,7 +147,8 @@
           "categoria": "Navidad",
           "texto": "Nombra algo que se regala en Navidad"
         }
-      ]
+      ],
+      "beneficiario": "B"
     },
     "presentador": {
       "comun": {
@@ -335,12 +336,6 @@
       "payload": {
         "equipo": "B"
       }
-    },
-    {
-      "tipo": "RevelarRestantes",
-      "commandId": "11111111-2222-3333-4444-555555555555",
-      "turnoId": 42,
-      "payload": {}
     },
     {
       "tipo": "AjustarMarcador",

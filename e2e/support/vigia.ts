@@ -28,6 +28,8 @@ export interface Comun {
 }
 export interface Vista {
   comun: Comun;
+  /** Solo en la vista del staff, en FinRonda: a quién repartió el servidor el banco (R-BAN-02). */
+  beneficiario?: 'A' | 'B' | null;
   pregunta: { categoria: string; texto: string } | null;
   casillas: Casilla[];
   aviso?: string | null;
@@ -98,7 +100,8 @@ export class Vigia {
     const v = sobre.payload;
     for (const c of v.casillas) {
       if (c.revelada) continue;
-      const valeCero = v.comun.fase === 'FinRonda' && c.puntos === 0;
+      // Al cerrar la ronda el servidor revela las restantes con 0 puntos; siguen así hasta abrir la ronda siguiente (R-BAN-03).
+      const valeCero = ['FinRonda', 'Terminada', 'Abandonada'].includes(v.comun.fase) && c.puntos === 0;
       if ((c.texto !== null || c.puntos !== null) && !valeCero) {
         this.fugas.push(`seq ${sobre.seq}: casilla ${c.numero} sin revelar trae ${JSON.stringify(c)}`);
       }

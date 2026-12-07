@@ -13,7 +13,6 @@ test.describe('E2E-NAV-18 terminar partida (R-FIN-02)', () => {
     await staff.esperarFase('Control');
     await juego.revelar(2, 3, 4, 5, 6);
     await staff.esperarFase('FinRonda');
-    await juego.confirmarReparto('A');
     await staff.tocar('SIGUIENTE');
     await staff.esperarFase('CaraACara');
     await juego.verificar();

@@ -146,6 +146,8 @@ export interface VistaStaff {
   aviso: string | null;
   /** Solo en PreguntasAgotadas; vacío en las demás fases. */
   preguntasLibres: PreguntaLibreVista[];
+  /** Solo en FinRonda: a quién repartió el servidor el banco (R-BAN-02). */
+  beneficiario: Equipo | null;
 }
 
 export interface VistaPresentador {
@@ -200,8 +202,8 @@ export interface PayloadsComando {
   DarMasTiempo: Record<string, never>;
   ResponderRobo: { numero: number | null };
   RepetidaRobo: Record<string, never>;
-  ConfirmarReparto: { equipo?: Equipo };
-  RevelarRestantes: Record<string, never>;
+  /** Corrección del reparto automático: el banco pasa a este equipo (R-BAN-02, D-36). */
+  ConfirmarReparto: { equipo: Equipo };
   AjustarMarcador: { equipo: Equipo; puntos: number; motivo: string };
   Pausar: Record<string, never>;
   Reanudar: Record<string, never>;

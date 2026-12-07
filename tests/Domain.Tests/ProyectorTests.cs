@@ -84,11 +84,8 @@ public class ProyectorTests
         Assert.Equal("¡Se acabó el tiempo! Las Pozoleras, ¿cuál es su respuesta?", j.Presentador.Guion);
 
         j.Y(C.Robo(null));
-        Assert.Equal("¡Los Tamaleros se lleva 30 puntos!", j.Presentador.Guion);
-        Assert.Contains("confirma", j.Presentador.Siguiente);
-
-        j.Y(C.Confirmar());
-        Assert.Equal("Así va el marcador: Los Tamaleros 30, Las Pozoleras 0.", j.Presentador.Guion);
+        Assert.Equal("¡Los Tamaleros se lleva 30 puntos! Así va el marcador: Los Tamaleros 30, Las Pozoleras 0.",
+            j.Presentador.Guion);
         Assert.Contains("próxima ronda", j.Presentador.Siguiente);
 
         j.Y(C.Pausar());
@@ -157,7 +154,7 @@ public class ProyectorTests
 
 internal static class JuegoExtensiones
 {
-    /// <summary>Desde el control: 3 X, robo fallado y reparto confirmado.</summary>
+    /// <summary>Desde el control: 3 X y robo fallado (el servidor reparte solo).</summary>
     public static Juego RondaRapidaDesdeControl(this Juego j) =>
-        j.Y(C.X()).Y(C.X()).Y(C.X()).Y(C.Robo(null)).Y(C.Confirmar());
+        j.Y(C.X()).Y(C.X()).Y(C.X()).Y(C.Robo(null));
 }

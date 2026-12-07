@@ -39,7 +39,7 @@ const LIBRE = { id: true, categoria: true, texto: true } satisfies Record<keyof 
 const TABLERO = { comun: true, pregunta: true, casillas: true, aviso: true } satisfies Record<keyof VistaTablero, true>;
 const STAFF = {
   comun: true, pregunta: true, casillas: true, comandosPermitidos: true, puedeDeshacer: true, ultimaAccion: true,
-  aviso: true, preguntasLibres: true,
+  aviso: true, preguntasLibres: true, beneficiario: true,
 } satisfies Record<keyof VistaStaff, true>;
 const PRESENTADOR = { comun: true, pregunta: true, casillas: true, guion: true, siguiente: true } satisfies Record<keyof VistaPresentador, true>;
 const SOBRE_COMANDO = { tipo: true, commandId: true, turnoId: true, payload: true } satisfies Record<keyof SobreComando, true>;
@@ -62,7 +62,7 @@ const PAYLOADS = {
   EmpezarPartida: [], SiguienteRonda: [], TerminarPartida: [], CambiarModoManual: ['activo'], MarcarPrimero: ['equipo'],
   OtraVez: [], ResponderCara: ['numero'], RepetidaCara: [], AsignarControl: ['equipo'], ElegirPregunta: ['preguntaId'],
   LanzarMoneda: [], YaRepeti: [], Revelar: ['numero'], MarcarX: [], MarcarRepetida: [], DarMasTiempo: [],
-  ResponderRobo: ['numero'], RepetidaRobo: [], ConfirmarReparto: ['equipo'], RevelarRestantes: [],
+  ResponderRobo: ['numero'], RepetidaRobo: [], ConfirmarReparto: ['equipo'],
   AjustarMarcador: ['equipo', 'puntos', 'motivo'], Pausar: [], Reanudar: [], Deshacer: [], RelojVencido: ['timerId', 'generacion'],
 } satisfies { [T in TipoComando]: (keyof PayloadsComando[T])[] };
 

@@ -1,66 +1,46 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Equipo } from '../../core/contratos';
+import { ChangeDetectionStrategy, Component, computed, inject, OnDestroy, signal } from '@angular/core';
+import { Equipo, rival } from '../../core/contratos';
 import { TEXTOS } from '../../core/textos';
 import { BotonStaff } from '../../shared/ui/boton-staff';
 import { AccionesStaff } from './acciones-staff';
 import { PieStaff } from './pie-staff';
 
-/** P-STF-12 Fin de ronda: confirmar a quién va el banco (pide confirmación), revelar restantes y seguir. */
+/** Tiempo que dura "armado" el botón de corregir antes de volver a su texto normal. */
+export const ARMADO_MS = 4000;
+
+/**
+ * P-STF-12 Fin de ronda: el servidor ya repartió el banco (R-BAN-02). Muestra a quién se dio y deja corregirlo
+ * (dos toques, es reversible) mientras el servidor lo permita; luego SIGUIENTE.
+ */
 @Component({
   selector: 'app-fin-ronda-staff',
   imports: [BotonStaff, PieStaff],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let c = a.comun()!;
-    <p class="fase c-subtitulo">{{ a.puede('ConfirmarReparto') ? t.finDeRonda : t.repartoConfirmado }}</p>
+    <p class="fase c-subtitulo">{{ t.repartoHecho }}</p>
     <div class="banco">
       <p class="c-cuerpo-grande">{{ banco }} · {{ bancoBase() }} ×{{ c.ronda?.multiplicador ?? 1 }}</p>
       <p class="cifra">{{ c.banco }}</p>
     </div>
+    @if (beneficiario(); as b) {
+      <p class="dado c-subtitulo">{{ t.repartoHechoA(c.banco, a.nombre(b)) }}</p>
+    }
+    <div class="marcador">
+      <p class="c-cuerpo-grande">{{ c.a.nombre }} <b>{{ c.a.puntos }}</b></p>
+      <p class="c-cuerpo-grande">{{ c.b.nombre }} <b>{{ c.b.puntos }}</b></p>
+    </div>
 
-    @if (a.puede('ConfirmarReparto')) {
-      @if (porConfirmar(); as e) {
-        <div class="confirmar" role="alertdialog" aria-labelledby="confirmar-titulo">
-          <p id="confirmar-titulo" class="c-subtitulo">{{ t.confirmarReparto(c.banco, a.nombre(e)) }}</p>
-          <app-boton-staff
-            tipo="siguiente"
-            [esperando]="a.esperando('ConfirmarReparto')"
-            [deshabilitado]="a.deshabilitado('ConfirmarReparto')"
-            (pulsar)="confirmar(e)"
-            >{{ t.siDar }}</app-boton-staff
-          >
-          <app-boton-staff tipo="secundario" (pulsar)="porConfirmar.set(null)">{{ t.volver }}</app-boton-staff>
-        </div>
-      } @else {
-        @for (e of equipos; track e) {
-          <app-boton-staff
-            [tipo]="e === 'A' ? 'equipo-a' : 'equipo-b'"
-            [deshabilitado]="a.deshabilitado('ConfirmarReparto')"
-            (pulsar)="porConfirmar.set(e)"
-            >{{ t.darBanco(c.banco, nombreCorto(e)) }}
-            <small class="c-cuerpo">{{ a.equipo(e).puntos }} → {{ a.equipo(e).puntos + c.banco }}</small></app-boton-staff
-          >
-        }
+    @if (otro(); as e) {
+      @if (a.puede('ConfirmarReparto')) {
+        <app-boton-staff
+          tipo="secundario"
+          [esperando]="a.esperando('ConfirmarReparto')"
+          [deshabilitado]="a.deshabilitado('ConfirmarReparto')"
+          (pulsar)="corregir(e)"
+          >{{ armado() ? t.corregirConfirmar(c.banco, nombreCorto(e)) : t.corregirA(nombreCorto(e)) }}</app-boton-staff
+        >
       }
-    } @else {
-      <div class="marcador">
-        <p class="c-cuerpo-grande">{{ c.a.nombre }} <b>{{ c.a.puntos }}</b></p>
-        <p class="c-cuerpo-grande">{{ c.b.nombre }} <b>{{ c.b.puntos }}</b></p>
-      </div>
-    }
-
-    @if (sinRevelar() > 0 && a.puede('RevelarRestantes')) {
-      <p class="nota c-cuerpo"><img src="/assets/iconos/ojo.svg" alt="" width="22" height="22" /> {{ t.quedanSinRevelar(sinRevelar()) }}</p>
-    }
-    @if (a.puede('RevelarRestantes')) {
-      <app-boton-staff
-        tipo="accion"
-        icono="ojo"
-        [esperando]="a.esperando('RevelarRestantes')"
-        [deshabilitado]="a.deshabilitado('RevelarRestantes')"
-        (pulsar)="a.enviar('RevelarRestantes', {})"
-        >{{ t.revelarRestantes }}</app-boton-staff
-      >
     }
     <app-pie-staff>
       @if (a.puede('SiguienteRonda')) {
@@ -74,9 +54,6 @@ import { PieStaff } from './pie-staff';
         >
       }
     </app-pie-staff>
-    @if (a.puede('ConfirmarReparto')) {
-      <p class="c-nota nota">{{ t.siguienteAyuda }}</p>
-    }
   `,
   styles: `
     :host { display: flex; flex-direction: column; gap: 10px; }
@@ -86,32 +63,53 @@ import { PieStaff } from './pie-staff';
       background: var(--efecto-oro); box-shadow: 0 0 24px rgb(255 198 46 / 50%);
     }
     .cifra { font: 400 110px/1.05 var(--fuente-titulo); }
-    small { display: block; }
-    .confirmar { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 3px solid var(--color-gold-500); border-radius: 18px; background: var(--color-navy-900); }
+    .dado { text-align: center; color: var(--text-accent); }
     .marcador { display: flex; justify-content: space-between; padding: 12px 14px; border-radius: 14px; background: var(--color-navy-800); }
     b { font: 400 28px/1 var(--fuente-titulo); color: var(--text-accent); }
-    .nota { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--text-secondary); }
     .crece { flex: 1; }
   `,
 })
-export class FinRondaStaff {
+export class FinRondaStaff implements OnDestroy {
   protected readonly a = inject(AccionesStaff);
   protected readonly t = TEXTOS.staff;
-  protected readonly equipos: Equipo[] = ['A', 'B'];
   protected readonly banco = TEXTOS.tablero.banco;
-  protected readonly porConfirmar = signal<Equipo | null>(null);
-  protected readonly sinRevelar = computed(() => this.a.vista()?.casillas.filter((c) => !c.revelada).length ?? 0);
+  /** Primer toque dado: el siguiente toque corrige de verdad. */
+  protected readonly armado = signal(false);
+  private temporizador: ReturnType<typeof setTimeout> | null = null;
+
+  /** A quién repartió el servidor el banco; lo dice la vista. */
+  protected readonly beneficiario = computed<Equipo | null>(() => this.a.vista()?.beneficiario ?? null);
+  /** El equipo al que se podría corregir: el otro. */
+  protected readonly otro = computed<Equipo | null>(() => {
+    const b = this.beneficiario();
+    return b ? rival(b) : null;
+  });
   protected readonly bancoBase = computed(() => {
     const c = this.a.comun()!;
     return Math.round(c.banco / (c.ronda?.multiplicador ?? 1));
   });
 
-  protected async confirmar(equipo: Equipo) {
+  ngOnDestroy() {
+    this.desarmar();
+  }
+
+  protected async corregir(equipo: Equipo) {
+    if (!this.armado()) {
+      this.armado.set(true);
+      this.temporizador = setTimeout(() => this.armado.set(false), ARMADO_MS);
+      return;
+    }
+    this.desarmar();
     await this.a.enviar('ConfirmarReparto', { equipo });
-    this.porConfirmar.set(null);
   }
 
   protected nombreCorto(e: Equipo): string {
     return this.a.nombre(e).replace(/^(los|las|el|la)\s+/i, '').toUpperCase();
+  }
+
+  private desarmar() {
+    if (this.temporizador) clearTimeout(this.temporizador);
+    this.temporizador = null;
+    this.armado.set(false);
   }
 }

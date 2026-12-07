@@ -24,7 +24,7 @@ public sealed partial class Motor
     /// <summary>El turnoId sube cuando cambia quién responde o la fase; no con relojes ni ajustes (ADR 0010, D-23).</summary>
     private static bool CambiaTurno(EventoJuego evento) => evento is not (
         AccionRegistrada or RelojIniciado or RelojCancelado or TiempoVencido or MasTiempoDado
-        or YaRepetiMarcado or RepetidaAnotada or RestantesReveladas or MarcadorAjustado
+        or YaRepetiMarcado or RepetidaAnotada or MarcadorAjustado
         or ModoManualCambiado or MonedaLanzada or ParejaRotada or TopeAlcanzado);
 
     private static bool EsDeReloj(EventoJuego evento) => evento is RelojIniciado or RelojCancelado;
@@ -46,7 +46,12 @@ public sealed partial class Motor
         PartidaGanada x => Fin(e, Fase.Terminada) with { Ganador = x.Ganador, FormaDeGanar = x.Forma },
         MonedaLanzada => e,
         PartidaAbandonada => Fin(e, Fase.Abandonada) with { Pausa = null },
-        ModoManualCambiado x => e with { ModoManual = x.Activo, AvisoPendiente = false },
+        ModoManualCambiado x => e with
+        {
+            ModoManual = x.Activo,
+            AvisoPendiente = false,
+            PasoControl = x.Activo ? SinEspera(e.PasoControl) : e.PasoControl, // en manual no hay "Ya repetí" (R-GEN-04)
+        },
         PrimeroMarcado x => Cara(e, c => c with { Paso = PasoCara.RespondePrimero, Primero = x.Equipo }) with
         {
             PreguntaMostrada = true,
@@ -65,21 +70,20 @@ public sealed partial class Motor
         XMarcada => SiguienteTurno(e with { Xs = e.Xs + 1 }),
         RoboIniciado => e with { Fase = Fase.Robo, PasoControl = null, AvisoPendiente = false, MasTiempoUsado = false },
         RoboRespondido x => x.Numero is int n ? Revelar(e, n, x.Puntos) : e,
-        RondaCerrada x => e with
+        RondaCerrada x => e with // el servidor reparte solo; no borra el deshacer (R-DSH-02)
         {
             Fase = Fase.FinRonda,
-            Propuesta = x.Propuesta,
+            Beneficiario = x.Beneficiario,
+            Marcador = e.Marcador.Sumar(x.Beneficiario, x.Puntos),
+            RestantesReveladas = true,
             PasoControl = null,
             AvisoPendiente = false,
-            Repartida = false,
         },
-        RepartoConfirmado x => SinDeshacer(e) with
+        RepartoCorregido x => SinDeshacer(e) with
         {
-            Marcador = e.Marcador.Sumar(x.Equipo, x.Puntos),
-            Banco = 0,
-            Repartida = true,
+            Beneficiario = x.A,
+            Marcador = Ajustar(e.Marcador, x.De, -x.Puntos).Sumar(x.A, x.Puntos),
         },
-        RestantesReveladas => e with { RestantesReveladas = true },
         MarcadorAjustado x => SinDeshacer(e) with { Marcador = Ajustar(e.Marcador, x.Equipo, x.Puntos) }, // como un reparto (R-DSH-02)
         RelojIniciado x => e with
         {
@@ -94,7 +98,7 @@ public sealed partial class Motor
         PartidaReanudada x => e with
         {
             Pausa = null,
-            PasoControl = x.TurnoVuelveAEspera ? PasoControl.EsperaYaRepeti : e.PasoControl,
+            PasoControl = x.TurnoVuelveAEspera && !e.ModoManual ? PasoControl.EsperaYaRepeti : e.PasoControl,
         },
         AccionRegistrada x => e with { AntesDeUltimaAccion = e with { AntesDeUltimaAccion = null }, UltimaAccion = x.Descripcion },
         AccionDeshecha => Restaurar(e),
@@ -151,8 +155,7 @@ public sealed partial class Motor
         Banco = 0,
         EnControl = null,
         PasoControl = null,
-        Propuesta = null,
-        Repartida = false,
+        Beneficiario = null,
         RestantesReveladas = false,
     };
 
@@ -183,7 +186,7 @@ public sealed partial class Motor
     {
         Fase = Fase.Control,
         EnControl = equipo,
-        PasoControl = PasoControl.EsperaYaRepeti,
+        PasoControl = PasoInicial(e),
         CaraACara = null,
         Xs = 0,
         PreguntaMostrada = true,
@@ -198,10 +201,17 @@ public sealed partial class Motor
     private static EstadoPartida SiguienteTurno(EstadoPartida e) => e with
     {
         SiguienteJugador = e.EnControl is Equipo eq ? Avanzar(e.SiguienteJugador, eq) : e.SiguienteJugador,
-        PasoControl = PasoControl.EsperaYaRepeti,
+        PasoControl = PasoInicial(e),
         AvisoPendiente = false,
         MasTiempoUsado = false,
     };
+
+    /// <summary>Paso con que arranca un turno: en modo manual no hay "Ya repetí" (R-GEN-04, D-25).</summary>
+    private static PasoControl PasoInicial(EstadoPartida e) =>
+        e.ModoManual ? PasoControl.Respondiendo : PasoControl.EsperaYaRepeti;
+
+    private static PasoControl? SinEspera(PasoControl? paso) =>
+        paso == PasoControl.EsperaYaRepeti ? PasoControl.Respondiendo : paso;
 
     private static ImmutableDictionary<Equipo, int> Avanzar(ImmutableDictionary<Equipo, int> punteros, Equipo equipo) =>
         punteros.SetItem(equipo, punteros.GetValueOrDefault(equipo) + 1);
@@ -224,6 +234,7 @@ public sealed partial class Motor
             ?? throw new InvalidOperationException("No hay acción que deshacer.");
         return antes with
         {
+            PasoControl = e.ModoManual ? SinEspera(antes.PasoControl) : antes.PasoControl,
             Reloj = null,
             AvisoPendiente = !e.ModoManual && (antes.AvisoPendiente || antes.Reloj is not null), // en modo manual no hay avisos (R-GEN-04)
             GeneracionReloj = e.GeneracionReloj,

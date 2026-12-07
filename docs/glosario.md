@@ -19,7 +19,7 @@ Términos del juego y técnicos. Las reglas están en [03-reglas-del-juego.md](0
 | **Pregunta de reemplazo** | La que entra al llegar al tope de ciclos. Se reservan 2 por partida |
 | **Control** | Derecho de un equipo a contestar por turnos en la ronda. El equipo con el control juega; no puede pasar |
 | **Turno** | La oportunidad de un jugador del equipo con el control para dar una respuesta |
-| **"Ya repetí"** | Toque que arranca los 5 s del turno (R-CTL-03) |
+| **"Ya repetí"** | Toque que arranca los 5 s del turno (R-CTL-03). No existe en modo manual (R-GEN-04) |
 | **Aviso** | Lo que recibe el staff cuando vence un reloj. Nunca decide solo |
 | **"Dar más tiempo"** | +5 s, una vez por respuesta del cara a cara o por turno |
 | **Revelar** | Voltear una casilla porque la dijeron. Suma al banco |
@@ -28,8 +28,8 @@ Términos del juego y técnicos. Las reglas están en [03-reglas-del-juego.md](0
 | **"No está"** | La respuesta dicha no está en el tablero |
 | **Robo** | Tras la 3.ª X, el otro equipo da una sola respuesta en 10 s para llevarse el banco (R-ROB) |
 | **Banco** | Puntos en juego de la ronda: suma de reveladas × multiplicador. Lo calcula el servidor (R-BAN-01) |
-| **Reparto** | Al cerrar la ronda, el banco pasa al marcador de un equipo. El staff lo confirma o lo corrige (R-BAN-02) |
-| **Ajuste de marcador** | Corrección de un reparto ya confirmado, con motivo, registrada en el log (R-BAN-04) |
+| **Reparto** | Al cerrar la ronda el servidor pasa el banco al marcador de un equipo. El staff solo puede corregir a quién (R-BAN-02) |
+| **Ajuste de marcador** | Corrección del marcador de una ronda ya repartida, con motivo, registrada en el log (R-BAN-04) |
 | **Marcador** | Puntos acumulados de cada equipo en la partida |
 | **Desempate** | Cara a cara extra si hay empate al final. Solo decide al ganador (R-DES) |
 | **Sorteo** | Moneda animada si el desempate llega al tope de 2 preguntas (R-DES-03) |

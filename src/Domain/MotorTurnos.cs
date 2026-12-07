@@ -40,7 +40,7 @@ public sealed partial class Motor
         s.Emitir(new RespuestaRevelada { En = s.Ahora, Numero = numero, Puntos = respuesta.Puntos * Multiplicador(e) });
         if (s.Estado.Reveladas.Count == e.Pregunta!.Respuestas.Count)
         {
-            s.Emitir(new RondaCerrada { En = s.Ahora, Propuesta = e.EnControl!.Value });
+            s.Emitir(new RondaCerrada { En = s.Ahora, Beneficiario = e.EnControl!.Value, Puntos = s.Estado.Banco });
         }
 
         return null;
@@ -123,7 +123,12 @@ public sealed partial class Motor
         s.Accion(respuesta is null ? "Robo: falló" : $"Robo: {respuesta.Texto}");
         s.CancelarReloj();
         s.Emitir(new RoboRespondido { En = s.Ahora, Numero = numero, Puntos = (respuesta?.Puntos ?? 0) * Multiplicador(e) });
-        s.Emitir(new RondaCerrada { En = s.Ahora, Propuesta = respuesta is null ? enControl : enControl.Rival() });
+        s.Emitir(new RondaCerrada
+        {
+            En = s.Ahora,
+            Beneficiario = respuesta is null ? enControl : enControl.Rival(),
+            Puntos = s.Estado.Banco,
+        });
         return null;
     }
 

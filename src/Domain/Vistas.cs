@@ -53,7 +53,8 @@ public sealed record VistaTablero(
     IReadOnlyList<CasillaVista> Casillas,
     string? Aviso);
 
-/// <summary>Celular del staff: ve todo y sabe qué puede tocar.</summary>
+/// <summary>Celular del staff: ve todo y sabe qué puede tocar. <see cref="Beneficiario"/>: a quién repartió el servidor
+/// el banco al cerrar la ronda (null fuera de FinRonda), para mostrarlo y ofrecer la corrección (R-BAN-02).</summary>
 public sealed record VistaStaff(
     VistaComun Comun,
     PreguntaVista? Pregunta,
@@ -62,7 +63,8 @@ public sealed record VistaStaff(
     bool PuedeDeshacer,
     string? UltimaAccion,
     string? Aviso,
-    IReadOnlyList<PreguntaLibreVista> PreguntasLibres);
+    IReadOnlyList<PreguntaLibreVista> PreguntasLibres,
+    Equipo? Beneficiario);
 
 /// <summary>Celular del presentador: solo lectura con guion (en Navidad no manda comandos).</summary>
 public sealed record VistaPresentador(

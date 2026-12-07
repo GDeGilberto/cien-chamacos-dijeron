@@ -70,7 +70,7 @@ Todos los manda el **staff**, salvo `RelojVencido` (sistema). El presentador es 
 | `OtraVez` | — | CaraACara, Desempate | R-CAC-02, R-CAC-11 |
 | `ResponderCara` | `{ numero: number \| null }` | CaraACara · Responde*, Desempate | R-CAC-03 a 06, 08 |
 | `RepetidaCara` | — | CaraACara · Responde* | R-CAC-07 |
-| `YaRepeti` | — | Control · EsperaYaRepeti | R-CTL-03 |
+| `YaRepeti` | — | Control · EsperaYaRepeti (nunca en modo manual: ahí el paso no existe) | R-CTL-03, R-GEN-04 |
 | `Revelar` | `{ numero }` | Control · Respondiendo (o EsperaYaRepeti, D-25) | R-CTL-01, 08 |
 | `MarcarX` | — | Control (cualquier subestado, D-25) | R-CTL-07 |
 | `MarcarRepetida` | — | Control · Respondiendo | R-CTL-06 |
@@ -81,10 +81,11 @@ Todos los manda el **staff**, salvo `RelojVencido` (sistema). El presentador es 
 | `ElegirPregunta` | `{ preguntaId }` | PreguntasAgotadas | R-PRG-03 |
 | `LanzarMoneda` | — | Desempate · Sorteo | R-DES-03 |
 | `CambiarModoManual` | `{ activo }` | No terminal | R-GEN-04 |
-| `ConfirmarReparto` | `{ equipo?: "A" \| "B" }` | FinRonda | R-BAN-02 |
-| `RevelarRestantes` | — | FinRonda | R-BAN-03 |
-| `AjustarMarcador` | `{ equipo, puntos, motivo }` | FinRonda · Repartida (o no terminal en modo manual) | R-BAN-04, R-GEN-04 |
-| `SiguienteRonda` | — | Preparando ya empezada, o FinRonda ya confirmado | R-GEN-01 |
+| `ConfirmarReparto` | `{ equipo: "A" \| "B" }` | FinRonda, con un equipo distinto del beneficiario actual (corrección; sin equipo → `EstadoInvalido`) | R-BAN-02, D-36 |
+| `AjustarMarcador` | `{ equipo, puntos, motivo }` | FinRonda (o no terminal en modo manual) | R-BAN-04, R-GEN-04 |
+| `SiguienteRonda` | — | Preparando ya empezada, o FinRonda (ya repartida por el servidor) | R-GEN-01 |
+
+`RevelarRestantes` ya no existe (D-36): el servidor reparte y revela las restantes solo al cerrar la ronda.
 | `Pausar` / `Reanudar` | — | No terminal, con la primera ronda ya abierta. `Pausar` con rol `Sistema` = pausa automática (D-21) | R-PAU-01 a 05 |
 | `Deshacer` | — | Ronda abierta | R-DSH-01 a 04 |
 | `TerminarPartida` | — | No terminal | R-FIN-02 |
@@ -115,6 +116,7 @@ Ver `src/Domain/Vistas.cs`. Lo esencial:
 - `VistaTablero.casillas[i].texto` y `.puntos` son **null** si la casilla no está revelada. Al cerrar la ronda se revelan las restantes con su texto, y el tablero las muestra como "valen 0" (R-BAN-03).
 - `VistaTablero.pregunta` es null en el cara a cara hasta que el staff marca quién ganó el botón.
 - `VistaStaff.comandosPermitidos` dice qué botones mostrar. La pantalla no decide reglas. El servidor lo calcula preguntándole al motor si aceptaría cada comando, así que nunca contradice a `Decidir`.
+- `VistaStaff.beneficiario` (`"A" | "B" | null`): en `FinRonda`, el equipo al que el servidor repartió el banco; null en las demás fases. La pantalla lo usa para mostrarlo y para ofrecer `ConfirmarReparto` al otro equipo (R-BAN-02).
 - `VistaStaff.preguntasLibres` (`{ id, categoria, texto }[]`) trae las preguntas que se pueden elegir en `PreguntasAgotadas` (R-PRG-03); vacío en las demás fases. Si viene vacío en esa fase, se sigue con la hoja impresa.
 - `VistaComun.ronda` es null antes de EMPEZAR y trae `numero: 0` en la pantalla "Reglas" (D-28).
 - `VistaComun.reloj`: corriendo trae `venceEpochMs`; en pausa, `restanteMs` (null en la pausa recuperada); con un aviso de tiempo pendiente, `restanteMs: 0` (el tablero muestra 0:00).
