@@ -69,6 +69,7 @@
     @if (contestaRival()) {
       <app-intentos [comun]="comun" [ultimos]="1" />
     }
+    <app-cabecera-staff [compacta]="true" />
     <p class="instruccion c-rotulo">{{ t.queRespondio(jugador().toUpperCase()) }}</p>
     <app-lista-respuestas
       [casillas]="a.vista()!.casillas"
