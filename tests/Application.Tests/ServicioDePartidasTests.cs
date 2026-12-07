@@ -70,7 +70,7 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
     public async Task ADR_0010_mismo_commandId_se_aplica_una_vez_y_devuelve_el_mismo_resultado()
     {
         var servicio = Crear();
-        var id = await servicio.CrearAsync(Datos.Config, default);
+        var id = await servicio.CrearAsync(Datos.Config, false, default);
         await servicio.EnviarAsync(id, new EmpezarPartida { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
 
         var x = new MarcarX { CommandId = Guid.NewGuid(), Rol = Rol.Staff };
@@ -87,7 +87,7 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
     public async Task ADR_0010_commandId_ya_en_el_log_tras_reiniciar_no_se_aplica_otra_vez()
     {
         var primero = Crear();
-        var id = await primero.CrearAsync(Datos.Config, default);
+        var id = await primero.CrearAsync(Datos.Config, false, default);
         await primero.EnviarAsync(id, new EmpezarPartida { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
         var x = new MarcarX { CommandId = Guid.NewGuid(), Rol = Rol.Staff };
         await primero.EnviarAsync(id, x, default);
@@ -103,7 +103,7 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
     public async Task ADR_0003_guarda_luego_programa_relojes_y_al_final_publica()
     {
         var servicio = Crear();
-        var id = await servicio.CrearAsync(Datos.Config, default);
+        var id = await servicio.CrearAsync(Datos.Config, false, default);
         var antes = _bitacora.Pasos.Count;
 
         await servicio.EnviarAsync(id, new EmpezarPartida { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
@@ -115,7 +115,7 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
     public async Task ADR_0003_si_guardar_falla_no_publica_ni_cambia_el_estado()
     {
         var servicio = Crear();
-        var id = await servicio.CrearAsync(Datos.Config, default);
+        var id = await servicio.CrearAsync(Datos.Config, false, default);
         var publicados = _publicador.Publicados.Count;
         var empezar = new EmpezarPartida { CommandId = Guid.NewGuid(), Rol = Rol.Staff };
 
@@ -138,7 +138,7 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
     public async Task Un_rechazo_no_guarda_ni_publica()
     {
         var servicio = Crear();
-        var id = await servicio.CrearAsync(Datos.Config, default);
+        var id = await servicio.CrearAsync(Datos.Config, false, default);
         var pasos = _bitacora.Pasos.Count;
 
         var resultado = await servicio.EnviarAsync(id, new MarcarX { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
@@ -154,7 +154,7 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
     public async Task R_GEN_03_tablero_y_presentador_no_mandan_comandos(Rol rol)
     {
         var servicio = Crear();
-        var id = await servicio.CrearAsync(Datos.Config, default);
+        var id = await servicio.CrearAsync(Datos.Config, false, default);
 
         var resultado = await servicio.EnviarAsync(id, new EmpezarPartida { CommandId = Guid.NewGuid(), Rol = rol }, default);
 
@@ -166,7 +166,7 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
     public async Task El_staff_no_puede_mandar_RelojVencido()
     {
         var servicio = Crear();
-        var id = await servicio.CrearAsync(Datos.Config, default);
+        var id = await servicio.CrearAsync(Datos.Config, false, default);
 
         var resultado = await servicio.EnviarAsync(id, new RelojVencido("turno", 1) { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
 
@@ -177,7 +177,7 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
     public async Task ADR_0002_cien_comandos_concurrentes_quedan_en_serie_sin_huecos()
     {
         var servicio = Crear();
-        var id = await servicio.CrearAsync(Datos.Config, default);
+        var id = await servicio.CrearAsync(Datos.Config, false, default);
         await servicio.EnviarAsync(id, new EmpezarPartida { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
 
         var resultados = await Task.WhenAll(Enumerable.Range(0, 100).Select(_ => Task.Run(() =>
@@ -193,7 +193,7 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
     public async Task ADR_0004_al_vencer_el_reloj_se_encola_RelojVencido_una_sola_vez()
     {
         var (servicio, programador) = CrearConRelojesReales();
-        var id = await servicio.CrearAsync(Datos.Config, default);
+        var id = await servicio.CrearAsync(Datos.Config, false, default);
         await servicio.EnviarAsync(id, new EmpezarPartida { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
         await servicio.EnviarAsync(id, new YaRepeti { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
         Assert.Equal(1, programador.Programados);
@@ -216,7 +216,7 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
     public async Task ADR_0004_un_reloj_cancelado_no_vence()
     {
         var (servicio, programador) = CrearConRelojesReales();
-        var id = await servicio.CrearAsync(Datos.Config, default);
+        var id = await servicio.CrearAsync(Datos.Config, false, default);
         await servicio.EnviarAsync(id, new EmpezarPartida { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
         await servicio.EnviarAsync(id, new YaRepeti { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
 
@@ -232,7 +232,7 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
     public async Task R_PAU_05_al_recuperar_queda_en_pausa_recuperada_y_ningun_reloj_vence()
     {
         var (antes, _) = CrearConRelojesReales();
-        var id = await antes.CrearAsync(Datos.Config, default);
+        var id = await antes.CrearAsync(Datos.Config, false, default);
         await antes.EnviarAsync(id, new EmpezarPartida { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
         await antes.EnviarAsync(id, new YaRepeti { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
         var enMemoria = await antes.EstadoAsync(id, default);
@@ -255,7 +255,7 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
     public async Task R_PAU_05_recuperar_no_toca_partidas_terminadas()
     {
         var antes = Crear();
-        var id = await antes.CrearAsync(Datos.Config, default);
+        var id = await antes.CrearAsync(Datos.Config, false, default);
         await antes.EnviarAsync(id, new TerminarPartida { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
 
         var despues = Crear();
@@ -270,7 +270,7 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
     public async Task I1_un_rechazo_por_permiso_no_consulta_el_log_ni_aparta_el_commandId()
     {
         var servicio = Crear();
-        var id = await servicio.CrearAsync(Datos.Config, default);
+        var id = await servicio.CrearAsync(Datos.Config, false, default);
         var commandId = Guid.NewGuid();
 
         var delTablero = await servicio.EnviarAsync(id, new EmpezarPartida { CommandId = commandId, Rol = Rol.Tablero }, default);
@@ -287,7 +287,7 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
     {
         var motor = new MotorEspia();
         var servicio = Crear(motor: motor);
-        var id = await servicio.CrearAsync(Datos.Config, default);
+        var id = await servicio.CrearAsync(Datos.Config, false, default);
         var primero = Guid.NewGuid();
         await servicio.EnviarAsync(id, new MarcarX { CommandId = primero, Rol = Rol.Staff }, default);
 
@@ -309,7 +309,7 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
     public async Task M4_tras_un_conflicto_de_version_la_partida_se_reconstruye_desde_el_log()
     {
         var servicio = Crear();
-        var id = await servicio.CrearAsync(Datos.Config, default);
+        var id = await servicio.CrearAsync(Datos.Config, false, default);
         await servicio.EnviarAsync(id, new EmpezarPartida { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
         _log.AgregarPorFuera(id, new XMarcadaFalsa { En = _tiempo.GetUtcNow() });
 
@@ -326,7 +326,7 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
     public async Task M5_si_Recuperar_falla_la_partida_no_queda_en_memoria_y_se_reconstruye()
     {
         var antes = Crear();
-        var id = await antes.CrearAsync(Datos.Config, default);
+        var id = await antes.CrearAsync(Datos.Config, false, default);
         await antes.EnviarAsync(id, new EmpezarPartida { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
 
         var motor = new MotorEspia { FallarAlRecuperar = true };
@@ -345,7 +345,7 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
     {
         var motor = new MotorEspia();
         var servicio = Crear(motor: motor);
-        var id = await servicio.CrearAsync(Datos.Config, default);
+        var id = await servicio.CrearAsync(Datos.Config, false, default);
         var terminar = new TerminarPartida { CommandId = Guid.NewGuid(), Rol = Rol.Staff };
         await servicio.EnviarAsync(id, terminar, default);
         Assert.Equal([id], _publicador.Olvidadas);
@@ -365,7 +365,7 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
     public async Task Si_publicar_falla_el_comando_queda_aceptado_y_guardado()
     {
         var servicio = Crear();
-        var id = await servicio.CrearAsync(Datos.Config, default);
+        var id = await servicio.CrearAsync(Datos.Config, false, default);
         _publicador.FallarAlPublicar = true;
 
         var resultado = await servicio.EnviarAsync(id, new EmpezarPartida { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
@@ -380,7 +380,7 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
     {
         var motor = new MotorEspia();
         var servicio = Crear(motor: motor);
-        var id = await servicio.CrearAsync(Datos.Config, default);
+        var id = await servicio.CrearAsync(Datos.Config, false, default);
 
         motor.FallarAlDecidir = true;
         await Assert.ThrowsAsync<InvalidOperationException>(() =>

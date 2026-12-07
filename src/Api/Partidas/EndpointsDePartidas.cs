@@ -36,7 +36,7 @@ internal static class EndpointsDePartidas
         }
 
         var config = new ConfigPartida(a, b, multiplicadores, Tiempos.PorDefecto);
-        var partidaId = await servicio.CrearAsync(config, ct);
+        var partidaId = await servicio.CrearAsync(config, solicitud.OrdenAleatorio ?? true, ct);
         return Results.Created($"/api/partidas/{partidaId}", new { partidaId });
     }
 
@@ -56,4 +56,4 @@ internal static class EndpointsDePartidas
 
 internal sealed record SolicitudEquipo(string? Nombre, IReadOnlyList<string?>? Integrantes);
 
-internal sealed record SolicitudPartida(SolicitudEquipo? EquipoA, SolicitudEquipo? EquipoB, IReadOnlyList<int>? Multiplicadores);
+internal sealed record SolicitudPartida(SolicitudEquipo? EquipoA, SolicitudEquipo? EquipoB, IReadOnlyList<int>? Multiplicadores, bool? OrdenAleatorio = null);

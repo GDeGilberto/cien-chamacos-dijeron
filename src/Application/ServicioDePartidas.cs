@@ -18,7 +18,8 @@ public sealed partial class ServicioDePartidas(
     IPublicadorDeVistas publicador,
     IFuenteDePreguntas fuente,
     TimeProvider tiempo,
-    ILogger<ServicioDePartidas> logger) : IServicioDePartidas, IAsyncDisposable
+    ILogger<ServicioDePartidas> logger,
+    IAzar? azar = null) : IServicioDePartidas, IAsyncDisposable
 {
     private const string CaracteresDeId = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
@@ -29,10 +30,16 @@ public sealed partial class ServicioDePartidas(
     private readonly CancellationTokenSource _vida = new();
     private int _desechado;
 
-    public async Task<string> CrearAsync(ConfigPartida config, CancellationToken ct)
+    public async Task<string> CrearAsync(ConfigPartida config, bool ordenAleatorio, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(config);
         var preguntas = await fuente.CargarAsync(ct);
+        if (ordenAleatorio)
+        {
+            // D-43: el azar se decide aquí, fuera del motor. La copia ya barajada es la que se guarda (D-34).
+            preguntas = OrdenarAlAzar(preguntas, await log.VecesJugadasAsync(ct), config);
+        }
+
         // Código corto para escribirlo en el tablero; sin 0/O ni 1/I/L.
         var partidaId = RandomNumberGenerator.GetString(CaracteresDeId, 6);
         await log.CrearPartidaAsync(partidaId, config, preguntas, ct);
@@ -41,6 +48,31 @@ public sealed partial class ServicioDePartidas(
         _actores[partidaId] = actor;
         await actor.EjecutarAsync(() => PublicarAsync(actor), ct);
         return partidaId;
+    }
+
+    /// <summary>
+    /// D-43: primero las que menos veces han salido en partidas de este servidor (las nunca jugadas, antes que nadie), al azar
+    /// dentro de cada grupo. Así no se repiten entre partidas (D-16) y, cuando todas ya salieron, el banco se vuelve a barajar
+    /// entero. El motor reparte desde el principio de la lista, y lo que queda después es lo que el staff puede elegir.
+    /// </summary>
+    private List<Pregunta> OrdenarAlAzar(IReadOnlyList<Pregunta> preguntas, IReadOnlyDictionary<string, int> veces, ConfigPartida config)
+    {
+        var elegido = azar ?? AzarCriptografico.Instancia;
+        var grupos = preguntas.GroupBy(p => veces.GetValueOrDefault(p.Id)).OrderBy(g => g.Key).ToList();
+        var resultado = new List<Pregunta>(preguntas.Count);
+        foreach (var grupo in grupos)
+        {
+            resultado.AddRange(Barajador.Barajar(grupo, elegido));
+        }
+
+        var necesarias = config.Multiplicadores.Count + Motor.PreguntasDeReemplazo + Motor.PreguntasDeDesempate;
+        var sinJugar = preguntas.Count(p => !veces.ContainsKey(p.Id) && ReglasDePregunta.Validar(p) is null);
+        if (sinJugar < necesarias && preguntas.Count > 0)
+        {
+            LogBancoReciclado(logger, sinJugar, necesarias);
+        }
+
+        return resultado;
     }
 
     public async Task<ResultadoComando> EnviarAsync(string partidaId, Comando comando, CancellationToken ct)
@@ -329,6 +361,9 @@ public sealed partial class ServicioDePartidas(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Partida {PartidaId} recuperada con {Version} eventos")]
     private static partial void LogRecuperada(ILogger logger, string partidaId, long version);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Quedan {SinJugar} preguntas sin jugar y la partida usa {Necesarias}: se completa con las que menos han salido (se vuelve a barajar el banco)")]
+    private static partial void LogBancoReciclado(ILogger logger, int sinJugar, int necesarias);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "No se pudo recuperar la partida {PartidaId}")]
     private static partial void LogNoRecuperada(ILogger logger, Exception ex, string partidaId);

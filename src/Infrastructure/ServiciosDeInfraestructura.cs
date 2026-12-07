@@ -27,6 +27,7 @@ public static class ServiciosDeInfraestructura
         services.AddDbContextFactory<JuegoDbContext>(o => o.UseSqlite(cadena).AddInterceptors(new PragmasSqlite()));
 
         services.TryAddSingleton(SerializadorDeEventos.DelDominio());
+        services.TryAddSingleton<IAzar>(AzarCriptografico.Instancia);
         services.AddSingleton<ILogDeEventos, LogDeEventosSqlite>();
         services.AddSingleton<IFuenteDePreguntas, FuenteDePreguntasCsv>();
         services.AddSingleton<BancoDePreguntas>();

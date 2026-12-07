@@ -205,6 +205,115 @@ public sealed class BancoDePreguntasTests : IDisposable
         Assert.Equal(3, Directory.GetFiles(_opciones.CarpetaRespaldos, "preguntas-*.csv").Length);
     }
 
+    private static string[] IdsEnArchivo(string archivo) =>
+        [.. File.ReadAllLines(archivo).Skip(1).Where(l => l.Length > 0).Select(l => l.Split(',')[0])];
+
+    [Fact]
+    public async Task D42_reordenar_guarda_exactamente_ese_orden_con_respaldo_y_sin_perder_contenido()
+    {
+        Sembrar(5);
+        var original = File.ReadAllText(Archivo);
+
+        var r = await _banco.ReordenarAsync(["P05", "P01", "P04", "P02", "P03"], default);
+
+        Assert.Equal(EstadoDeOrden.Ok, r.Estado);
+        Assert.Equal(["P05", "P01", "P04", "P02", "P03"], IdsEnArchivo(Archivo));
+        Assert.Equal(["P05", "P01", "P04", "P02", "P03"], r.Preguntas.Select(p => p.Id));
+        Assert.Contains("Pregunta 4,A,30,B,20,C,10", File.ReadAllText(Archivo), StringComparison.Ordinal);
+        Assert.Equal(original, File.ReadAllText(Directory.GetFiles(_opciones.CarpetaRespaldos, "preguntas-*.csv").Single()));
+        Assert.Empty(Directory.GetFiles(_carpeta, "*.tmp"));
+    }
+
+    [Theory]
+    [MemberData(nameof(ListasInvalidas))]
+    public async Task D42_reordenar_con_ids_que_no_son_los_mismos_no_toca_nada(string[]? ids, EstadoDeOrden esperado)
+    {
+        Sembrar(3);
+        var antes = File.ReadAllText(Archivo);
+
+        var r = await _banco.ReordenarAsync(ids, default);
+
+        Assert.Equal(esperado, r.Estado);
+        Assert.Equal(antes, File.ReadAllText(Archivo));
+        Assert.False(Directory.Exists(_opciones.CarpetaRespaldos) && Directory.GetFiles(_opciones.CarpetaRespaldos).Length > 0);
+    }
+
+    public static TheoryData<string[]?, EstadoDeOrden> ListasInvalidas() => new()
+    {
+        { null, EstadoDeOrden.Invalida },
+        { [], EstadoDeOrden.Invalida },
+        { ["P01", "P01", "P02"], EstadoDeOrden.Invalida }, // repetido
+        { ["P01", " ", "P02"], EstadoDeOrden.Invalida },
+        { ["P01", "P02"], EstadoDeOrden.Cambio }, // falta una
+        { ["P01", "P02", "P03", "P04"], EstadoDeOrden.Cambio }, // sobra una
+        { ["P01", "P02", "P99"], EstadoDeOrden.Cambio }, // una que no existe
+    };
+
+    [Fact]
+    public async Task D42_revolver_cambia_el_orden_conserva_el_contenido_y_deja_respaldo()
+    {
+        Sembrar(8);
+        var original = File.ReadAllText(Archivo);
+        var banco = new BancoDePreguntas(Options.Create(_opciones), TimeProvider.System, new AzarConSemilla(7));
+
+        var r = await banco.RevolverAsync(default);
+
+        Assert.Equal(EstadoDeOrden.Ok, r.Estado);
+        var despues = IdsEnArchivo(Archivo);
+        Assert.NotEqual(IdsEnArchivo(Directory.GetFiles(_opciones.CarpetaRespaldos).Single()), despues);
+        Assert.Equal(8, despues.Length);
+        Assert.Equal(Enumerable.Range(1, 8).Select(i => $"P{i:D2}"), despues.Order());
+        var contenido = File.ReadAllLines(Archivo).Skip(1).Order();
+        Assert.Equal(original.Split('\n').Skip(1).Where(l => l.Length > 0).Order(), contenido);
+    }
+
+    [Fact]
+    public async Task D42_revolver_siempre_cambia_el_orden_aunque_el_banco_sea_de_dos()
+    {
+        Sembrar(2);
+        for (var i = 0; i < 10; i++)
+        {
+            var antes = IdsEnArchivo(Archivo);
+            await _banco.RevolverAsync(default);
+            Assert.NotEqual(antes, IdsEnArchivo(Archivo));
+        }
+    }
+
+    [Fact]
+    public async Task D42_revolver_con_el_azar_del_sistema_no_es_determinista()
+    {
+        Sembrar(30);
+        var resultados = new HashSet<string>();
+        for (var i = 0; i < 4; i++)
+        {
+            await _banco.RevolverAsync(default);
+            resultados.Add(string.Join(',', IdsEnArchivo(Archivo)));
+        }
+
+        Assert.True(resultados.Count > 1);
+    }
+
+    [Fact]
+    public async Task D42_reordenar_y_editar_a_la_vez_nunca_dejan_el_archivo_a_medias()
+    {
+        Sembrar(10);
+        var ids = Enumerable.Range(1, 10).Select(i => $"P{i:D2}").Reverse().ToArray();
+
+        var tareas = new List<Task>();
+        for (var i = 0; i < 10; i++)
+        {
+            tareas.Add(_banco.ReordenarAsync(ids, default));
+            tareas.Add(_banco.RevolverAsync(default));
+        }
+
+        await Task.WhenAll(tareas);
+
+        var lista = await _banco.ListarAsync(default);
+        Assert.Equal(10, lista.Preguntas.Count);
+        Assert.Empty(lista.Descartadas);
+        Assert.Empty(Directory.GetFiles(_carpeta, "*.tmp"));
+    }
+
     [Fact]
     public async Task No_deja_temporales_y_el_archivo_nunca_se_ve_a_medias_bajo_concurrencia()
     {
