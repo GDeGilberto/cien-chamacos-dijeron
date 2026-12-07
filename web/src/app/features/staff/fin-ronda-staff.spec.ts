@@ -31,6 +31,17 @@ describe('FinRondaStaff (P-STF-12, R-BAN-02)', () => {
     }
   });
 
+  it('el aviso "muestra lo que faltó" va en su propia línea, no dentro de la fila de botones (no se encima)', async () => {
+    const { el, sim } = await enFinDeRonda();
+    try {
+      const aviso = el.querySelector('app-fin-ronda-staff .aviso-siguiente');
+      expect(aviso).not.toBeNull();
+      expect(aviso!.closest('app-pie-staff')).toBeNull();
+    } finally {
+      sim.cerrar();
+    }
+  });
+
   it('CORREGIR pide dos toques y pasa el banco al otro equipo', async () => {
     const { f, el, sim, vista } = await enFinDeRonda();
     try {

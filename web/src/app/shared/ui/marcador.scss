@@ -45,6 +45,19 @@
   box-shadow: 0 6px 0 var(--efecto-casilla-sombra), 0 0 16px rgb(46 229 157 / 50%);
   opacity: 1;
 }
+:host(.v-tablero.atenuado) {
+  position: relative;
+  isolation: isolate;
+}
+/* Equipo que espera: fondo en gris (capa propia con filtro) para que no compita con el que tiene el control. */
+:host(.v-tablero.atenuado)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: inherit;
+  filter: grayscale(1) brightness(0.7);
+}
 :host(.v-tablero) .nombre {
   /* 1.35: la fuente de títulos mide ~1.32em con acentos y colas; con menos, overflow:hidden las recorta. */
   font: 400 44px/1.35 var(--fuente-titulo);
@@ -89,6 +102,11 @@
 :host(.v-celular.turno) .estado {
   color: var(--color-indigo-900);
   background: var(--color-green-500);
+}
+/* Semáforo: TURNO en verde, ESPERA en rojo (red-700 con texto blanco para que se lea). */
+:host(.v-celular.atenuado) .estado {
+  color: var(--color-neutral-0);
+  background: var(--color-red-700);
 }
 /* Equipo en espera: se apaga el fondo (capa propia con filtro), no el texto, igual que el rival atenuado del tablero. */
 :host(.v-celular.atenuado) {

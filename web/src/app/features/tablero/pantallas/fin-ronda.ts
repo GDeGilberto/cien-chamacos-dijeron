@@ -23,11 +23,11 @@ import { RejillaRespuestas } from './rejilla-respuestas';
     }
     <app-rejilla-respuestas [casillas]="vista().casillas" [compacta]="true" [faltantes]="true" [animar]="false" />
     <div class="marcador">
-      <app-marcador class="equipo" [equipo]="comun().a" lado="A" />
+      <app-marcador class="equipo" [equipo]="comun().a" lado="A" [atenuado]="ganadorBanco()?.equipo === 'B'" />
       @if (ganadorBanco(); as g) {
         <p class="mas">+{{ g.puntos }}</p>
       }
-      <app-marcador class="equipo" [equipo]="comun().b" lado="B" />
+      <app-marcador class="equipo" [equipo]="comun().b" lado="B" [atenuado]="ganadorBanco()?.equipo === 'A'" />
     </div>
   `,
   styles: `
