@@ -4,7 +4,7 @@ test('E2E_NAV_07_robo_acertado_3_x_y_b_dice_pozole', async ({ juego }) => {
   await juego.prepararPartida();
   await juego.empezar();
   const { staff, tablero, presentador } = juego;
-  const p = juego.pregunta; // P01: Tamales 30, Buñuelos 16, Ponche 12, Pozole 10, Champurrado 8, Romeritos 4
+  const p = juego.pregunta; // P01: Tamales 30, Buñuelos 16, Pavo 12, Pozole 10, Bacalao 8, Romeritos 4
   const pozole = p.respuestas[3];
   expect(pozole.texto).toBe('Pozole');
 

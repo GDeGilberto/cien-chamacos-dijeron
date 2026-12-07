@@ -4,7 +4,7 @@ test('E2E_NAV_02_cara_a_cara_con_atajo_el_staff_marca_a_y_luis_dice_la_numero_1'
   await juego.prepararPartida();
   await juego.empezar();
   const { staff, tablero, presentador } = juego;
-  const p = juego.pregunta; // P01: Tamales 30, Buñuelos 16, Ponche 12...
+  const p = juego.pregunta; // P01: Tamales 30, Buñuelos 16, Pavo 12...
   expect(p.id).toBe('P01');
 
   // Antes de marcar quién fue primero, el tablero NO sabe la pregunta (R-CAC-01): ni en el DOM ni en el mensaje.

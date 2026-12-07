@@ -30,7 +30,7 @@ Cómo se corre el juego en el homelab (Linux amd64 con Docker). Decisiones en [A
 
 ```
 id,categoria,pregunta,respuesta1,puntos1,respuesta2,puntos2,...,respuesta8,puntos8
-P01,Posada,Nombra algo que se come en una posada mexicana,Tamales,30,Buñuelos,16,Ponche,12,...
+P01,Posada,Nombra algo que se come en una posada mexicana,Tamales,30,Buñuelos,16,Pavo,12,...
 ```
 
 - UTF-8, separado por comas; los campos con comas o comillas van entre comillas dobles (`"Tamales, verdes"`).
