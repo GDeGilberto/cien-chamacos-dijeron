@@ -30,8 +30,8 @@ async function abrirPreguntas(juego: Juego, viewport = { width: 390, height: 844
   return page;
 }
 
-test.describe('E2E-NAV-24 Orden de las preguntas (D-42, D-43)', () => {
-  test('E2E_NAV_24_subir_y_bajar_reordenan_y_el_csv_exportado_lo_refleja', async ({ juego }) => {
+test.describe('E2E-NAV-25 Orden de las preguntas (D-42, D-43)', () => {
+  test('E2E_NAV_25_subir_y_bajar_reordenan_y_el_csv_exportado_lo_refleja', async ({ juego }) => {
     const page = await abrirPreguntas(juego);
     const original = idsDelCsv(juego);
     expect(original.slice(0, 4)).toEqual(['P01', 'P02', 'P03', 'P04']);
@@ -59,7 +59,7 @@ test.describe('E2E-NAV-24 Orden de las preguntas (D-42, D-43)', () => {
     await expect(page.locator('.item').first()).toHaveAttribute('data-id', 'P03');
   });
 
-  test('E2E_NAV_24_arrastrar_el_asa_con_el_mouse_ordena_y_con_filtro_no_se_puede', async ({ juego }) => {
+  test('E2E_NAV_25_arrastrar_el_asa_con_el_mouse_ordena_y_con_filtro_no_se_puede', async ({ juego }) => {
     // Pantalla alta: las filas quedan a la vista (cerca del borde, arrastrar desplaza la página).
     const page = await abrirPreguntas(juego, { width: 390, height: 1800 });
     const asa = page.locator('[data-asa="P01"]');
@@ -82,7 +82,7 @@ test.describe('E2E-NAV-24 Orden de las preguntas (D-42, D-43)', () => {
     await expect(page.locator('[data-asa="P03"]')).toBeEnabled();
   });
 
-  test('E2E_NAV_24_revolver_pide_confirmacion_cambia_el_orden_y_conserva_las_preguntas', async ({ juego }) => {
+  test('E2E_NAV_25_revolver_pide_confirmacion_cambia_el_orden_y_conserva_las_preguntas', async ({ juego }) => {
     const page = await abrirPreguntas(juego);
     const antes = idsDelCsv(juego);
 
@@ -100,7 +100,7 @@ test.describe('E2E-NAV-24 Orden de las preguntas (D-42, D-43)', () => {
     expect(await idsEnPantalla(page)).toEqual(despues);
   });
 
-  test('E2E_NAV_24_nueva_partida_con_el_aleatorio_apagado_usa_el_orden_de_la_lista', async ({ juego }) => {
+  test('E2E_NAV_25_nueva_partida_con_el_aleatorio_apagado_usa_el_orden_de_la_lista', async ({ juego }) => {
     const page = await abrirPreguntas(juego);
     // P05 pasa a ser la primera de la lista (4 toques en "Subir").
     for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Subir la pregunta P05' }).click();
@@ -120,7 +120,7 @@ test.describe('E2E-NAV-24 Orden de las preguntas (D-42, D-43)', () => {
     expect(juego.pregunta.id).toBe(orden[0]);
   });
 
-  test('E2E_NAV_24_solo_el_staff_puede_ordenar_o_revolver', async ({ juego }) => {
+  test('E2E_NAV_25_solo_el_staff_puede_ordenar_o_revolver', async ({ juego }) => {
     await juego.abrirStaff();
     await juego.abrirTablero();
     await juego.abrirPresentador();
