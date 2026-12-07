@@ -48,6 +48,15 @@ export class CaraACaraTablero {
   });
   protected readonly destacado = computed<Equipo | null>(() => this.controlGanado() ?? this.comun().primeroEnCara);
 
+  /**
+   * El equipo que NO tiene el botón/control se ve atenuado en gris (el banner ya dice quién ganó, no depende del color).
+   * Sin ganador (o en EligeControl, Sorteo y empate de botones) ninguno se atenúa.
+   */
+  protected readonly atenuado = computed<Equipo | null>(() => {
+    const d = this.destacado();
+    return d ? (d === 'A' ? 'B' : 'A') : null;
+  });
+
   protected readonly banner = computed(() => {
     const c = this.comun();
     const ganado = this.controlGanado();

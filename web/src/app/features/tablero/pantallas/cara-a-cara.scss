@@ -92,6 +92,28 @@
   border: 6px solid var(--color-green-500);
   box-shadow: 0 6px 0 #000, 0 0 20px rgb(46 229 157 / 50%);
 }
+// Rival atenuado: se apaga el fondo (capa propia con filtro), no el texto, que conserva su contraste.
+.equipo {
+  position: relative;
+  isolation: isolate;
+}
+.atenuado {
+  box-shadow: 0 6px 0 #000;
+}
+.atenuado::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: inherit;
+  filter: grayscale(1) brightness(0.7);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .atenuado::before {
+    transition: filter var(--motion-base);
+  }
+}
 .nombre {
   font: 400 46px/1.15 var(--fuente-titulo);
   text-transform: uppercase;
