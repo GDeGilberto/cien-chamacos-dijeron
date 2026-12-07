@@ -33,8 +33,12 @@ async function montar(api = new ApiSimulada(new SimuladorJuego())) {
     boton(texto).dispatchEvent(new MouseEvent('click', { detail: 0, bubbles: true }));
     await estable();
   };
+  const chip = async (categoria: string) => {
+    el.querySelector<HTMLButtonElement>(`[data-categoria="${categoria}"]`)!.click();
+    await estable();
+  };
   const items = () => [...el.querySelectorAll<HTMLElement>('.item')].map((i) => i.dataset['id']);
-  return { f, el, api, estable, escribir, boton, tocar, items };
+  return { f, el, api, estable, escribir, boton, tocar, items, chip };
 }
 
 describe('PantallaPreguntas (D-40)', () => {
@@ -47,15 +51,48 @@ describe('PantallaPreguntas (D-40)', () => {
   });
 
   it('el buscador y el filtro por categoría acotan la lista', async () => {
-    const { el, items, escribir } = await montar();
+    const { el, items, escribir, chip } = await montar();
     await escribir('#buscar', 'pinata');
     expect(items()).toEqual(['P4']);
     expect(el.textContent).toContain(t.filtrado(1, 8));
     await escribir('#buscar', '');
-    await escribir('#filtro-categoria', 'NAVIDAD');
+    await chip('NAVIDAD');
     expect(items()).toEqual(['P2', 'P7', 'P8']);
     await escribir('#buscar', 'zzzz');
     expect(el.textContent).toContain(t.sinResultados);
+  });
+
+  it('el filtro de categorías es múltiple, cuenta las marcadas y Todas lo limpia', async () => {
+    const { el, items, chip } = await montar();
+    const marcadas = () => [...el.querySelectorAll<HTMLElement>('.chip[aria-pressed="true"]')].map((c) => c.dataset['categoria']);
+    expect(marcadas()).toEqual(['']); // Todas
+    expect(el.querySelector('[data-testid="contador-categorias"]')).toBeNull();
+    await chip('NAVIDAD');
+    const soloNavidad = items();
+    expect(soloNavidad).toEqual(['P2', 'P7', 'P8']);
+    const otra = [...el.querySelectorAll<HTMLElement>('.chip')].map((c) => c.dataset['categoria']!).find((c) => c && c !== 'NAVIDAD')!;
+    await chip(otra);
+    expect(marcadas()).toEqual(expect.arrayContaining(['NAVIDAD', otra]));
+    expect(items().length).toBeGreaterThan(soloNavidad.length);
+    expect(items()).toEqual(expect.arrayContaining(soloNavidad));
+    expect(el.querySelector('[data-testid="contador-categorias"]')!.textContent).toContain(t.seleccionadas(2));
+    await chip('NAVIDAD'); // desmarcar
+    expect(marcadas()).toEqual([otra]);
+    await chip('');
+    expect(items()).toHaveLength(8);
+    expect(marcadas()).toEqual(['']);
+  });
+
+  it('cada fila muestra solo el asa, la categoría y la pregunta: sin posición, id ni primera respuesta', async () => {
+    const { el, api } = await montar();
+    const p = (await api.preguntas()).preguntas[0];
+    const fila = el.querySelector<HTMLElement>('li[data-fila]')!;
+    expect(fila.textContent).toContain(p.pregunta);
+    expect(fila.textContent).toContain(p.categoria);
+    expect(fila.textContent).not.toContain(p.id);
+    expect(fila.textContent).not.toContain(p.respuestas[0].texto);
+    expect(fila.querySelector('[data-testid="posicion"], .flecha, [data-mover]')).toBeNull();
+    expect(fila.querySelector('.asa')).not.toBeNull();
   });
 
   it('avisa de forma visible si hay menos de 8 preguntas', async () => {
@@ -89,7 +126,7 @@ describe('PantallaPreguntas (D-40)', () => {
 
     await tocar(t.guardar);
     await vi.waitFor(() => expect(items()).toHaveLength(9));
-    expect(el.textContent).toContain(t.guardada('P9'));
+    expect(el.querySelector('app-toast')!.textContent).toContain(t.guardada('P9'));
     expect(el.textContent).toContain('Nombra algo nuevo');
   });
 
@@ -196,40 +233,38 @@ describe('PantallaPreguntas (D-40)', () => {
   });
 
   describe('orden manual y revolver (D-42)', () => {
-    const subir = (el: HTMLElement, id: string) => el.querySelector<HTMLButtonElement>(`[data-mover="subir"][data-pregunta="${id}"]`)!;
-    const bajar = (el: HTMLElement, id: string) => el.querySelector<HTMLButtonElement>(`[data-mover="bajar"][data-pregunta="${id}"]`)!;
-    const posiciones = (el: HTMLElement) => [...el.querySelectorAll('[data-testid="posicion"]')].map((x) => x.textContent?.trim());
-    const clic = async (b: HTMLButtonElement, estable: () => Promise<void>) => {
-      b.dispatchEvent(new MouseEvent('click', { detail: 0, bubbles: true }));
+    const teclear = async (el: HTMLElement, id: string, key: string, estable: () => Promise<void>) => {
+      el.querySelector<HTMLElement>(`[data-asa="${id}"]`)!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
       await estable();
     };
 
-    it('cada fila trae su asa, su número de posición y los botones subir y bajar', async () => {
-      const { el, items } = await montar();
+    it('cada fila trae su asa y ya no hay botones subir/bajar ni número de posición', async () => {
+      const { el } = await montar();
       expect(el.querySelectorAll('.asa')).toHaveLength(8);
-      expect(posiciones(el)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
-      expect(subir(el, items()[0]!).disabled).toBe(true); // la primera no sube
-      expect(bajar(el, items()[7]!).disabled).toBe(true); // la última no baja
+      expect(el.querySelectorAll('.flecha, [data-mover], [data-testid="posicion"]')).toHaveLength(0);
       expect(el.querySelector('[data-testid="ayuda-orden"]')!.textContent).toContain(t.ordenAyuda);
     });
 
-    it('subir y bajar cambian el orden, lo guardan en el servidor y avisan a los lectores de pantalla', async () => {
+    it('las flechas del teclado en el asa cambian el orden, lo guardan, avisan a los lectores y devuelven el foco', async () => {
       const { el, api, items, estable } = await montar();
-      await clic(bajar(el, 'P1'), estable);
+      document.body.appendChild(el);
+      await teclear(el, 'P1', 'ArrowDown', estable);
       await vi.waitFor(() => expect(items().slice(0, 2)).toEqual(['P2', 'P1']));
       expect((await api.preguntas()).preguntas.slice(0, 2).map((p) => p.id)).toEqual(['P2', 'P1']);
-      expect(el.querySelector('[data-testid="anuncio"]')!.textContent).toContain(t.movida('P1', 2, 8));
-      await clic(subir(el, 'P1'), estable);
+      const texto = (await api.preguntas()).preguntas[1].pregunta;
+      expect(el.querySelector('[data-testid="anuncio"]')!.textContent).toContain(t.movida(texto, 2, 8));
+      expect(document.activeElement).toBe(el.querySelector('[data-asa="P1"]'));
+      await teclear(el, 'P1', 'ArrowUp', estable);
       await vi.waitFor(() => expect(items().slice(0, 2)).toEqual(['P1', 'P2']));
+      el.remove();
     });
 
     it('con un filtro no se puede ordenar y avisa "Quita el filtro para ordenar"', async () => {
-      const { el, escribir } = await montar();
-      await escribir('#filtro-categoria', 'NAVIDAD');
+      const { el, chip } = await montar();
+      await chip('NAVIDAD');
       expect(el.querySelector('[data-testid="ayuda-orden"]')!.textContent).toContain('Quita el filtro para ordenar');
-      expect([...el.querySelectorAll<HTMLButtonElement>('.asa, .flecha')].every((b) => b.disabled)).toBe(true);
-      expect(posiciones(el)).toEqual(['2', '7', '8']); // sigue mostrando la posición real
-      await escribir('#filtro-categoria', '');
+      expect([...el.querySelectorAll<HTMLButtonElement>('.asa')].every((b) => b.disabled)).toBe(true);
+      await chip('');
       expect([...el.querySelectorAll<HTMLButtonElement>('.asa')].every((b) => !b.disabled)).toBe(true);
     });
 
@@ -240,7 +275,7 @@ describe('PantallaPreguntas (D-40)', () => {
       };
       const { el, items, estable } = await montar(api);
       const antes = items();
-      await clic(bajar(el, 'P1'), estable);
+      await teclear(el, 'P1', 'ArrowDown', estable);
       await vi.waitFor(() => expect(el.textContent).toContain(t.errorOrden));
       expect(items()).toEqual(antes);
     });
@@ -251,7 +286,7 @@ describe('PantallaPreguntas (D-40)', () => {
         throw new ErrorApi(409, '');
       };
       const { el, estable } = await montar(api);
-      await clic(bajar(el, 'P1'), estable);
+      await teclear(el, 'P1', 'ArrowDown', estable);
       await vi.waitFor(() => expect(el.textContent).toContain(t.ordenDesactualizado));
     });
 
@@ -283,13 +318,6 @@ describe('PantallaPreguntas (D-40)', () => {
       expect(items().slice(0, 4)).toEqual(['P2', 'P3', 'P1', 'P4']);
     });
 
-    it('el teclado en el asa (flechas) también ordena', async () => {
-      const { el, items, estable } = await montar();
-      el.querySelector<HTMLElement>('[data-asa="P2"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
-      await estable();
-      await vi.waitFor(() => expect(items().slice(0, 2)).toEqual(['P2', 'P1']));
-    });
-
     it('REVOLVER pide confirmación, no cambia nada al cancelar y avisa "Preguntas revueltas" al confirmar', async () => {
       const { el, api, items, tocar } = await montar();
       const antes = items();
@@ -301,18 +329,49 @@ describe('PantallaPreguntas (D-40)', () => {
 
       await tocar(t.revolver);
       await tocar(t.confirmarRevolver);
-      await vi.waitFor(() => expect(el.textContent).toContain('Preguntas revueltas'));
+      await vi.waitFor(() => expect(el.querySelector('app-toast')!.textContent).toContain('Preguntas revueltas'));
+      expect(el.querySelector('app-toast')!.getAttribute('role')).toBe('status');
+      expect(el.querySelector('li app-toast')).toBeNull(); // el toast no ocupa lugar en la lista
       expect(items()).not.toEqual(antes);
       expect([...items()].sort()).toEqual([...antes].sort());
       expect(el.querySelector('[data-testid="confirmar-revolver"]')).toBeNull();
     });
 
     it('con un filtro activo REVOLVER queda deshabilitado', async () => {
-      const { el, escribir, boton } = await montar();
+      const { el, chip, boton } = await montar();
       expect(boton(t.revolver).disabled).toBe(false);
-      await escribir('#filtro-categoria', 'NAVIDAD');
+      await chip('NAVIDAD');
       expect(boton(t.revolver).disabled).toBe(true);
       expect(el.querySelector('[data-testid="ayuda-orden"]')!.textContent).toContain('Quita el filtro para ordenar');
+    });
+
+    it('el toast se cierra con su botón y se descarta solo', async () => {
+      const { el, f, estable, tocar } = await montar();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        await tocar(t.revolver);
+        await tocar(t.confirmarRevolver);
+        vi.useRealTimers();
+        await vi.waitFor(() => expect(el.querySelector('app-toast')).not.toBeNull());
+        el.querySelector<HTMLButtonElement>('app-toast .cerrar')!.click();
+        await estable();
+        expect(el.querySelector('app-toast')).toBeNull();
+
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        await tocar(t.revolver);
+        await tocar(t.confirmarRevolver);
+        vi.useRealTimers();
+        await vi.waitFor(() => expect(el.querySelector('app-toast')).not.toBeNull());
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        f.componentInstance['aviso'].set({ texto: 'otra', error: false }); // reinicia el temporizador con timers falsos
+        f.detectChanges();
+        await f.whenStable();
+        vi.advanceTimersByTime(5100);
+        f.detectChanges();
+        expect(el.querySelector('app-toast')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('si revolver falla lo dice y el orden no cambia', async () => {

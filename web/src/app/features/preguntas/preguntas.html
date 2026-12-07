@@ -6,7 +6,7 @@
 <p class="fijo c-cuerpo">{{ t.aviso }}</p>
 
 @if (aviso(); as a) {
-  <p class="resultado c-cuerpo" [class.error]="a.error" [attr.role]="a.error ? 'alert' : 'status'">{{ a.texto }}</p>
+  <app-toast [texto]="a.texto" [error]="a.error" [etiquetaCerrar]="t.cerrarAviso" (cerrar)="aviso.set(null)" />
 }
 
 @switch (vista().tipo) {
@@ -62,13 +62,18 @@
         <div class="filtros">
           <label class="etiqueta c-nota" for="buscar">{{ t.buscar }}</label>
           <input id="buscar" class="c-cuerpo-grande" type="search" autocomplete="off" [placeholder]="t.buscarPlaceholder" [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)" />
-          <label class="etiqueta c-nota" for="filtro-categoria">{{ t.categoria }}</label>
-          <select id="filtro-categoria" class="c-cuerpo-grande" [ngModel]="categoriaFiltro()" (ngModelChange)="categoriaFiltro.set($event)">
-            <option value="">{{ t.todas }}</option>
-            @for (c of categorias(); track c) {
-              <option [value]="c">{{ c }}</option>
+          <p id="filtro-categorias" class="etiqueta c-nota">
+            {{ t.categoriasFiltro }}
+            @if (categoriasFiltro().length) {
+              · <span data-testid="contador-categorias">{{ t.seleccionadas(categoriasFiltro().length) }}</span>
             }
-          </select>
+          </p>
+          <div class="chips" role="group" aria-labelledby="filtro-categorias">
+            <button type="button" class="chip" data-categoria="" [attr.aria-pressed]="!categoriasFiltro().length" (click)="categoriasFiltro.set([])">{{ t.todas }}</button>
+            @for (c of categorias(); track c) {
+              <button type="button" class="chip" [attr.data-categoria]="c" [attr.aria-pressed]="categoriasFiltro().includes(c)" (click)="alternarCategoria(c)">{{ c }}</button>
+            }
+          </div>
           @if (hayFiltro()) {
             <p class="c-nota filtrado" role="status">{{ t.filtrado(visibles().length, total()) }}</p>
           }
@@ -95,7 +100,7 @@
                   [attr.data-asa]="p.id"
                   [disabled]="!puedeOrdenar()"
                   [attr.title]="hayFiltro() ? t.quitaElFiltro : null"
-                  [attr.aria-label]="t.asa(p.id, posiciones().get(p.id) ?? 0)"
+                  [attr.aria-label]="t.asa(p.pregunta, posiciones().get(p.id) ?? 0)"
                   aria-describedby="ayuda-orden"
                   (pointerdown)="alPresionarAsa($event, p.id)"
                   (pointermove)="alMoverAsa($event)"
@@ -110,16 +115,10 @@
                     <circle cx="9" cy="18" r="2" /><circle cx="15" cy="18" r="2" />
                   </svg>
                 </button>
-                <span class="posicion c-subtitulo" [attr.aria-label]="t.posicion(posiciones().get(p.id) ?? 0)" data-testid="posicion">{{ posiciones().get(p.id) }}</span>
                 <button type="button" class="item" [attr.data-id]="p.id" (click)="abrirEditor(p)">
-                  <span class="meta c-nota">{{ p.id }} · {{ p.categoria }} · {{ t.respuestasN(p.respuestas.length) }}</span>
+                  <span class="meta c-nota">{{ p.categoria }}</span>
                   <span class="texto c-cuerpo-grande">{{ p.pregunta }}</span>
-                  <span class="top c-nota">{{ p.respuestas[0].texto }} ({{ p.respuestas[0].puntos }})</span>
                 </button>
-                <span class="mover">
-                  <button type="button" class="flecha" data-mover="subir" [attr.data-pregunta]="p.id" [disabled]="!puedeOrdenar() || posiciones().get(p.id) === 1" [attr.aria-label]="t.subir(p.id)" (click)="mover(p.id, -1)">▲</button>
-                  <button type="button" class="flecha" data-mover="bajar" [attr.data-pregunta]="p.id" [disabled]="!puedeOrdenar() || posiciones().get(p.id) === total()" [attr.aria-label]="t.bajar(p.id)" (click)="mover(p.id, 1)">▼</button>
-                </span>
               </li>
             }
           </ul>

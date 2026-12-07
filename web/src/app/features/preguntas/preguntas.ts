@@ -1,10 +1,11 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, ElementRef, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, effect, ElementRef, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { API_JUEGO, Sesion } from '../../core/api-juego';
 import { CambioPregunta, coincide, ListaPreguntas, PreguntaGuardada, ResultadoImportacion, ResultadoOrden } from '../../core/preguntas';
 import { TEXTOS } from '../../core/textos';
 import { BotonStaff } from '../../shared/ui/boton-staff';
+import { Toast } from '../../shared/ui/toast';
 import { EditorPregunta } from './editor-pregunta';
 import { ImportarPreguntas } from './importar-preguntas';
 
@@ -13,7 +14,7 @@ type Vista = { tipo: 'lista' } | { tipo: 'editor'; pregunta: PreguntaGuardada | 
 /** `/staff/preguntas` (D-40): ver, agregar, editar, eliminar, importar y exportar las preguntas del juego. Solo staff. */
 @Component({
   selector: 'app-preguntas',
-  imports: [FormsModule, RouterLink, BotonStaff, EditorPregunta, ImportarPreguntas],
+  imports: [FormsModule, RouterLink, BotonStaff, Toast, EditorPregunta, ImportarPreguntas],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { 'data-theme': 'staff' },
   templateUrl: './preguntas.html',
@@ -30,7 +31,8 @@ export class PantallaPreguntas implements OnInit, OnDestroy {
   protected readonly estado = signal<'cargando' | 'listo' | 'error'>('cargando');
   protected readonly lista = signal<ListaPreguntas | null>(null);
   protected readonly busqueda = signal('');
-  protected readonly categoriaFiltro = signal('');
+  /** Categorías marcadas en el filtro; vacío = todas. */
+  protected readonly categoriasFiltro = signal<string[]>([]);
   protected readonly vista = signal<Vista>({ tipo: 'lista' });
   /** Resultado de la última acción (guardar, eliminar, importar, exportar). */
   protected readonly aviso = signal<{ texto: string; error: boolean } | null>(null);
@@ -54,14 +56,25 @@ export class PantallaPreguntas implements OnInit, OnDestroy {
     [...new Set(this.preguntas().map((p) => p.categoria))].sort((a, b) => a.localeCompare(b, 'es')),
   );
   protected readonly visibles = computed(() => {
-    const cat = this.categoriaFiltro();
-    return this.preguntas().filter((p) => (!cat || p.categoria === cat) && coincide(p, this.busqueda()));
+    const cats = this.categoriasFiltro();
+    return this.preguntas().filter((p) => (!cats.length || cats.includes(p.categoria)) && coincide(p, this.busqueda()));
   });
-  protected readonly hayFiltro = computed(() => !!this.busqueda().trim() || !!this.categoriaFiltro());
+  protected readonly hayFiltro = computed(() => !!this.busqueda().trim() || this.categoriasFiltro().length > 0);
   /** Solo se ordena la lista completa: con un filtro los lugares no son contiguos (D-42). */
   protected readonly puedeOrdenar = computed(() => !this.hayFiltro() && this.total() > 1 && !this.guardandoOrden() && !this.revolviendo());
   /** Posición real de cada pregunta en el banco (la que verá el juego), aunque la lista esté filtrada. */
   protected readonly posiciones = computed(() => new Map(this.preguntas().map((p, i) => [p.id, i + 1])));
+
+  private temporizadorAviso: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+    // El aviso es un toast: se descarta solo (más tiempo si es un error) y también se puede cerrar.
+    effect(() => {
+      const a = this.aviso();
+      clearTimeout(this.temporizadorAviso);
+      if (a) this.temporizadorAviso = setTimeout(() => this.aviso.set(null), a.error ? 8000 : 5000);
+    });
+  }
 
   ngOnInit(): void {
     void this.cargar();
@@ -71,8 +84,9 @@ export class PantallaPreguntas implements OnInit, OnDestroy {
     try {
       this.lista.set(await this.api.preguntas());
       this.estado.set('listo');
-      // Si la categoría filtrada desapareció (se editó o eliminó la última), se quita el filtro.
-      if (this.categoriaFiltro() && !this.categorias().includes(this.categoriaFiltro())) this.categoriaFiltro.set('');
+      // Las categorías filtradas que desaparecieron (se editó o eliminó la última pregunta) se quitan del filtro.
+      const vigentes = this.categoriasFiltro().filter((c) => this.categorias().includes(c));
+      if (vigentes.length !== this.categoriasFiltro().length) this.categoriasFiltro.set(vigentes);
     } catch (e) {
       if (this.esDeSesion(e)) return this.sesionVencida();
       this.estado.set('error');
@@ -132,9 +146,9 @@ export class PantallaPreguntas implements OnInit, OnDestroy {
     }
   }
 
-  // ---- Orden manual (D-42): asa de arrastre, flechas subir/bajar y teclado ----
+  // ---- Orden manual (D-42): asa de arrastre y flechas del teclado sobre el asa ----
 
-  /** Mueve una pregunta `delta` lugares (botones y teclado). */
+  /** Mueve una pregunta `delta` lugares (teclado sobre el asa). */
   protected async mover(id: string, delta: number) {
     if (!this.puedeOrdenar()) return;
     const actual = this.preguntas();
@@ -143,7 +157,7 @@ export class PantallaPreguntas implements OnInit, OnDestroy {
     if (de < 0 || de === a) return;
     const anterior = this.lista()!;
     this.ponerOrden(moverElemento(actual, de, a));
-    await this.guardarOrden(anterior, id, delta < 0 ? 'subir' : 'bajar');
+    await this.guardarOrden(anterior, id, 'teclado');
   }
 
   protected alTecladoDelAsa(ev: KeyboardEvent, id: string) {
@@ -215,17 +229,19 @@ export class PantallaPreguntas implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    clearTimeout(this.temporizadorAviso);
     cancelAnimationFrame(this.autoDesplazar);
   }
 
   /** Persiste el orden que ya se ve (actualización optimista). Si el servidor lo rechaza vuelve al orden anterior. */
-  private async guardarOrden(anterior: ListaPreguntas, id: string, como: 'subir' | 'bajar' | 'asa') {
+  private async guardarOrden(anterior: ListaPreguntas, id: string, como: 'teclado' | 'asa') {
     this.guardandoOrden.set(true);
     this.aviso.set(null);
     try {
       this.adoptar(await this.api.ordenarPreguntas(this.preguntas().map((p) => p.id)));
       const posicion = this.posiciones().get(id) ?? 0;
-      this.anuncio.set(this.t.movida(id, posicion, this.total()));
+      const texto = this.preguntas().find((p) => p.id === id)?.pregunta ?? id;
+      this.anuncio.set(this.t.movida(texto, posicion, this.total()));
     } catch (e) {
       if (this.esDeSesion(e)) return this.sesionVencida();
       this.lista.set(anterior);
@@ -238,7 +254,7 @@ export class PantallaPreguntas implements OnInit, OnDestroy {
     } finally {
       this.guardandoOrden.set(false);
       this.cdr.detectChanges();
-      if (como !== 'asa') this.enfocar(id, como);
+      if (como === 'teclado') this.enfocar(id);
     }
   }
 
@@ -267,22 +283,19 @@ export class PantallaPreguntas implements OnInit, OnDestroy {
     this.autoDesplazar = requestAnimationFrame(() => this.desplazarAlBorde());
   }
 
-  /** Devuelve el foco al botón que se tocó (la fila cambió de lugar); si ya no puede, al contrario. */
-  private enfocar(id: string, como: 'subir' | 'bajar') {
-    const raiz = this.host.nativeElement;
-    const botones = [`[data-mover="${como}"][data-pregunta="${id}"]`, `[data-mover="${como === 'subir' ? 'bajar' : 'subir'}"][data-pregunta="${id}"]`];
-    for (const s of botones) {
-      const b = raiz.querySelector<HTMLButtonElement>(s);
-      if (b && !b.disabled) {
-        b.focus();
-        return;
-      }
-    }
+  /** La fila cambió de lugar en el DOM: el foco vuelve al asa para seguir moviéndola con el teclado. */
+  private enfocar(id: string) {
+    const asa = this.host.nativeElement.querySelector<HTMLButtonElement>(`[data-asa="${id}"]`);
+    if (asa && !asa.disabled) asa.focus();
+  }
+
+  protected alternarCategoria(c: string) {
+    this.categoriasFiltro.update((cs) => (cs.includes(c) ? cs.filter((x) => x !== c) : [...cs, c]));
   }
 
   protected limpiarFiltros() {
     this.busqueda.set('');
-    this.categoriaFiltro.set('');
+    this.categoriasFiltro.set([]);
   }
 
   /** La cookie venció o el PIN cambió: se olvida la sesión y se vuelve al PIN (igual que `vigilarPermiso`). */

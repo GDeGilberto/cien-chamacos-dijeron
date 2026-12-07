@@ -32,17 +32,6 @@ h1 {
   background: var(--color-navy-800);
   color: var(--text-secondary);
 }
-.resultado {
-  margin: 0;
-  padding: 10px 14px;
-  border: 2px solid var(--color-green-700);
-  border-radius: var(--radius-lg);
-  background: var(--color-navy-900);
-}
-.resultado.error {
-  border-color: var(--color-red-500);
-  color: var(--text-danger);
-}
 .resumen {
   display: flex;
   flex-direction: column;
@@ -75,8 +64,7 @@ h1 {
   flex-direction: column;
   gap: 6px;
 }
-input,
-select {
+input {
   min-height: 48px;
   padding: 0 14px;
   border: 2px solid var(--border-default);
@@ -85,7 +73,6 @@ select {
   background: var(--color-indigo-950);
 }
 input:focus-visible,
-select:focus-visible,
 .item:focus-visible,
 .volver:focus-visible {
   outline: 3px solid var(--color-cyan-400);
@@ -185,8 +172,7 @@ input::placeholder {
   outline-offset: 2px;
   background: var(--color-navy-900);
 }
-.asa,
-.flecha {
+.asa {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -211,41 +197,40 @@ input::placeholder {
 .fila-orden.arrastrando .asa {
   cursor: grabbing;
 }
-.asa:hover:not(:disabled),
-.flecha:hover:not(:disabled) {
+.asa:hover:not(:disabled) {
   border-color: var(--color-gold-500);
 }
-.asa:disabled,
-.flecha:disabled {
+.asa:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
 .asa:focus-visible,
-.flecha:focus-visible {
+.chip:focus-visible {
   outline: 3px solid var(--color-cyan-400);
   outline-offset: 2px;
 }
-.posicion {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 36px;
-  color: var(--text-accent);
-  font-variant-numeric: tabular-nums;
-}
-.mover {
-  flex: none;
+.chips {
   display: flex;
-  gap: 4px;
+  flex-wrap: wrap;
+  gap: 8px;
 }
-@media (max-width: 420px) {
-  .mover {
-    flex-direction: column;
-  }
-  .flecha {
-    min-height: 48px;
-  }
+.chip {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 2px solid var(--border-default);
+  border-radius: 99px;
+  background: var(--color-indigo-950);
+  color: var(--text-primary);
+  font: 700 16px/1 var(--fuente-texto);
+  cursor: pointer;
+}
+.chip:hover {
+  border-color: var(--color-gold-500);
+}
+.chip[aria-pressed='true'] {
+  border-color: var(--color-gold-500);
+  background: var(--color-gold-500);
+  color: var(--color-indigo-900);
 }
 @media (prefers-reduced-motion: no-preference) {
   .fila-orden {
