@@ -35,7 +35,7 @@ describe('Casilla', () => {
     expect(el.textContent).toContain('PONCHE');
   });
 
-  it('faltante (fin de ronda): con la señal explícita pinta el texto, la etiqueta NO SALIÓ y no los puntos', () => {
+  it('faltante (fin de ronda): con la señal explícita pinta el texto y 0 puntos, sin etiqueta', () => {
     // R-BAN-03: llegan con revelada=false, texto y 0 puntos; el padre las marca como faltantes.
     const f = TestBed.createComponent(Casilla);
     f.componentRef.setInput('casilla', { numero: 6, revelada: false, texto: 'ROMERITOS', puntos: 0 });
@@ -43,8 +43,9 @@ describe('Casilla', () => {
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
     expect(el.textContent).toContain('ROMERITOS');
-    expect(el.textContent).toContain('NO SALIÓ');
-    expect(el.querySelector('.puntos')).toBeNull();
+    expect(el.textContent).not.toContain('NO SALIÓ');
+    expect(el.querySelector('.faltante-etiqueta')).toBeNull();
+    expect(el.querySelector('.puntos')?.textContent).toBe('0');
     expect(el.classList).toContain('faltante');
   });
 

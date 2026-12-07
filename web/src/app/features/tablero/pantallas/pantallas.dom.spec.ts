@@ -32,6 +32,18 @@ describe('Robo con tablero', () => {
     expect(el.querySelector('app-contador-x')).not.toBeNull();
   });
 
+  it('sin reloj (modo manual) no se pinta el cuadro rojo del reloj', () => {
+    const v = vistaDe(ESCENAS['robo']);
+    v.comun.modoManual = true;
+    const f = TestBed.createComponent(RoboTablero);
+    f.componentRef.setInput('vista', v);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('.reloj')).toBeNull();
+    expect(el.querySelector('app-contador-x')).not.toBeNull();
+    expect(el.querySelector('.banco')).not.toBeNull();
+  });
+
   it('la pregunta usa la misma caja que la ronda y el cara a cara (categoría + texto)', () => {
     const v = vistaDe(ESCENAS['robo']);
     const f = TestBed.createComponent(RoboTablero);
@@ -73,9 +85,9 @@ describe('Fin de ronda con tablero', () => {
     expect(el.querySelectorAll('app-casilla').length).toBe(v.casillas.length);
     expect(el.querySelectorAll('app-casilla.faltante').length).toBe(restantes.length);
     expect(el.querySelectorAll('app-casilla.revelada').length).toBe(reveladas);
-    expect(el.querySelectorAll('.faltante-etiqueta').length).toBe(restantes.length);
+    expect(el.querySelectorAll('.faltante-etiqueta').length).toBe(0);
     for (const c of restantes) expect(el.textContent).toContain(c.texto!);
-    expect(el.textContent).toContain(TEXTOS.tablero.noSalio);
+    expect(el.textContent).not.toContain('NO SALIÓ');
     expect(el.textContent).toContain(TEXTOS.tablero.seLlevan(v.comun.a.nombre.toUpperCase(), 40));
     expect(el.querySelectorAll('app-marcador').length).toBe(2);
     expect(el.querySelector('.mas')!.textContent).toContain('+40');
@@ -90,11 +102,11 @@ describe('Fin de ronda con tablero', () => {
     const el = f.nativeElement as HTMLElement;
     expect(v.casillas.filter((c) => !c.revelada).every((c) => c.texto === null)).toBe(true);
     expect(el.querySelectorAll('app-casilla.faltante').length).toBe(0);
-    expect(el.textContent).not.toContain(TEXTOS.tablero.noSalio);
+    expect(el.textContent).not.toContain('NO SALIÓ');
     expect(el.querySelectorAll('app-casilla .oculta').length).toBe(v.casillas.filter((c) => !c.revelada).length);
   });
 
-  it('cuando el staff las muestra salen como faltantes con NO SALIÓ y se voltean', () => {
+  it('cuando el staff las muestra salen como faltantes, sin etiqueta, y se voltean', () => {
     const v = vistaDe(ESCENAS['fin-completo']);
     const f = TestBed.createComponent(FinRondaTablero);
     f.componentRef.setInput('vista', v);
@@ -103,8 +115,8 @@ describe('Fin de ronda con tablero', () => {
     const sinSalir = v.casillas.filter((c) => !c.revelada).length;
     expect(sinSalir).toBeGreaterThan(0);
     expect(el.querySelectorAll('app-casilla.faltante').length).toBe(sinSalir);
-    expect(el.querySelectorAll('.faltante-etiqueta').length).toBe(sinSalir);
-    expect(el.textContent).toContain(TEXTOS.tablero.noSalio);
+    expect(el.querySelectorAll('.faltante-etiqueta').length).toBe(0);
+    expect(el.textContent).not.toContain('NO SALIÓ');
     expect(el.querySelectorAll('app-casilla').length).toBe(v.casillas.length);
     expect(el.querySelectorAll('app-casilla .volteo.faltante').length).toBe(sinSalir);
   });

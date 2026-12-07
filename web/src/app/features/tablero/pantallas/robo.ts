@@ -24,13 +24,11 @@ import { RejillaRespuestas } from './rejilla-respuestas';
         <p class="titulo">{{ t.robo }}</p>
         <app-mascota gesto="ladron" [tamano]="150" />
       </div>
-      <div class="reloj">
-        @if (!comun().modoManual && comun().reloj; as r) {
+      @if (!comun().modoManual && comun().reloj; as r) {
+        <div class="reloj">
           <app-reloj [reloj]="r" variante="banner" />
-        } @else {
-          <span>{{ sinReloj }}</span>
-        }
-      </div>
+        </div>
+      }
     </div>
     <p class="quien">{{ ladron().nombre }} · {{ t.unaSolaOportunidad }}</p>
     @if (vista().pregunta; as p) {
@@ -99,7 +97,6 @@ import { RejillaRespuestas } from './rejilla-respuestas';
 export class RoboTablero {
   readonly vista = input.required<VistaTablero>();
   protected readonly t = TEXTOS.tablero;
-  protected readonly sinReloj = '—';
   protected readonly comun = computed(() => this.vista().comun);
   protected readonly enControl = computed(() => (this.comun().a.enControl ? this.comun().a : this.comun().b));
   protected readonly ladron = computed(() => (this.comun().a.enControl ? this.comun().b : this.comun().a));

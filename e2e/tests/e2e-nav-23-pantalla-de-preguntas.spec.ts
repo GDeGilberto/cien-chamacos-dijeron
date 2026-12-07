@@ -69,8 +69,18 @@ test.describe('E2E-NAV-23 Pantalla de preguntas (D-40)', () => {
     await expect(staff.page.locator('.item')).toHaveCount(1);
     await expect(staff.page.locator('.item[data-id="P02"]')).toBeVisible();
     await staff.page.getByLabel('Buscar').fill('');
-    await staff.page.getByLabel('Categoría', { exact: true }).selectOption('Navidad');
+    await staff.page.locator('.chip[data-categoria="Navidad"]').click();
     await expect(staff.page.locator('.item')).toHaveCount(3);
+    // Selección múltiple: otra categoría se suma, el contador cuenta y Todas lo limpia.
+    await staff.page.locator('.chip:not([data-categoria="Navidad"]):not([data-categoria=""])').first().click();
+    await expect(staff.page.getByTestId('contador-categorias')).toHaveText('2 seleccionadas');
+    expect(await staff.page.locator('.item').count()).toBeGreaterThan(3);
+    await staff.page.locator('.chip[data-categoria=""]').click();
+    await expect(staff.page.locator('.item')).toHaveCount(12);
+    // Cada fila muestra el texto de la pregunta, sin id, posición ni primera respuesta.
+    const fila = staff.page.locator('li[data-fila]').first();
+    await expect(fila).not.toContainText('P01');
+    await expect(fila).not.toContainText(juego.preguntas[0].respuestas[0].texto);
 
     // El tablero no tiene la pantalla: /staff/preguntas le pide el PIN.
     await juego.tablero.page.goto('/staff/preguntas');

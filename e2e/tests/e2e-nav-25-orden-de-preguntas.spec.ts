@@ -5,7 +5,7 @@ import { expect, test, type Juego } from '../support/fixtures';
 import { PIN_STAFF } from '../support/rutas';
 
 /**
- * Orden de las preguntas (D-42, D-43): /staff/preguntas las ordena (asa, subir/bajar) o las revuelve y reescribe
+ * Orden de las preguntas (D-42, D-43): /staff/preguntas las ordena (asa y flechas del teclado sobre el asa) o las revuelve y reescribe
  * preguntas.csv; la partida con "Preguntas en orden aleatorio" apagado las usa en el orden de la lista.
  */
 
@@ -31,21 +31,26 @@ async function abrirPreguntas(juego: Juego, viewport = { width: 390, height: 844
 }
 
 test.describe('E2E-NAV-25 Orden de las preguntas (D-42, D-43)', () => {
-  test('E2E_NAV_25_subir_y_bajar_reordenan_y_el_csv_exportado_lo_refleja', async ({ juego }) => {
+  test('E2E_NAV_25_las_flechas_del_asa_reordenan_y_el_csv_exportado_lo_refleja', async ({ juego }) => {
     const page = await abrirPreguntas(juego);
     const original = idsDelCsv(juego);
     expect(original.slice(0, 4)).toEqual(['P01', 'P02', 'P03', 'P04']);
-    await expect(page.getByTestId('posicion').first()).toHaveText('1');
-    await expect(page.getByRole('button', { name: 'Subir la pregunta P01' })).toBeDisabled();
+    await expect(page.getByTestId('posicion')).toHaveCount(0);
+    await expect(page.locator('.flecha')).toHaveCount(0); // ya no hay botones subir/bajar
 
+    const mover = async (id: string, tecla: 'ArrowUp' | 'ArrowDown') => {
+      await page.locator(`[data-asa="${id}"]`).focus();
+      await page.keyboard.press(tecla);
+    };
     // P03 sube dos lugares y P01 baja uno: P03, P02, P01, P04...
-    await page.getByRole('button', { name: 'Subir la pregunta P03' }).click();
+    await mover('P03', 'ArrowUp');
     await expect.poll(() => idsDelCsv(juego).slice(0, 3)).toEqual(['P01', 'P03', 'P02']);
-    await page.getByRole('button', { name: 'Subir la pregunta P03' }).click();
+    await expect(page.locator('[data-asa="P03"]')).toBeFocused();
+    await page.keyboard.press('ArrowUp');
     await expect.poll(() => idsDelCsv(juego).slice(0, 3)).toEqual(['P03', 'P01', 'P02']);
-    await page.getByRole('button', { name: 'Bajar la pregunta P01' }).click();
+    await mover('P01', 'ArrowDown');
     await expect.poll(() => idsDelCsv(juego).slice(0, 4)).toEqual(['P03', 'P02', 'P01', 'P04']);
-    await expect(page.getByTestId('anuncio')).toContainText('Pregunta P01 en la posición 3 de 12.');
+    await expect(page.getByTestId('anuncio')).toContainText('en la posición 3 de 12.');
     expect(await idsEnPantalla(page)).toEqual(idsDelCsv(juego));
 
     // El CSV exportado trae el mismo orden y el mismo contenido.
@@ -73,12 +78,11 @@ test.describe('E2E-NAV-25 Orden de las preguntas (D-42, D-43)', () => {
     await expect.poll(() => idsDelCsv(juego).slice(0, 3)).toEqual(['P02', 'P03', 'P01']);
 
     // Con un filtro activo el arrastre se deshabilita y avisa.
-    await page.getByLabel('Categoría', { exact: true }).selectOption('Navidad');
+    await page.locator('.chip[data-categoria="Navidad"]').click();
     await expect(page.getByTestId('ayuda-orden')).toHaveText('Quita el filtro para ordenar');
     await expect(page.getByRole('button', { name: 'REVOLVER', exact: true })).toBeDisabled();
     await expect(page.locator('[data-asa="P03"]')).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Subir la pregunta P03' })).toBeDisabled();
-    await page.getByLabel('Categoría', { exact: true }).selectOption('');
+    await page.locator('.chip[data-categoria=""]').click();
     await expect(page.locator('[data-asa="P03"]')).toBeEnabled();
   });
 
@@ -102,8 +106,14 @@ test.describe('E2E-NAV-25 Orden de las preguntas (D-42, D-43)', () => {
 
   test('E2E_NAV_25_nueva_partida_con_el_aleatorio_apagado_usa_el_orden_de_la_lista', async ({ juego }) => {
     const page = await abrirPreguntas(juego);
-    // P05 pasa a ser la primera de la lista (4 toques en "Subir").
-    for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Subir la pregunta P05' }).click();
+    // P05 pasa a ser la primera de la lista (4 flechas hacia arriba sobre su asa).
+    await page.locator('[data-asa="P05"]').focus();
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press('ArrowUp');
+      await expect.poll(() => idsDelCsv(juego).indexOf('P05')).toBe(3 - i);
+      // Tras mover, la pantalla devuelve el foco al asa; esperar a que vuelva antes de la siguiente tecla.
+      await expect(page.locator('[data-asa="P05"]')).toBeFocused();
+    }
     await expect.poll(() => idsDelCsv(juego)[0]).toBe('P05');
     const orden = idsDelCsv(juego);
 

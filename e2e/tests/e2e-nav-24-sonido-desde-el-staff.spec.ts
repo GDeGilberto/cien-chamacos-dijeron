@@ -24,11 +24,14 @@ test('E2E_NAV_24_el_staff_silencia_y_baja_el_volumen_del_tablero_sin_tocar_la_pa
 
   await staff.page.getByRole('switch', { name: 'Música de fondo' }).click();
   await expect.poll(() => audioTablero()?.musica).toBe(false);
+  // El staff debe haber recibido también su vista nueva: mientras tanto hay un comando en vuelo y el siguiente se descarta.
+  await expect.poll(() => audioStaff()?.musica).toBe(false);
 
   const volumen = staff.page.getByLabel('Volumen');
   await volumen.fill('25');
   await expect.poll(() => audioTablero()).toEqual({ volumen: 25, silenciado: true, musica: false });
-  expect(audioStaff()).toEqual({ volumen: 25, silenciado: true, musica: false });
+  // El staff recibe su vista un instante después que el tablero: también se espera.
+  await expect.poll(() => audioStaff()).toEqual({ volumen: 25, silenciado: true, musica: false });
 
   // No es una acción de la partida: el turno, el marcador y el Deshacer quedan igual.
   expect(staff.comun.turnoId).toBe(turno);

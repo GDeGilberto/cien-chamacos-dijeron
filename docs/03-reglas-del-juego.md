@@ -532,7 +532,7 @@ Cada viñeta "Entonces" es una aserción. Lo que no se menciona no cambia.
 
 - **Dado** `FinRonda` con 4, 5 y 6 por mostrar
 - **Cuando** el staff manda `RevelarRestante(5)`
-- **Entonces** el tablero recibe la casilla 5 con su texto y 0 puntos (`revelada: false`) y la anima con el volteo y la etiqueta "NO SALIÓ"; las demás siguen ocultas. Banco y marcador no cambian; el `turnoId` no cambia; el Deshacer del cierre sigue disponible (mostrar no es una acción deshacible).
+- **Entonces** el tablero recibe la casilla 5 con su texto y 0 puntos (`revelada: false`) y la anima con el volteo, sin etiqueta: se distingue de las que dijeron los jugadores porque no lleva el color dorado; las demás siguen ocultas. Banco y marcador no cambian; el `turnoId` no cambia; el Deshacer del cierre sigue disponible (mostrar no es una acción deshacible).
 
 - **Cuando** el staff manda `RevelarRestantes`
 - **Entonces** se muestran de una vez las que falten (un evento por casilla, en orden). Con todas mostradas, `SiguienteRonda` queda permitido.

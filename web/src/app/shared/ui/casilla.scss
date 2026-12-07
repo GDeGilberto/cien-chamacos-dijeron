@@ -155,22 +155,15 @@
   padding: 0 16px;
   font-size: 54px;
 }
-// Faltante (fin de ronda): azul apagado, borde punteado y etiqueta de texto.
+// Faltante (fin de ronda): azul apagado y borde punteado, sin etiqueta; se distingue por no ser dorada.
 :host(.faltante) .cara {
   border: 3px dashed var(--color-blue-400);
   background: var(--color-blue-700);
   filter: saturate(0.4);
 }
 :host(.faltante) .texto,
-.faltante-etiqueta {
+:host(.faltante) .puntos {
   color: var(--color-blue-200);
-}
-.faltante-etiqueta {
-  flex: none;
-  padding: 2px 12px;
-  border-radius: 99px;
-  font: 700 22px/1.2 var(--fuente-texto);
-  background: var(--color-indigo-900);
 }
 // Vale 0 (R-BAN-03): la casilla se ve apagada.
 :host(.cero) .cara {

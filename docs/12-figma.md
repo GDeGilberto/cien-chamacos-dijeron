@@ -15,7 +15,7 @@ Los marcos nuevos o cambiados de la 0.10 llevan al lado una nota visible: `NUEVO
 | `tablero/pantallas/cara-a-cara.ts` | P-TAB-08 a P-TAB-13 | CAMBIO: sin el texto «N RESPUESTAS EN EL TABLERO»; el equipo que no tiene el botón o el control se ve atenuado en gris |
 | `tablero/pantallas/cara-a-cara.ts` (rival contesta) | P-TAB-11 | CAMBIO: letrero «RESPONDE ROSA · 0:04» |
 | `tablero/pantallas/robo.ts` y `rejilla-respuestas.ts` | P-TAB-17 `60:511` | CAMBIO: caja de pregunta unificada y rejilla de casillas |
-| `tablero/pantallas/fin-ronda.ts` y `casilla.ts` | P-TAB-18 `60:974` | CAMBIO: reparto automático, casillas NO SALIÓ, marcador con EN CONTROL / EN ESPERA |
+| `tablero/pantallas/fin-ronda.ts` y `casilla.ts` | P-TAB-18 `60:974` | CAMBIO: reparto automático, casillas apagadas sin etiqueta (v0.12 `131:198`), marcador con EN CONTROL / EN ESPERA |
 | `tablero/pantallas/fallo.ts` (robo fallado) | P-TAB-30 `116:300` | NUEVO: velo de X grande «¡ROBO FALLADO!» |
 | `tablero/pantallas/fallo.ts` (no está) | P-TAB-31 `116:323` | NUEVO: velo de X grande «¡NO ESTÁ!» |
 | `shared/ui/control-sonido.ts` (Activar sonido) | P-TAB-32 `124:1116` | NUEVO v0.11: botón para activar el audio del tablero |

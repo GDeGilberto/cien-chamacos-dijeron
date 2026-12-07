@@ -5,7 +5,7 @@ import { Casilla } from '../../../shared/ui/casilla';
 /**
  * Rejilla de casillas del tablero, compartida por la ronda, el robo y el fin de ronda.
  * Intercaladas como en Figma: 1, 3, 5 a la izquierda y 2, 4, 6 a la derecha.
- * `faltantes`: solo en el fin de ronda; marca como "NO SALIÓ" las que llegan sin revelar pero con texto (R-BAN-03).
+ * `faltantes`: solo en el fin de ronda; muestra apagadas, sin etiqueta, las que llegan sin revelar pero con texto (R-BAN-03).
  */
 @Component({
   selector: 'app-rejilla-respuestas',

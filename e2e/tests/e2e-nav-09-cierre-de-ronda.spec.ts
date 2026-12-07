@@ -42,14 +42,15 @@ test('E2E_NAV_09_cierre_de_ronda_el_staff_muestra_las_restantes_con_0_corregir_e
   await expect(fin.locator('app-casilla.faltante')).toHaveCount(0);
   await expect(fin.locator('.faltante-etiqueta')).toHaveCount(0);
 
-  // MOSTRAR una por una: solo esa aparece en el tablero, con NO SALIÓ y 0 puntos; el resto sigue oculto.
+  // MOSTRAR una por una: solo esa aparece en el tablero, sin etiqueta y con 0 puntos; el resto sigue oculto.
   const primera = sinRevelar[0];
   await staff.tocar(new RegExp(`^MOSTRAR ${primera.numero}\\. `));
   await expect.poll(() => staff.estado.restantesPorMostrar).toEqual(faltan.slice(1));
   await expect.poll(() => tablero.contiene(primera.texto), { message: `el tablero ya muestra ${primera.texto}` }).toBe(true);
   await tablero.verificarSinFuga(sinRevelar.slice(1).map((r) => r.texto));
   await expect(fin.locator('app-casilla.faltante')).toHaveCount(1);
-  await expect(fin.locator('.faltante-etiqueta')).toHaveText(['NO SALIÓ']);
+  await expect(fin.locator('.faltante-etiqueta')).toHaveCount(0);
+  await expect(fin).not.toContainText('NO SALIÓ');
   expect(casillasTablero().filter((c) => c.texto !== null).map((c) => [c.numero, c.puntos])).toEqual([[primera.numero, 0]]);
   expect(staff.comandos).not.toContain('SiguienteRonda'); // todavía faltan
   await expect(staff.boton('SIGUIENTE')).toBeDisabled();
@@ -79,11 +80,12 @@ test('E2E_NAV_09_cierre_de_ronda_el_staff_muestra_las_restantes_con_0_corregir_e
   expect(staff.comun.banco).toBe(46); // el banco se conserva para poder corregir otra vez
   expect(staff.vigia.ultima?.payload.beneficiario).toBe('B');
   await expect(tablero.page.getByText('¡LAS POZOLERAS SE LLEVAN 46!')).toBeVisible();
-  // Fin de ronda con el tablero completo: 2 reveladas normales y el resto como faltantes ("NO SALIÓ", ya mostradas), sin chips.
+  // Fin de ronda con el tablero completo: 2 reveladas normales y el resto como faltantes (apagadas, sin etiqueta, ya mostradas), sin chips.
   await expect(fin.locator('app-casilla')).toHaveCount(p.respuestas.length);
   await expect(fin.locator('app-casilla.revelada')).toHaveCount(2);
   await expect(fin.locator('app-casilla.faltante')).toHaveCount(sinRevelar.length);
-  await expect(fin.locator('.faltante-etiqueta')).toHaveText(sinRevelar.map(() => 'NO SALIÓ'));
+  await expect(fin.locator('.faltante-etiqueta')).toHaveCount(0);
+  await expect(fin).not.toContainText('NO SALIÓ');
   await expect(fin.locator('.chips')).toHaveCount(0);
   expect(casillasTablero().every((c) => c.texto !== null && c.puntos === 0)).toBe(true);
   expect(tablero.comun.b.puntos).toBe(46);
