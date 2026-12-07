@@ -14,7 +14,7 @@
 @if (conexion.reconectando()) {
   <app-aviso class="flotante" [aviso]="{ tipo: 'Reconectando', titulo: tc.reconectando, detalle: tc.reconectandoDetalle }" />
 } @else if (conexion.aviso(); as aviso) {
-  <app-aviso class="flotante" [aviso]="aviso" />
+  <app-aviso variante="toast" [aviso]="aviso" />
 }
 
 @if (avisoManual()) {

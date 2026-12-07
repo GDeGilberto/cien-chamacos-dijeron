@@ -25,12 +25,12 @@
 <app-rejilla-respuestas [casillas]="vista().casillas" />
 
 <div class="marcador">
-  <app-marcador class="equipo" [equipo]="comun().a" lado="A" />
+  <app-marcador class="equipo" [equipo]="comun().a" lado="A" [atenuado]="comun().b.enControl" />
   <div class="banco">
     <p class="banco-etiqueta">{{ t.banco }} · {{ bancoBase() }} ×{{ comun().ronda?.multiplicador ?? 1 }}</p>
     <p class="banco-cifra">{{ comun().banco }}</p>
   </div>
-  <app-marcador class="equipo" [equipo]="comun().b" lado="B" />
+  <app-marcador class="equipo" [equipo]="comun().b" lado="B" [atenuado]="comun().a.enControl" />
 </div>
 
 @if (xReciente()) {

@@ -44,7 +44,7 @@ export class Marcador {
   readonly apagado = input(false);
   /** Celular: el equipo que actua ahora (borde verde + etiqueta TURNO, no depende solo del color). */
   readonly turno = input(false);
-  /** Celular: el equipo que espera, en gris como el rival atenuado del tablero (etiqueta ESPERA). */
+  /** El equipo que espera, en gris: en el celular (etiqueta ESPERA en rojo) y en el tablero, para que digan lo mismo. */
   readonly atenuado = input(false);
   protected readonly textos = TEXTOS.tablero;
   protected readonly staff = TEXTOS.staff;

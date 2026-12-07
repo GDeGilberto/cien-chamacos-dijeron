@@ -144,7 +144,6 @@ export const TEXTOS = {
     juego: (equipo: string, xs: number) => `JUEGO · ${equipo} · ERRORES ${xs} DE 3`,
     turno: 'TURNO',
     espera: 'ESPERA',
-    turnoDe: (jugador: string) => `TURNO DE ${jugador}`,
     yaRepeti: 'YA REPITIÓ LA PREGUNTA · INICIAR 5 s',
     marcarX: 'MARCAR X',
     deshacer: 'DESHACER',

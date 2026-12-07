@@ -22,6 +22,12 @@ import { AvisoPantalla } from '../../core/conexion-juego';
     :host(.t-Deshacer) .titulo, :host(.t-Reconectando) .titulo { color: var(--color-gold-500); }
     .titulo { font: 800 16px/1.3 var(--fuente-texto); text-transform: uppercase; }
     .detalle { margin-top: 4px; font: 700 16px/1.35 var(--fuente-texto); color: var(--color-blue-200); }
+    /* Toast del staff: flota arriba, una línea, no recibe toques y no mueve nada de la pantalla. */
+    :host(.v-toast) {
+      position: fixed; top: max(52px, calc(env(safe-area-inset-top) + 40px)); left: 14px; right: 14px; z-index: 50;
+      max-width: 460px; margin: 0 auto; padding: 10px 16px; border-radius: 12px; text-align: center; pointer-events: none;
+    }
+    :host(.v-toast) .detalle { display: none; }
     :host(.v-tablero) { padding: 18px 40px; border-width: 4px; border-radius: 24px; background: var(--color-indigo-900); text-align: center; }
     :host(.v-tablero) .titulo { font: 400 44px/1.2 var(--fuente-titulo); }
     :host(.v-tablero) .detalle { display: none; }
@@ -33,5 +39,5 @@ import { AvisoPantalla } from '../../core/conexion-juego';
 })
 export class Aviso {
   readonly aviso = input.required<Omit<AvisoPantalla, 'tipo'> & { tipo: AvisoPantalla['tipo'] | 'Reconectando' }>();
-  readonly variante = input<'celular' | 'tablero' | 'presentador'>('celular');
+  readonly variante = input<'celular' | 'tablero' | 'presentador' | 'toast'>('celular');
 }

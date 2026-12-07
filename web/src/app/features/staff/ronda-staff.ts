@@ -30,10 +30,6 @@ export class RondaStaff {
     return c.a.enControl ? 'A' : 'B';
   });
   protected readonly ladron = computed(() => rival(this.enControl()));
-  protected readonly jugador = computed(() => {
-    const e = this.robo() ? this.ladron() : this.enControl();
-    return this.a.equipo(e).jugadorEnTurno ?? this.a.nombre(e);
-  });
   protected readonly bancoBase = computed(() => {
     const c = this.a.comun()!;
     return Math.round(c.banco / (c.ronda?.multiplicador ?? 1));

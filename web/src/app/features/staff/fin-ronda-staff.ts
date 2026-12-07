@@ -75,10 +75,10 @@ export const ARMADO_MS = 4000;
         >
       }
     }
+    @if (porMostrar().length) {
+      <p class="aviso-siguiente">{{ t.muestraParaSeguir }}</p>
+    }
     <app-pie-staff>
-      @if (porMostrar().length) {
-        <p class="aviso-siguiente">{{ t.muestraParaSeguir }}</p>
-      }
       <app-boton-staff
         class="crece"
         tipo="siguiente"
