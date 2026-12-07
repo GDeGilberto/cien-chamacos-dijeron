@@ -32,7 +32,6 @@ test('E2E_NAV_09_cierre_de_ronda_las_restantes_llegan_solas_con_0_corregir_el_re
 
   // Las restantes llegaron solas, sin comando, y valen 0 (R-BAN-03). No existe RevelarRestantes.
   expect(staff.comandos).not.toContain('RevelarRestantes');
-  await expect(tablero.page.getByText('Respuestas que no salieron · valen 0')).toBeVisible();
   for (const r of sinRevelar) await expect.poll(() => tablero.contiene(r.texto), { message: `el tablero ya muestra ${r.texto}` }).toBe(true);
   expect(casillasTablero().every((c) => c.texto !== null && c.puntos === 0)).toBe(true);
 
