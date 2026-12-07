@@ -11,7 +11,7 @@ test('E2E_NAV_02_cara_a_cara_con_atajo_el_staff_marca_a_y_luis_dice_la_numero_1'
   expect(tablero.comun.fase).toBe('CaraACara');
   expect(tablero.vigia.estado.pregunta).toBeNull();
   await expect(tablero.page.getByText('¡CARA A CARA!')).toBeVisible();
-  await expect(tablero.page.getByText('El presentador lee la pregunta…')).toBeVisible();
+  await expect(tablero.page.getByText('El staff lee la pregunta en voz alta…')).toBeVisible();
   expect(await tablero.contiene(p.texto)).toBe(false);
   await juego.verificar();
   // El staff y el presentador sí ven la pregunta.

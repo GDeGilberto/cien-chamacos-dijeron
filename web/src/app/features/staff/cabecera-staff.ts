@@ -23,7 +23,7 @@ import { AccionesStaff } from './acciones-staff';
       @if (acciones.vista()?.pregunta; as p) {
         <div class="pregunta" [class.compacta]="compacta()" [class.grande]="grande() || enorme()" [class.enorme]="enorme()">
           <p class="texto" data-testid="pregunta-staff">{{ p.texto }}</p>
-          @if (acciones.puede('AlternarPreguntaEnTablero')) {
+          @if (ojo() && acciones.puede('AlternarPreguntaEnTablero')) {
             <button
               type="button"
               class="ojo"
@@ -50,8 +50,9 @@ import { AccionesStaff } from './acciones-staff';
     .pregunta { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 4px; border-radius: 12px; background: var(--color-navy-800); }
     .texto { font: 400 24px/1.15 var(--fuente-titulo); text-transform: uppercase; color: var(--text-primary); overflow-wrap: anywhere; }
     .pregunta.grande { padding: 14px 14px 6px; border: 3px solid var(--color-gold-500); }
-    .pregunta.grande .texto { font-size: 28px; line-height: 1.1; text-align: center; color: #fff; }
-    .pregunta.enorme .texto { font-size: 36px; line-height: 1.1; }
+    .pregunta.grande .texto { font-size: 26px; line-height: 1.1; text-align: center; color: #fff; }
+    .pregunta.enorme .texto { font-size: 28px; line-height: 1.1; }
+    .pregunta.compacta.grande .texto { font-size: 22px; line-height: 1.12; }
     .pregunta.compacta { padding-top: 8px; }
     .pregunta.compacta:not(.grande) .texto { font-size: 22px; line-height: 1.12; }
     .ojo { display: flex; align-items: center; gap: 8px; align-self: flex-start; min-height: 44px; padding: 0 8px 0 0; border: 0; background: none; color: var(--text-secondary); cursor: pointer; touch-action: manipulation; }
@@ -73,6 +74,8 @@ export class CabeceraStaff {
   readonly grande = input(false);
   /** Todavía más grande: la pregunta es lo principal de la pantalla (cara a cara, antes de marcar quién fue primero). */
   readonly enorme = input(false);
+  /** Muestra el ojo (solo en las dos pantallas del cara a cara: ¿quién fue primero? y registrar respuesta; D-45). */
+  readonly ojo = input(false);
   /** D-45: si el tablero muestra ahora la pregunta. */
   protected readonly enTablero = computed(() => this.acciones.vista()?.preguntaEnTablero ?? false);
   /**

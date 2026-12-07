@@ -15,7 +15,7 @@ test('E2E_NAV_26_el_ojo_del_staff_muestra_la_pregunta_en_el_tablero_en_el_cara_a
   await expect(ojo).toContainText('No se ve en el tablero');
   expect(tablero.vigia.estado.pregunta).toBeNull();
   expect(await tablero.contiene(p.texto)).toBe(false);
-  await expect(tablero.page.getByText('El presentador lee la pregunta…')).toBeVisible();
+  await expect(tablero.page.getByText('El staff lee la pregunta en voz alta…')).toBeVisible();
   // La línea inútil de la respuesta #1 ya no existe.
   await expect(staff.page.getByText(/SOLO TÚ/i)).toHaveCount(0);
 
@@ -107,17 +107,17 @@ test('E2E_NAV_26_en_360x640_la_pregunta_es_grande_y_las_respuestas_siguen_al_alc
   const tamano = () => staff.page.getByTestId('pregunta-staff').evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
 
   // ¿Quién fue primero?: la pregunta es lo más grande de la pantalla.
-  expect(await tamano()).toBeGreaterThanOrEqual(32);
+  expect(await tamano()).toBeGreaterThanOrEqual(28);
 
   // Cara a cara respondiendo: sigue grande y las respuestas empiezan dentro de la pantalla.
   await juego.marcarPrimero('A');
-  expect(await tamano()).toBeGreaterThanOrEqual(26);
+  expect(await tamano()).toBeGreaterThanOrEqual(22);
   const primera = staff.page.getByRole('button', { name: /^1\. / });
   const caja = (await primera.boundingBox())!;
   expect(caja.y + caja.height).toBeLessThanOrEqual(640);
   await expect(staff.page.getByText(/SOLO TÚ/i)).toHaveCount(0);
 
-  // En la ronda (control) también.
+  // En la ronda (control) también, sin ojo.
   await staff.responder(1);
   await staff.esperarFase('Control');
   expect(await tamano()).toBeGreaterThanOrEqual(26);
