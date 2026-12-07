@@ -27,8 +27,8 @@ Los marcos nuevos o cambiados de la 0.10 llevan al lado una nota visible: `NUEVO
 | Pantalla en código | Marco de Figma | v0.10 |
 | --- | --- | --- |
 | `staff/crear-partida.ts` | P-STF-02 `60:2627` | CAMBIO: integrantes opcionales por equipo y enlace «Preguntas →» |
-| `staff/cara-staff.ts` (¿quién fue primero?) | P-STF-03 `60:2191`, P-STF-06 `80:26` | CAMBIO: tarjetas de equipo y pregunta visible |
-| `staff/cara-staff.ts` (responde) | P-STF-04 `66:83` | CAMBIO: pregunta visible y tarjeta «AHORA CONTESTA» |
+| `staff/cara-staff.ts` (¿quién fue primero?) | P-STF-03 `60:2191`, P-STF-06 `80:26` | CAMBIO: tarjetas de equipo y pregunta visible. D-45: la pregunta va grande y protagonista, sin la línea «RESPUESTA #1 (SOLO TÚ LA VES)»; el ojo con etiqueta («No se ve en el tablero» / «Visible en el tablero») la muestra en el tablero |
+| `staff/cara-staff.ts` (responde) | P-STF-04 `66:83` | CAMBIO: pregunta visible y tarjeta «AHORA CONTESTA». D-45: pregunta grande y ojo con etiqueta |
 | `staff/staff.ts` (diálogo de 5 s) | P-STF-05 `77:329` | CAMBIO: aviso de 5 s como diálogo |
 | `staff/ronda-staff.ts` | P-STF-08 `60:2103`, P-STF-09 `60:2411`, P-STF-10 `66:342` | CAMBIO: tarjetas de equipo (TURNO / ESPERA) y aviso temporal |
 | `staff/ronda-staff.ts` (robo) | P-STF-11 `60:2234` | CAMBIO: tarjetas de equipo, ACIERTO / FALLO |
