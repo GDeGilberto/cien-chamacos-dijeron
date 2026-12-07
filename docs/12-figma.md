@@ -18,6 +18,8 @@ Los marcos nuevos o cambiados de la 0.10 llevan al lado una nota visible: `NUEVO
 | `tablero/pantallas/fin-ronda.ts` y `casilla.ts` | P-TAB-18 `60:974` | CAMBIO: reparto automático, casillas NO SALIÓ, marcador con EN CONTROL / EN ESPERA |
 | `tablero/pantallas/fallo.ts` (robo fallado) | P-TAB-30 `116:300` | NUEVO: velo de X grande «¡ROBO FALLADO!» |
 | `tablero/pantallas/fallo.ts` (no está) | P-TAB-31 `116:323` | NUEVO: velo de X grande «¡NO ESTÁ!» |
+| `shared/ui/control-sonido.ts` (Activar sonido) | P-TAB-32 `124:1116` | NUEVO v0.11: botón para activar el audio del tablero |
+| `shared/ui/control-sonido.ts` (control activo) | P-TAB-33 `124:1236` | NUEVO v0.11: silencio, música y volumen junto a EN VIVO |
 | `espera.ts`, `presentacion.ts`, `reglas.ts`, `inicio-ronda.ts`, `ronda.ts`, `empate.ts`, `ganador.ts`, `pausa.ts` | P-TAB-01 a 07, 14 a 16, 19, 20, 25 a 29 | Sin cambios (no se revisaron a fondo en la 0.10) |
 
 ## Staff (página `04 Staff`, celular 390 px)
@@ -32,6 +34,8 @@ Los marcos nuevos o cambiados de la 0.10 llevan al lado una nota visible: `NUEVO
 | `staff/ronda-staff.ts` (robo) | P-STF-11 `60:2234` | CAMBIO: tarjetas de equipo, ACIERTO / FALLO |
 | `staff/fin-ronda-staff.ts` | P-STF-12 `60:2316` | CAMBIO: reparto automático, LO QUE FALTÓ, MOSTRAR / MOSTRAR TODAS, SIGUIENTE deshabilitado |
 | `staff/hoja-acciones.ts` | P-STF-20 `60:2357` | CAMBIO: modo manual activado |
+| `staff/hoja-acciones.ts` (sonido) | P-STF-20 con sonido `124:853` | NUEVO v0.11: silencio, música y volumen del tablero en Más acciones (el v0.10 `60:2357` queda como referencia) |
+| `staff/preguntas*` (orden y revolver) | P-STF-31 a 35 `124:69`, `124:198`, `124:333`, `124:400`, `124:538`; Nueva partida con aleatorio `124:739` y `124:793` | PROPUESTA v0.11: asa de arrastre, subir y bajar, REVOLVER y orden aleatorio por partida; pendiente de aprobación, aún sin código en main |
 | `staff/ronda-staff.ts` (modo manual) | P-STF-31 `119:221` | NUEVO: etiqueta Manual, sin «Ya repitió la pregunta» |
 | `preguntas/preguntas.ts` | P-STF-26 `120:70`, P-STF-27 `120:113` | NUEVO: lista, buscador, filtro, aviso de menos de 8 |
 | `preguntas/editor-pregunta.ts` | P-STF-28 `120:146`, P-STF-30 `120:245` | NUEVO: editor de 3 a 8 respuestas; eliminar con mantener pulsado |
