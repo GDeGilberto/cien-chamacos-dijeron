@@ -14,7 +14,7 @@ public sealed class Proyector(IMotor motor) : IProyector
     public VistaTablero Tablero(EstadoPartida estado, DateTimeOffset ahora)
     {
         ArgumentNullException.ThrowIfNull(estado);
-        var pregunta = estado.PreguntaMostrada ? PreguntaDe(estado) : null;
+        var pregunta = PreguntaEnTablero(estado) ? PreguntaDe(estado) : null;
         return new VistaTablero(
             Comun(estado, ahora),
             pregunta,
@@ -40,7 +40,8 @@ public sealed class Proyector(IMotor motor) : IProyector
             AvisoStaff(estado, libres.Count),
             libres,
             estado.Fase == Fase.FinRonda ? estado.Beneficiario : null,
-            Motor.Pendientes(estado));
+            Motor.Pendientes(estado),
+            PreguntaEnTablero: PreguntaEnTablero(estado));
     }
 
     public VistaPresentador Presentador(EstadoPartida estado, DateTimeOffset ahora)
@@ -100,6 +101,7 @@ public sealed class Proyector(IMotor motor) : IProyector
             new Reanudar { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
             new Deshacer { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
             new CambiarModoManual(!estado.ModoManual) { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new AlternarPreguntaEnTablero { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
             new TerminarPartida { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
         ];
     }
@@ -168,6 +170,11 @@ public sealed class Proyector(IMotor motor) : IProyector
         Fase.Robo => TipoReloj.Robo,
         _ => null,
     };
+
+    /// <summary>D-45: en el cara a cara y el desempate el tablero muestra la pregunta solo si el staff la mostró con el ojo;
+    /// en las demás fases, desde que se leyó (<see cref="EstadoPartida.PreguntaMostrada"/>).</summary>
+    private static bool PreguntaEnTablero(EstadoPartida e) =>
+        e.Pregunta is not null && (e.Fase is Fase.CaraACara or Fase.Desempate ? e.PreguntaEnTablero : e.PreguntaMostrada);
 
     private static PreguntaVista? PreguntaDe(EstadoPartida e) =>
         e.Pregunta is { } p ? new PreguntaVista(p.Categoria, p.Texto) : null;

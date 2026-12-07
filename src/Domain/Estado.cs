@@ -156,6 +156,10 @@ public sealed record EstadoPartida
     /// <summary>La pregunta ya se leyó: el tablero puede mostrarla (después de MarcarPrimero).</summary>
     public bool PreguntaMostrada { get; init; }
 
+    /// <summary>En el cara a cara y el desempate, el staff decidió mostrar la pregunta en el tablero (D-45). Nace oculta al abrir cada
+    /// pregunta; en las demás fases el tablero la muestra según <see cref="PreguntaMostrada"/>.</summary>
+    public bool PreguntaEnTablero { get; init; }
+
     /// <summary>Generación del último reloj programado. Solo crece (ADR 0004).</summary>
     public int GeneracionReloj { get; init; }
 

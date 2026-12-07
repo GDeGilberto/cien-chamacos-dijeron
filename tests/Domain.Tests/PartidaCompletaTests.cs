@@ -169,7 +169,7 @@ public partial class PartidaCompletaTests
         var todos = typeof(EventoJuego).Assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(EventoJuego))).ToList();
         // Los que esta partida no produce tienen sus propias pruebas de regla.
         string[] noUsados = [nameof(EleccionDeControlPedida), nameof(MarcadorAjustado), nameof(ModoManualCambiado),
-            nameof(PartidaAbandonada), nameof(PreguntasSeAgotaron)];
+            nameof(PartidaAbandonada), nameof(PreguntaEnTableroCambiada), nameof(PreguntasSeAgotaron)];
         Assert.Equal(noUsados, todos.Except(tipos).Select(t => t.Name).Order(StringComparer.Ordinal));
     }
 

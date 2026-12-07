@@ -136,7 +136,9 @@ public sealed class FabricaDeJuego : WebApplicationFactory<Program>
     }
 
     /// <summary>Las pruebas que dependen del orden del CSV piden <c>ordenAleatorio: false</c>; sin el campo el servidor baraja (D-43).</summary>
-    public async Task<string> CrearPartidaAsync(string cookieStaff, bool ordenAleatorio = false)
+    /// <remarks>Las que dependen de relojes lo piden aquí: sin el campo el servidor arranca en modo manual (D-44). Por eso
+    /// el valor por defecto de este asistente es <c>modoManual: false</c>, como las partidas de antes.</remarks>
+    public async Task<string> CrearPartidaAsync(string cookieStaff, bool ordenAleatorio = false, bool modoManual = false)
     {
         using var cliente = ClienteSinCookies();
         using var solicitud = new HttpRequestMessage(HttpMethod.Post, "/api/partidas")
@@ -146,6 +148,7 @@ public sealed class FabricaDeJuego : WebApplicationFactory<Program>
                 equipoA = new { nombre = "Los Tamaleros", integrantes = new[] { "Luis", "Ana" } },
                 equipoB = new { nombre = "Las Pozoleras", integrantes = new[] { "Carmen", "Diana" } },
                 ordenAleatorio,
+                modoManual,
             }),
         };
         solicitud.Headers.Add("Cookie", cookieStaff);

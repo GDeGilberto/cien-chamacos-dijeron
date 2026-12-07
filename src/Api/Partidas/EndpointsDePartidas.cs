@@ -35,7 +35,7 @@ internal static class EndpointsDePartidas
             return Results.ValidationProblem(errores);
         }
 
-        var config = new ConfigPartida(a, b, multiplicadores, Tiempos.PorDefecto);
+        var config = new ConfigPartida(a, b, multiplicadores, Tiempos.PorDefecto, solicitud.ModoManual ?? true); // D-44: sin relojes por defecto
         var partidaId = await servicio.CrearAsync(config, solicitud.OrdenAleatorio ?? true, ct);
         return Results.Created($"/api/partidas/{partidaId}", new { partidaId });
     }
@@ -56,4 +56,4 @@ internal static class EndpointsDePartidas
 
 internal sealed record SolicitudEquipo(string? Nombre, IReadOnlyList<string?>? Integrantes);
 
-internal sealed record SolicitudPartida(SolicitudEquipo? EquipoA, SolicitudEquipo? EquipoB, IReadOnlyList<int>? Multiplicadores, bool? OrdenAleatorio = null);
+internal sealed record SolicitudPartida(SolicitudEquipo? EquipoA, SolicitudEquipo? EquipoB, IReadOnlyList<int>? Multiplicadores, bool? OrdenAleatorio = null, bool? ModoManual = null);

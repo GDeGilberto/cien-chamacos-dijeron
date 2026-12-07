@@ -73,6 +73,7 @@ public sealed record VistaTablero(
 
 /// <summary>Celular del staff: ve todo y sabe qué puede tocar. <see cref="Beneficiario"/>: a quién repartió el servidor
 /// el banco al cerrar la ronda (null fuera de FinRonda), para mostrarlo y ofrecer la corrección (R-BAN-02).
+/// <see cref="PreguntaEnTablero"/>: si el tablero muestra ahora la pregunta; en el cara a cara y el desempate lo cambia el ojo (D-45).
 /// <see cref="RestantesPorMostrar"/>: en FinRonda, números de las respuestas que faltaron y el tablero aún no muestra (D-38); vacío en las demás fases.</summary>
 public sealed record VistaStaff(
     VistaComun Comun,
@@ -85,7 +86,8 @@ public sealed record VistaStaff(
     IReadOnlyList<PreguntaLibreVista> PreguntasLibres,
     Equipo? Beneficiario,
     IReadOnlyList<int> RestantesPorMostrar,
-    AudioVista? Audio = null);
+    AudioVista? Audio = null,
+    bool PreguntaEnTablero = false);
 
 /// <summary>Celular del presentador: solo lectura con guion (en Navidad no manda comandos).</summary>
 public sealed record VistaPresentador(

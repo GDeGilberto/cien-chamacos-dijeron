@@ -18,7 +18,7 @@ public class ProyectorTests
     }
 
     [Fact]
-    public void ADR_0009_la_pregunta_del_tablero_aparece_al_marcar_primero()
+    public void ADR_0009_la_pregunta_del_tablero_aparece_al_tomar_el_control()
     {
         var j = Juego.EnRonda1();
         Assert.Null(j.Tablero.Pregunta);
@@ -26,6 +26,9 @@ public class ProyectorTests
         Assert.NotNull(j.Presentador.Pregunta);
 
         j.Y(C.Primero(Equipo.B));
+        Assert.Null(j.Tablero.Pregunta); // en el cara a cara la muestra el ojo (D-45)
+
+        j.Y(C.Cara(1));
 
         Assert.Equal("Nombra algo que se come en una posada mexicana", j.Tablero.Pregunta!.Texto);
     }

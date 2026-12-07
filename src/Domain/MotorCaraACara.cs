@@ -23,6 +23,18 @@ public sealed partial class Motor
         return null;
     }
 
+    /// <summary>D-45: el ojo de la pregunta. Solo con una pregunta abierta en el cara a cara o el desempate; no se deshace.</summary>
+    private static Rechazo? AlternarPregunta(Salida s)
+    {
+        if (!EnCara(s.Estado) || s.Estado.Pregunta is null)
+        {
+            return Invalido("La pregunta solo se muestra u oculta en el cara a cara o el desempate.");
+        }
+
+        s.Emitir(new PreguntaEnTableroCambiada { En = s.Ahora, Visible = !s.Estado.PreguntaEnTablero });
+        return null;
+    }
+
     /// <summary>R-CAC-02, R-CAC-11, D-06: mismo ciclo y pareja; solo si nadie ha contestado.</summary>
     private static Rechazo? PedirOtraVez(Salida s)
     {

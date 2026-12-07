@@ -24,7 +24,7 @@ public sealed partial class Motor : IMotor
     public EstadoPartida Crear(string partidaId, ConfigPartida config, IReadOnlyList<Pregunta> preguntas)
     {
         ArgumentNullException.ThrowIfNull(preguntas);
-        return new EstadoPartida { PartidaId = partidaId, Config = config, Preguntas = [.. preguntas] };
+        return new EstadoPartida { PartidaId = partidaId, Config = config, Preguntas = [.. preguntas], ModoManual = config.ModoManualInicial };
     }
 
     public Decision Decidir(EstadoPartida estado, Comando comando, DateTimeOffset ahora)
@@ -91,6 +91,7 @@ public sealed partial class Motor : IMotor
         SiguienteRonda => AbrirSiguiente(s),
         TerminarPartida => Terminar(s),
         CambiarModoManual c => CambiarModo(s, c.Activo),
+        AlternarPreguntaEnTablero => AlternarPregunta(s),
         MarcarPrimero c => MarcarQuienFue(s, c.Equipo),
         OtraVez => PedirOtraVez(s),
         ResponderCara c => ContestarCara(s, c.Numero),

@@ -85,6 +85,12 @@ public sealed record ModoManualCambiado : EventoJuego
     public required bool Activo { get; init; }
 }
 
+/// <summary>El staff mostró u ocultó la pregunta en el tablero durante el cara a cara o el desempate (D-45).</summary>
+public sealed record PreguntaEnTableroCambiada : EventoJuego
+{
+    public required bool Visible { get; init; }
+}
+
 // ---------- Cara a cara ----------
 
 /// <summary>El staff marcó qué equipo ganó el botón (R-CAC-01).</summary>
