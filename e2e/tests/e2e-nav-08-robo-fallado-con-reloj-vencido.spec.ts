@@ -14,6 +14,11 @@ test('E2E_NAV_08_robo_fallado_vence_el_r10_el_staff_marca_fallo_y_no_se_puede_de
   await staff.tocar('MARCAR X');
   await staff.esperarFase('Robo');
   expect(staff.comun.banco).toBe(30);
+  // El robo muestra el tablero: TAMALES revelada con su texto y el resto oculto.
+  const casillasRobo = tablero.page.locator('app-robo-tablero app-casilla');
+  await expect(casillasRobo.filter({ hasText: 'Tamales' })).toHaveCount(1);
+  await expect(tablero.page.locator('app-robo-tablero app-casilla.revelada')).toHaveCount(1);
+  await expect(tablero.page.locator('app-robo-tablero app-casilla .oculta')).toHaveCount((await casillasRobo.count()) - 1);
 
   // Vence el R10: aviso "Acertó o Falló". Nada se decide solo (R-ROB-02).
   await expect

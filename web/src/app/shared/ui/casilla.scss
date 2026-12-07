@@ -67,14 +67,16 @@
 }
 
 // ---------- Tablero (ronda) ----------
-:host(.v-tablero) .cara {
+:host(.v-tablero) .cara,
+:host(.v-compacta) .cara {
   gap: 20px;
   padding: 10px 20px;
   border: 4px solid var(--color-gold-300);
   border-radius: var(--radius-xl);
   box-shadow: 0 0 26px rgb(255 198 46 / 50%), 0 6px 0 var(--efecto-oro-sombra);
 }
-:host(.v-tablero) .oculta {
+:host(.v-tablero) .oculta,
+:host(.v-compacta) .oculta {
   border-color: var(--color-blue-400);
   box-shadow: 0 6px 0 var(--efecto-casilla-sombra);
 }
@@ -86,7 +88,8 @@
 :host(.v-tablero) .texto {
   font-size: 60px;
 }
-:host(.v-tablero) .puntos {
+:host(.v-tablero) .puntos,
+:host(.v-compacta) .puntos {
   padding: 0 24px;
   border-radius: var(--radius-lg);
   font-size: 80px;
@@ -120,6 +123,40 @@
   font-size: 40px;
 }
 
+// Compacta (robo y fin de ronda): como `tablero`, más chica.
+:host(.v-compacta) .cara {
+  gap: 14px;
+  padding: 6px 16px;
+}
+:host(.v-compacta) .numero {
+  width: 64px;
+  height: 64px;
+  font-size: 44px;
+}
+:host(.v-compacta) .texto {
+  font-size: 42px;
+}
+:host(.v-compacta) .puntos {
+  padding: 0 16px;
+  font-size: 54px;
+}
+// Faltante (fin de ronda): azul apagado, borde punteado y etiqueta de texto.
+:host(.faltante) .cara {
+  border: 3px dashed var(--color-blue-400);
+  background: var(--color-blue-700);
+  filter: saturate(0.4);
+}
+:host(.faltante) .texto,
+.faltante-etiqueta {
+  color: var(--color-blue-200);
+}
+.faltante-etiqueta {
+  flex: none;
+  padding: 2px 12px;
+  border-radius: 99px;
+  font: 700 22px/1.2 var(--fuente-texto);
+  background: var(--color-indigo-900);
+}
 // Vale 0 (R-BAN-03): la casilla se ve apagada.
 :host(.cero) .cara {
   filter: saturate(0.35);

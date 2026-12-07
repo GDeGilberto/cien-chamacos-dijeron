@@ -86,6 +86,7 @@ export const TEXTOS = {
     pausaSistema: 'Reconectando con el staff… la partida espera',
     sinConexion: 'Reconectando con el servidor…',
     valeCero: 'vale 0',
+    noSalio: 'NO SALIÓ',
     eligeControl: 'EL STAFF ELIGE QUIÉN SE QUEDA EL CONTROL',
     preguntasAgotadas: 'UN MOMENTO… ELEGIMOS OTRA PREGUNTA',
     reglasTitulo: 'ASÍ SE JUEGA',

@@ -22,15 +22,7 @@
   </div>
 }
 
-<div class="respuestas" [style.--filas]="filas()">
-  @for (col of columnas(); track $index) {
-    <div class="col">
-      @for (c of col; track c.numero) {
-        <app-casilla [casilla]="c" variante="tablero" />
-      }
-    </div>
-  }
-</div>
+<app-rejilla-respuestas [casillas]="vista().casillas" />
 
 <div class="marcador">
   <app-marcador class="equipo" [equipo]="comun().a" lado="A" />

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { CasillaVista } from '../../core/contratos';
 import { TEXTOS } from '../../core/textos';
 
-export type VarianteCasilla = 'tablero' | 'cara' | 'celular' | 'lista';
+export type VarianteCasilla = 'tablero' | 'compacta' | 'cara' | 'celular' | 'lista';
 
 /**
  * Casilla de respuesta (Figma 88:229). Oculta: solo el número. Revelada: texto y puntos.
@@ -16,19 +16,25 @@ export type VarianteCasilla = 'tablero' | 'cara' | 'celular' | 'lista';
     '[class]': '"v-" + variante()',
     '[class.revelada]': 'casilla().revelada || valeCero()',
     '[class.cero]': 'valeCero()',
+    '[class.faltante]': 'esFaltante()',
   },
   template: `
     @if (mostrarTexto()) {
-      <div class="cara" [class.volteo]="casilla().revelada || valeCero()">
+      <div class="cara" [class.volteo]="animar() && (casilla().revelada || valeCero())" [class.faltante]="esFaltante()">
         <span class="numero">{{ casilla().numero }}</span>
         <span class="texto">{{ casilla().texto }}</span>
         @if (valeCero()) {
           <span class="cero-etiqueta">{{ valeCeroTexto }}</span>
         }
+        @if (esFaltante()) {
+          <span class="faltante-etiqueta">{{ noSalioTexto }}</span>
+        }
         @if (casilla().revelada && variante() === 'celular') {
           <img class="palomita" src="/assets/iconos/palomita.svg" alt="" width="22" height="22" />
         }
-        <span class="puntos">{{ casilla().puntos }}</span>
+        @if (!esFaltante()) {
+          <span class="puntos">{{ casilla().puntos }}</span>
+        }
       </div>
     } @else {
       <div class="cara oculta">
@@ -44,13 +50,24 @@ export type VarianteCasilla = 'tablero' | 'cara' | 'celular' | 'lista';
 export class Casilla {
   readonly casilla = input.required<CasillaVista>();
   readonly variante = input<VarianteCasilla>('tablero');
+  /**
+   * Señal explícita del padre (fin de ronda): la respuesta no salió y el servidor la mandó con texto al cerrar.
+   * Sin esta señal, una oculta nunca pinta su texto en el tablero (ADR 0009).
+   */
+  readonly faltante = input(false);
+  /** Falso: sin animación de volteo (p. ej. al pasar de la ronda al robo, las ya reveladas no se re-animan). */
+  readonly animar = input(true);
 
   protected readonly valeCeroTexto = TEXTOS.tablero.valeCero;
-  /** Revelada al cerrar la ronda (R-BAN-03): el tablero la recibe sin `revelada`, con texto y 0 puntos. */
-  protected readonly valeCero = computed(() => this.casilla().texto !== null && this.casilla().puntos === 0);
+  protected readonly noSalioTexto = TEXTOS.tablero.noSalio;
+  /** Staff y presentador ven todo: ahí "vale 0" sí se deduce de los puntos. En el tablero solo manda `faltante`. */
+  protected readonly valeCero = computed(
+    () => (this.variante() === 'celular' || this.variante() === 'lista') && this.casilla().texto !== null && this.casilla().puntos === 0,
+  );
+  protected readonly esFaltante = computed(() => this.faltante() && !this.casilla().revelada && this.casilla().texto !== null);
   protected readonly mostrarTexto = computed(() => {
     const c = this.casilla();
     if (c.texto === null) return false;
-    return c.revelada || this.valeCero() || this.variante() === 'celular';
+    return c.revelada || this.esFaltante() || this.valeCero() || this.variante() === 'celular';
   });
 }

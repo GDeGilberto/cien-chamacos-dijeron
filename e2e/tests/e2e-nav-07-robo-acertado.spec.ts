@@ -35,6 +35,13 @@ test('E2E_NAV_07_robo_acertado_3_x_y_b_dice_pozole', async ({ juego }) => {
     expect(presentador!.page.getByText('ROBAN LAS POZOLERAS · UNA SOLA OPORTUNIDAD')).toBeVisible(),
   ]);
   expect(tablero.comun.reloj?.tipo).toBe('Robo');
+  // El robo conserva el tablero: las 3 reveladas con su texto y las otras 3 siguen ocultas (sin texto).
+  const rejilla = tablero.page.locator('app-robo-tablero app-casilla');
+  await expect(rejilla).toHaveCount(p.respuestas.length);
+  await expect(tablero.page.locator('app-robo-tablero app-casilla.revelada')).toHaveCount(3);
+  for (const r of p.respuestas.slice(0, 3)) await expect(rejilla.filter({ hasText: r.texto })).toHaveCount(1);
+  await expect(tablero.page.locator('app-robo-tablero app-casilla .oculta')).toHaveCount(p.respuestas.length - 3);
+  expect(await tablero.contiene(pozole.texto)).toBe(false);
   // Sin R5 ni "Ya repetí" ni "Dar más tiempo" en el robo (R-ROB-02).
   expect(staff.comandos).not.toContain('YaRepeti');
   expect(staff.comandos).not.toContain('DarMasTiempo');

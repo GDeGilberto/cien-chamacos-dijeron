@@ -35,10 +35,40 @@ describe('Casilla', () => {
     expect(el.textContent).toContain('PONCHE');
   });
 
-  it('marca "vale 0" las que se revelan al cerrar la ronda', () => {
-    // R-BAN-03: llegan con revelada=false, texto y 0 puntos.
-    const el = pintar({ numero: 6, revelada: false, texto: 'ROMERITOS', puntos: 0 });
+  it('faltante (fin de ronda): con la señal explícita pinta el texto, la etiqueta NO SALIÓ y no los puntos', () => {
+    // R-BAN-03: llegan con revelada=false, texto y 0 puntos; el padre las marca como faltantes.
+    const f = TestBed.createComponent(Casilla);
+    f.componentRef.setInput('casilla', { numero: 6, revelada: false, texto: 'ROMERITOS', puntos: 0 });
+    f.componentRef.setInput('faltante', true);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
     expect(el.textContent).toContain('ROMERITOS');
-    expect(el.textContent).toContain('vale 0');
+    expect(el.textContent).toContain('NO SALIÓ');
+    expect(el.querySelector('.puntos')).toBeNull();
+    expect(el.classList).toContain('faltante');
+  });
+
+  it('sin la señal, una oculta con texto y 0 puntos NO se pinta en el tablero (no se deduce de puntos === 0)', () => {
+    for (const variante of ['tablero', 'compacta', 'cara'] as const) {
+      const el = pintar({ numero: 6, revelada: false, texto: 'ROMERITOS', puntos: 0 }, variante);
+      expect(el.textContent, variante).not.toContain('ROMERITOS');
+      expect(el.textContent, variante).not.toContain('NO SALIÓ');
+    }
+  });
+
+  it('faltante sin texto no pinta nada', () => {
+    const f = TestBed.createComponent(Casilla);
+    f.componentRef.setInput('casilla', { numero: 6, revelada: false, texto: null, puntos: null });
+    f.componentRef.setInput('faltante', true);
+    f.detectChanges();
+    expect((f.nativeElement as HTMLElement).querySelector('.texto')).toBeNull();
+  });
+
+  it('animar=false: la revelada no se voltea de nuevo', () => {
+    const f = TestBed.createComponent(Casilla);
+    f.componentRef.setInput('casilla', { numero: 1, revelada: true, texto: 'TAMALES', puntos: 30 });
+    f.componentRef.setInput('animar', false);
+    f.detectChanges();
+    expect((f.nativeElement as HTMLElement).querySelector('.volteo')).toBeNull();
   });
 });

@@ -46,6 +46,6 @@ test('E2E_NAV_06_todas_reveladas_a_revela_las_6_con_2_x_banco_completo_y_sin_rob
   await expect(tablero.page.getByText('¡LOS TAMALEROS SE LLEVAN 80!')).toBeVisible();
   expect(tablero.comun.a.puntos).toBe(80);
   expect(tablero.comun.b.puntos).toBe(0);
-  await expect(tablero.page.locator('.marcador .equipo.a .cifra')).toHaveText('80');
-  await expect(tablero.page.locator('.marcador .equipo.b .cifra')).toHaveText('0');
+  await expect(tablero.page.locator('app-fin-ronda-tablero app-marcador.equipo-A .puntos')).toHaveText('80');
+  await expect(tablero.page.locator('app-fin-ronda-tablero app-marcador.equipo-B .puntos')).toHaveText('0');
 });
