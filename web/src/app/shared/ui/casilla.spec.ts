@@ -64,6 +64,15 @@ describe('Casilla', () => {
     expect((f.nativeElement as HTMLElement).querySelector('.texto')).toBeNull();
   });
 
+  it('faltante: se voltea al aparecer (la rejilla del fin de ronda no anima las reveladas, pero sí lo que el staff muestra)', () => {
+    const f = TestBed.createComponent(Casilla);
+    f.componentRef.setInput('casilla', { numero: 6, revelada: false, texto: 'ROMERITOS', puntos: 0 });
+    f.componentRef.setInput('faltante', true);
+    f.componentRef.setInput('animar', false);
+    f.detectChanges();
+    expect((f.nativeElement as HTMLElement).querySelector('.volteo.faltante')).not.toBeNull();
+  });
+
   it('animar=false: la revelada no se voltea de nuevo', () => {
     const f = TestBed.createComponent(Casilla);
     f.componentRef.setInput('casilla', { numero: 1, revelada: true, texto: 'TAMALES', puntos: 30 });

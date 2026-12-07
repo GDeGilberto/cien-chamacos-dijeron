@@ -6,7 +6,7 @@ namespace CienChamacos.Pruebas.Falsos;
 public sealed class ProyectorFalso : IProyector
 {
     public VistaTablero Tablero(EstadoPartida estado, DateTimeOffset ahora) =>
-        new(Comun(estado), Pregunta(estado), Casillas(estado, todo: false), null);
+        new(Comun(estado), Pregunta(estado), Casillas(estado, todo: false), null, null);
 
     public VistaStaff Staff(EstadoPartida estado, DateTimeOffset ahora) =>
         Construir<VistaStaff>(Comun(estado), Pregunta(estado), Casillas(estado, todo: true), new[] { "MarcarX", "Revelar" }, false, null, null);

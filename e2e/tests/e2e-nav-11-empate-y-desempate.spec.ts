@@ -17,13 +17,13 @@ async function llegarAlDesempate(juego: import('../support/fixtures').Juego) {
   expect(juego.pregunta.id).toBe('P06');
   await ganarRonda(juego, 'A');
   expect([staff.comun.a.puntos, staff.comun.b.puntos]).toEqual([100, 0]);
-  await staff.tocar('SIGUIENTE');
+  await juego.siguienteRonda();
   await staff.esperarFase('CaraACara');
   await juego.verificar();
   expect(juego.pregunta.id).toBe('P07');
   await ganarRonda(juego, 'B');
   expect([staff.comun.a.puntos, staff.comun.b.puntos]).toEqual([100, 100]);
-  await staff.tocar('SIGUIENTE');
+  await juego.siguienteRonda();
   await staff.esperarFase('Desempate');
   await juego.verificar();
 }

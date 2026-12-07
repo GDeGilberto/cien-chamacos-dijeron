@@ -7,6 +7,7 @@ import {
   Equipo,
   EquipoVista,
   Fase,
+  FalloVista,
   IntentoVista,
   PayloadsComando,
   PreguntaLibreVista,
@@ -15,6 +16,7 @@ import {
   RondaVista,
   SobreComando,
   TipoComando,
+  TipoFallo,
   TipoPausa,
   TipoReloj,
   VistaComun,
@@ -36,10 +38,11 @@ const PREGUNTA = { categoria: true, texto: true } satisfies Record<keyof Pregunt
 const CASILLA = { numero: true, revelada: true, texto: true, puntos: true } satisfies Record<keyof CasillaVista, true>;
 const INTENTO = { equipo: true, jugador: true, noEsta: true, numero: true, texto: true, puntos: true } satisfies Record<keyof IntentoVista, true>;
 const LIBRE = { id: true, categoria: true, texto: true } satisfies Record<keyof PreguntaLibreVista, true>;
-const TABLERO = { comun: true, pregunta: true, casillas: true, aviso: true } satisfies Record<keyof VistaTablero, true>;
+const FALLO = { id: true, tipo: true, equipo: true } satisfies Record<keyof FalloVista, true>;
+const TABLERO = { comun: true, pregunta: true, casillas: true, aviso: true, fallo: true } satisfies Record<keyof VistaTablero, true>;
 const STAFF = {
   comun: true, pregunta: true, casillas: true, comandosPermitidos: true, puedeDeshacer: true, ultimaAccion: true,
-  aviso: true, preguntasLibres: true, beneficiario: true,
+  aviso: true, preguntasLibres: true, beneficiario: true, restantesPorMostrar: true,
 } satisfies Record<keyof VistaStaff, true>;
 const PRESENTADOR = { comun: true, pregunta: true, casillas: true, guion: true, siguiente: true } satisfies Record<keyof VistaPresentador, true>;
 const SOBRE_COMANDO = { tipo: true, commandId: true, turnoId: true, payload: true } satisfies Record<keyof SobreComando, true>;
@@ -51,6 +54,7 @@ const FASES = {
 } satisfies Record<Fase, true>;
 const EQUIPOS = { A: true, B: true } satisfies Record<Equipo, true>;
 const PAUSAS = { Operativa: true, Sistema: true, Recuperada: true } satisfies Record<TipoPausa, true>;
+const FALLOS = { CaraACara: true, Turno: true, Robo: true } satisfies Record<TipoFallo, true>;
 const RELOJES = { CaraACara: true, Turno: true, Robo: true } satisfies Record<TipoReloj, true>;
 const RECHAZOS = {
   NoPermitido: true, EstadoInvalido: true, TurnoObsoleto: true, DatosInvalidos: true, PreguntasInsuficientes: true,
@@ -62,7 +66,7 @@ const PAYLOADS = {
   EmpezarPartida: [], SiguienteRonda: [], TerminarPartida: [], CambiarModoManual: ['activo'], MarcarPrimero: ['equipo'],
   OtraVez: [], ResponderCara: ['numero'], RepetidaCara: [], AsignarControl: ['equipo'], ElegirPregunta: ['preguntaId'],
   LanzarMoneda: [], YaRepeti: [], Revelar: ['numero'], MarcarX: [], MarcarRepetida: [], DarMasTiempo: [],
-  ResponderRobo: ['numero'], RepetidaRobo: [], ConfirmarReparto: ['equipo'],
+  ResponderRobo: ['numero'], RepetidaRobo: [], ConfirmarReparto: ['equipo'], RevelarRestante: ['numero'], RevelarRestantes: [],
   AjustarMarcador: ['equipo', 'puntos', 'motivo'], Pausar: [], Reanudar: [], Deshacer: [], RelojVencido: ['timerId', 'generacion'],
 } satisfies { [T in TipoComando]: (keyof PayloadsComando[T])[] };
 
@@ -95,12 +99,16 @@ describe('Contrato contra el golden de C#', () => {
     revisarComun(tablero.comun);
     expect(claves(tablero.pregunta)).toEqual(de(PREGUNTA));
     tablero.casillas.forEach((c) => expect(claves(c)).toEqual(de(CASILLA)));
+    expect(claves(tablero.fallo)).toEqual(de(FALLO));
+    expect(enUnion(tablero.fallo.tipo, FALLOS)).toBe(true);
+    expect(enUnion(tablero.fallo.equipo, EQUIPOS)).toBe(true);
   });
 
   it('VistaStaff tiene los mismos campos y comandosPermitidos está en TipoComando', () => {
     expect(claves(staff)).toEqual(de(STAFF));
     revisarComun(staff.comun);
     staff.preguntasLibres.forEach((p) => expect(claves(p)).toEqual(de(LIBRE)));
+    expect(staff.restantesPorMostrar.every((n) => typeof n === 'number')).toBe(true);
     for (const t of staff.comandosPermitidos) expect(enUnion(t, PAYLOADS), t).toBe(true);
   });
 

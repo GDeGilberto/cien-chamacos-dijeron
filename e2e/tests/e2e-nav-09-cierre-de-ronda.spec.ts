@@ -1,7 +1,7 @@
 import { expect, test } from '../support/fixtures';
 import { HubEnPagina, nuevoCommandId } from '../support/hub';
 
-test('E2E_NAV_09_cierre_de_ronda_las_restantes_llegan_solas_con_0_corregir_el_reparto_y_ajustar_el_marcador', async ({ juego }) => {
+test('E2E_NAV_09_cierre_de_ronda_el_staff_muestra_las_restantes_con_0_corregir_el_reparto_y_ajustar_el_marcador', async ({ juego }) => {
   await juego.prepararPartida();
   await juego.empezar();
   const { staff, tablero } = juego;
@@ -30,10 +30,43 @@ test('E2E_NAV_09_cierre_de_ronda_las_restantes_llegan_solas_con_0_corregir_el_re
   await expect(staff.page.getByText('Reparto hecho: Los Tamaleros se lleva 46.')).toBeVisible();
   await expect(tablero.page.getByText('¡LOS TAMALEROS SE LLEVAN 46!')).toBeVisible();
 
-  // Las restantes llegaron solas, sin comando, y valen 0 (R-BAN-03). No existe RevelarRestantes.
-  expect(staff.comandos).not.toContain('RevelarRestantes');
+  // Las restantes NO llegan solas (R-BAN-03, D-38): el staff las muestra y SIGUIENTE espera a que estén todas.
+  const faltan = sinRevelar.map((r) => r.numero);
+  expect(staff.estado.restantesPorMostrar).toEqual(faltan);
+  expect(staff.comandos).toEqual(expect.arrayContaining(['RevelarRestante', 'RevelarRestantes']));
+  expect(staff.comandos).not.toContain('SiguienteRonda');
+  await expect(staff.boton('SIGUIENTE')).toBeDisabled();
+  expect(casillasTablero().every((c) => c.texto === null && c.puntos === null)).toBe(true);
+  await tablero.verificarSinFuga(sinRevelar.map((r) => r.texto));
+  const fin = tablero.page.locator('app-fin-ronda-tablero');
+  await expect(fin.locator('app-casilla.faltante')).toHaveCount(0);
+  await expect(fin.locator('.faltante-etiqueta')).toHaveCount(0);
+
+  // MOSTRAR una por una: solo esa aparece en el tablero, con NO SALIÓ y 0 puntos; el resto sigue oculto.
+  const primera = sinRevelar[0];
+  await staff.tocar(new RegExp(`^MOSTRAR ${primera.numero}\\. `));
+  await expect.poll(() => staff.estado.restantesPorMostrar).toEqual(faltan.slice(1));
+  await expect.poll(() => tablero.contiene(primera.texto), { message: `el tablero ya muestra ${primera.texto}` }).toBe(true);
+  await tablero.verificarSinFuga(sinRevelar.slice(1).map((r) => r.texto));
+  await expect(fin.locator('app-casilla.faltante')).toHaveCount(1);
+  await expect(fin.locator('.faltante-etiqueta')).toHaveText(['NO SALIÓ']);
+  expect(casillasTablero().filter((c) => c.texto !== null).map((c) => [c.numero, c.puntos])).toEqual([[primera.numero, 0]]);
+  expect(staff.comandos).not.toContain('SiguienteRonda'); // todavía faltan
+  await expect(staff.boton('SIGUIENTE')).toBeDisabled();
+  expect([staff.comun.a.puntos, staff.comun.b.puntos]).toEqual([46, 0]); // mostrar no cambia marcador ni banco
+  expect(staff.comun.banco).toBe(46);
+
+  // MOSTRAR TODAS: llegan las demás y se habilita SIGUIENTE.
+  await staff.tocar('MOSTRAR TODAS');
+  await expect.poll(() => staff.estado.restantesPorMostrar).toEqual([]);
   for (const r of sinRevelar) await expect.poll(() => tablero.contiene(r.texto), { message: `el tablero ya muestra ${r.texto}` }).toBe(true);
   expect(casillasTablero().every((c) => c.texto !== null && c.puntos === 0)).toBe(true);
+  expect(staff.comandos).toContain('SiguienteRonda');
+  expect(staff.comandos).not.toContain('RevelarRestantes');
+  await expect(staff.boton('SIGUIENTE')).toBeEnabled();
+  expect([staff.comun.a.puntos, staff.comun.b.puntos]).toEqual([46, 0]);
+  expect(staff.comun.banco).toBe(46);
+  await juego.verificar();
 
   // Corregir el reparto: se lo dan a Las Pozoleras (el monto no cambia, D-13/D-36). Dos toques y sin UI optimista.
   await staff.tocarLocal(/^CORREGIR: DAR A POZOLERAS/);
@@ -46,8 +79,7 @@ test('E2E_NAV_09_cierre_de_ronda_las_restantes_llegan_solas_con_0_corregir_el_re
   expect(staff.comun.banco).toBe(46); // el banco se conserva para poder corregir otra vez
   expect(staff.vigia.ultima?.payload.beneficiario).toBe('B');
   await expect(tablero.page.getByText('¡LAS POZOLERAS SE LLEVAN 46!')).toBeVisible();
-  // Fin de ronda con el tablero completo: 2 reveladas normales y el resto como faltantes ("NO SALIÓ"), sin chips.
-  const fin = tablero.page.locator('app-fin-ronda-tablero');
+  // Fin de ronda con el tablero completo: 2 reveladas normales y el resto como faltantes ("NO SALIÓ", ya mostradas), sin chips.
   await expect(fin.locator('app-casilla')).toHaveCount(p.respuestas.length);
   await expect(fin.locator('app-casilla.revelada')).toHaveCount(2);
   await expect(fin.locator('app-casilla.faltante')).toHaveCount(sinRevelar.length);
@@ -92,4 +124,7 @@ test('E2E_NAV_09_cierre_de_ronda_las_restantes_llegan_solas_con_0_corregir_el_re
   await expect.poll(() => staff.comun.pausa, { timeout: 30_000 }).toBe('Recuperada');
   expect(staff.comun.b.puntos).toBe(56);
   expect(staff.comun.a.puntos).toBe(0);
+  // Lo que el staff ya mostró también se recupera desde el log: sigue en el tablero y no queda nada por mostrar.
+  expect(staff.estado.restantesPorMostrar).toEqual([]);
+  await expect.poll(() => tablero.vigia.estado.casillas.filter((c) => !c.revelada).every((c) => c.texto !== null && c.puntos === 0)).toBe(true);
 });

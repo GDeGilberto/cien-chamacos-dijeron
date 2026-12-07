@@ -79,9 +79,15 @@ public sealed record RepetidaRobo : Comando;
 
 // ---------- Banco y marcador (R-BAN-*) ----------
 
-/// <summary>Corrige el reparto que ya hizo el servidor (R-BAN-02, D-13): el banco pasa al equipo indicado.
+/// <summary>Corrige el reparto que ya hizo el servidor (R-BAN-02, D-36): el banco pasa al equipo indicado.
 /// Solo en el fin de ronda y solo si es distinto del beneficiario actual; sin equipo se rechaza.</summary>
 public sealed record ConfirmarReparto(Equipo? Equipo = null) : Comando;
+
+/// <summary>Muestra en el tablero una de las respuestas que faltaron, con 0 puntos, en el fin de ronda (R-BAN-03, D-38).</summary>
+public sealed record RevelarRestante(int Numero) : Comando;
+
+/// <summary>Muestra de una vez todas las respuestas que faltaron en el fin de ronda (R-BAN-03, D-38).</summary>
+public sealed record RevelarRestantes : Comando;
 
 /// <summary>Ajuste de marcador con motivo, solo en el fin de ronda (R-BAN-04).</summary>
 public sealed record AjustarMarcador(Equipo Equipo, int Puntos, string Motivo) : Comando;

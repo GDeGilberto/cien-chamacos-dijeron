@@ -43,6 +43,11 @@ public sealed partial class Motor
             return Invalido("Primero hay que empezar o cerrar la ronda.");
         }
 
+        if (e.RestantesPorMostrar > 0)
+        {
+            return Invalido("Faltan respuestas por mostrar en el tablero.");
+        }
+
         if (e.Ronda < e.PreguntasDeRonda.Count)
         {
             s.Emitir(new RondaAbierta { En = s.Ahora, Ronda = e.Ronda + 1, PreguntaId = e.PreguntasDeRonda[e.Ronda] });
@@ -152,6 +157,66 @@ public sealed partial class Motor
 
         s.Emitir(new RepartoCorregido { En = s.Ahora, De = actual, A = nuevo, Puntos = e.Banco });
         return null;
+    }
+
+    /// <summary>R-BAN-03, D-38: el staff muestra una respuesta que faltó (vale 0). No es una acción deshacible: el
+    /// Deshacer sigue valiendo para el cierre de la ronda y, al deshacerlo, vuelven a ocultarse.</summary>
+    private static Rechazo? MostrarRestante(Salida s, int numero)
+    {
+        var e = s.Estado;
+        if (e.Fase != Fase.FinRonda)
+        {
+            return Invalido("Las respuestas que faltaron se muestran en el fin de ronda.");
+        }
+
+        if (BuscarRespuesta(e, numero) is null)
+        {
+            return DatosMal($"La respuesta {numero} no existe.");
+        }
+
+        if (e.Reveladas.Contains(numero) || e.RestantesMostradas.Contains(numero))
+        {
+            return DatosMal($"La respuesta {numero} ya está en el tablero.");
+        }
+
+        s.Emitir(new RestanteRevelada { En = s.Ahora, Numero = numero });
+        return null;
+    }
+
+    /// <summary>R-BAN-03, D-38: muestra todas las que faltan, en orden. Sin ninguna pendiente → <see cref="CodigoRechazo.EstadoInvalido"/>.</summary>
+    private static Rechazo? MostrarRestantes(Salida s)
+    {
+        var e = s.Estado;
+        if (e.Fase != Fase.FinRonda)
+        {
+            return Invalido("Las respuestas que faltaron se muestran en el fin de ronda.");
+        }
+
+        var pendientes = Pendientes(e);
+        if (pendientes.Count == 0)
+        {
+            return Invalido("No falta ninguna respuesta por mostrar.");
+        }
+
+        foreach (var numero in pendientes)
+        {
+            s.Emitir(new RestanteRevelada { En = s.Ahora, Numero = numero });
+        }
+
+        return null;
+    }
+
+    /// <summary>Números de las respuestas que ni salieron ni se han mostrado, en orden (D-38).</summary>
+    public static IReadOnlyList<int> Pendientes(EstadoPartida e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        return e.Fase != Fase.FinRonda
+            ? []
+            : (e.Pregunta?.Respuestas ?? [])
+                .Select(r => r.Numero)
+                .Where(n => !e.Reveladas.Contains(n) && !e.RestantesMostradas.Contains(n))
+                .Order()
+                .ToList();
     }
 
     /// <summary>R-BAN-04, D-15: solo en el fin de ronda, ya repartido (o en modo manual, R-GEN-04); motivo obligatorio.</summary>

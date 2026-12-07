@@ -27,7 +27,7 @@ async function llegarAAgotadas(juego: Juego) {
     expect(juego.pregunta.id).toBe(reemplazo);
     expect(staff.comun.fase).toBe('CaraACara');
     await ganarRonda(juego, para);
-    await staff.tocar('SIGUIENTE');
+    await juego.siguienteRonda();
     await staff.esperarFase('CaraACara');
     await juego.verificar();
   }
@@ -74,7 +74,7 @@ test.describe('E2E-NAV-19 Preguntas agotadas (R-PRG-03)', () => {
     expect(total).toBe(95);
     await ganarRonda(juego, 'A');
     expect([staff.comun.a.puntos, staff.comun.b.puntos]).toEqual([97 + 95, 95]);
-    await staff.tocar('SIGUIENTE');
+    await juego.siguienteRonda();
     await staff.esperarFase('Terminada');
     await juego.sincronizar();
     expect(staff.comun.ganador).toBe('A');

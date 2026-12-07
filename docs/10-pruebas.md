@@ -66,7 +66,7 @@ Usan la [partida de ejemplo](03-reglas-del-juego.md#3-partida-de-ejemplo): Los T
 | E2E-NAV-06 | **Todas reveladas:** A revela las 6 con 2 X | R-CTL-08, R-BAN-01, R-BAN-02 | Banco 100; el servidor reparte solo: marcador 100 – 0 sin confirmar; no hay robo |
 | E2E-NAV-07 | **Robo acertado:** banco 70, 3.ª X, B dice POZOLE | R-CTL-07, R-ROB-01, R-ROB-04 | Tablero "¡ROBO!" con R10; banco 82 repartido solo a B |
 | E2E-NAV-08 | **Robo fallado con reloj vencido:** vence el R10, el staff marca "Falló" | R-ROB-02, R-ROB-05 | Aviso al staff sin decisión automática; banco 70 repartido solo a A |
-| E2E-NAV-09 | **Corregir y ajustar:** corregir el reparto automático (dos toques) y ajustar el marcador | R-BAN-02 a 04 | Las restantes llegan solas con 0 y no suman; corregir mueve el banco al otro equipo; el ajuste exige motivo y queda en el log |
+| E2E-NAV-09 | **Restantes, corregir y ajustar:** el staff muestra lo que faltó (una por una y todas), corregir el reparto (dos toques) y ajustar el marcador | R-BAN-02 a 04 | Las restantes no llegan solas y SIGUIENTE espera; al mostrarlas llegan con 0 y no suman; corregir mueve el banco al otro equipo; el ajuste exige motivo y queda en el log |
 | E2E-NAV-10 | **Partida de 4 rondas:** multiplicadores ×1, ×1, ×2, ×3 y ganador | R-GEN-01, R-FIN-01 | Marcador final correcto en las tres pantallas; pantalla de ganador |
 | E2E-NAV-11 | **Empate y desempate:** 200 – 200, desempate y, si llega al tope, sorteo | R-DES-01 a 03 | El desempate no cambia el marcador; gana quien gana el duelo o la moneda |
 | E2E-NAV-12 | **Deshacer:** deshacer la 3.ª X con el R10 corriendo; intentar deshacer tras vencer un reloj | R-DSH-01 a 04 | Vuelve a 2 X sin robo; aviso de 3 s en las tres pantallas; tras un reloj vencido se rechaza |

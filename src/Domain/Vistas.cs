@@ -46,15 +46,23 @@ public sealed record VistaComun(
     long AhoraEpochMs,
     IReadOnlyList<IntentoVista> Intentos);
 
-/// <summary>Proyector. La pregunta solo aparece cuando ya se leyó (después de MarcarPrimero).</summary>
+/// <summary>Último fallo para animar la X en el tablero (D-39). <see cref="Id"/> crece con cada fallo: la pantalla
+/// anima solo los ids que no había visto, así no se repite al reconectar. <see cref="Equipo"/> es el equipo que falló.</summary>
+public sealed record FalloVista(long Id, TipoFallo Tipo, Equipo Equipo);
+
+/// <summary>Proyector. La pregunta solo aparece cuando ya se leyó (después de MarcarPrimero).
+/// <see cref="Fallo"/>: el último fallo de la partida, null mientras no haya o al abrir una ronda (D-39).
+/// En FinRonda, las casillas que faltaron llegan con texto y 0 puntos solo cuando el staff las mostró (D-38).</summary>
 public sealed record VistaTablero(
     VistaComun Comun,
     PreguntaVista? Pregunta,
     IReadOnlyList<CasillaVista> Casillas,
-    string? Aviso);
+    string? Aviso,
+    FalloVista? Fallo);
 
 /// <summary>Celular del staff: ve todo y sabe qué puede tocar. <see cref="Beneficiario"/>: a quién repartió el servidor
-/// el banco al cerrar la ronda (null fuera de FinRonda), para mostrarlo y ofrecer la corrección (R-BAN-02).</summary>
+/// el banco al cerrar la ronda (null fuera de FinRonda), para mostrarlo y ofrecer la corrección (R-BAN-02).
+/// <see cref="RestantesPorMostrar"/>: en FinRonda, números de las respuestas que faltaron y el tablero aún no muestra (D-38); vacío en las demás fases.</summary>
 public sealed record VistaStaff(
     VistaComun Comun,
     PreguntaVista? Pregunta,
@@ -64,7 +72,8 @@ public sealed record VistaStaff(
     string? UltimaAccion,
     string? Aviso,
     IReadOnlyList<PreguntaLibreVista> PreguntasLibres,
-    Equipo? Beneficiario);
+    Equipo? Beneficiario,
+    IReadOnlyList<int> RestantesPorMostrar);
 
 /// <summary>Celular del presentador: solo lectura con guion (en Navidad no manda comandos).</summary>
 public sealed record VistaPresentador(

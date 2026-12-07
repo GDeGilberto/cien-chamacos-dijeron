@@ -20,7 +20,7 @@ export type VarianteCasilla = 'tablero' | 'compacta' | 'cara' | 'celular' | 'lis
   },
   template: `
     @if (mostrarTexto()) {
-      <div class="cara" [class.volteo]="animar() && (casilla().revelada || valeCero())" [class.faltante]="esFaltante()">
+      <div class="cara" [class.volteo]="(animar() && (casilla().revelada || valeCero())) || esFaltante()" [class.faltante]="esFaltante()">
         <span class="numero">{{ casilla().numero }}</span>
         <span class="texto">{{ casilla().texto }}</span>
         @if (valeCero()) {

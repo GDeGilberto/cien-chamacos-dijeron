@@ -74,4 +74,38 @@ describe('FinRondaStaff (P-STF-12, R-BAN-02)', () => {
       sim.cerrar();
     }
   });
+
+  it('lista lo que faltó con MOSTRAR por casilla; SIGUIENTE espera a que estén todas (R-BAN-03, D-38)', async () => {
+    const { f, el, sim, vista } = await enFinDeRonda();
+    try {
+      const siguiente = () => botones(el).find((b) => textoDe(b) === t.siguiente)!;
+      const mostrar = () => botones(el).filter((b) => b.querySelector('button')?.getAttribute('aria-label')?.startsWith('MOSTRAR '));
+      const faltantes = vista().restantesPorMostrar.length;
+      expect(faltantes).toBeGreaterThan(1);
+      expect(el.querySelector('app-fin-ronda-staff')!.textContent).toContain(t.loQueFalto);
+      expect(mostrar().length).toBe(faltantes);
+      expect(siguiente().querySelector('button')!.disabled).toBe(true);
+      expect(el.querySelector('app-fin-ronda-staff')!.textContent).toContain(t.muestraParaSeguir);
+
+      tocar(mostrar()[0]);
+      await vi.waitFor(() => {
+        f.detectChanges();
+        expect(vista().restantesPorMostrar.length).toBe(faltantes - 1);
+      });
+      expect(mostrar().length).toBe(faltantes - 1);
+      expect(el.querySelector('app-fin-ronda-staff')!.textContent).toContain(t.enElTablero);
+      expect(siguiente().querySelector('button')!.disabled).toBe(true);
+
+      tocar(botones(el).find((b) => textoDe(b) === t.mostrarTodas)!);
+      await vi.waitFor(() => {
+        f.detectChanges();
+        expect(vista().restantesPorMostrar).toEqual([]);
+      });
+      expect(mostrar().length).toBe(0);
+      expect(botones(el).some((b) => textoDe(b) === t.mostrarTodas)).toBe(false);
+      expect(siguiente().querySelector('button')!.disabled).toBe(false);
+    } finally {
+      sim.cerrar();
+    }
+  });
 });

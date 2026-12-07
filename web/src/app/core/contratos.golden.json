@@ -66,7 +66,12 @@
           "puntos": 16
         }
       ],
-      "aviso": "\u00A1Otra vez!"
+      "aviso": "\u00A1Otra vez!",
+      "fallo": {
+        "id": 3,
+        "tipo": "CaraACara",
+        "equipo": "B"
+      }
     },
     "staff": {
       "comun": {
@@ -148,7 +153,10 @@
           "texto": "Nombra algo que se regala en Navidad"
         }
       ],
-      "beneficiario": "B"
+      "beneficiario": "B",
+      "restantesPorMostrar": [
+        2
+      ]
     },
     "presentador": {
       "comun": {
@@ -336,6 +344,20 @@
       "payload": {
         "equipo": "B"
       }
+    },
+    {
+      "tipo": "RevelarRestante",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {
+        "numero": 2
+      }
+    },
+    {
+      "tipo": "RevelarRestantes",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {}
     },
     {
       "tipo": "AjustarMarcador",

@@ -24,7 +24,7 @@ public sealed partial class Motor
     /// <summary>El turnoId sube cuando cambia quién responde o la fase; no con relojes ni ajustes (ADR 0010, D-23).</summary>
     private static bool CambiaTurno(EventoJuego evento) => evento is not (
         AccionRegistrada or RelojIniciado or RelojCancelado or TiempoVencido or MasTiempoDado
-        or YaRepetiMarcado or RepetidaAnotada or MarcadorAjustado
+        or YaRepetiMarcado or RepetidaAnotada or MarcadorAjustado or RestanteRevelada
         or ModoManualCambiado or MonedaLanzada or ParejaRotada or TopeAlcanzado);
 
     private static bool EsDeReloj(EventoJuego evento) => evento is RelojIniciado or RelojCancelado;
@@ -57,7 +57,7 @@ public sealed partial class Motor
             PreguntaMostrada = true,
         },
         OtraVezPedida => Cara(e, c => c with { Paso = PasoCara.EsperandoBoton, Primero = null, Intentos = [] }),
-        RespuestaCara x => RespuestaEnCara(e, x),
+        RespuestaCara x => ConFallo(RespuestaEnCara(e, x), x.Numero is null, TipoFallo.CaraACara, x.Equipo),
         ParejaRotada => e with { SiguienteCara = Avanzar(Avanzar(e.SiguienteCara, Equipo.A), Equipo.B) },
         CicloFallido => Cara(e, c => new CaraACaraEstado(PasoCara.EsperandoBoton, null, [], c.Ciclo + 1)),
         TopeAlcanzado => e with { Topes = e.Topes + 1 },
@@ -67,15 +67,17 @@ public sealed partial class Motor
         RepetidaAnotada => e, // el aviso lo limpia el RelojIniciado que sigue; en el robo se conserva (R-ROB-03)
         YaRepetiMarcado => e with { PasoControl = PasoControl.Respondiendo },
         RespuestaRevelada x => SiguienteTurno(Revelar(e, x.Numero, x.Puntos)),
-        XMarcada => SiguienteTurno(e with { Xs = e.Xs + 1 }),
+        XMarcada => ConFallo(SiguienteTurno(e with { Xs = e.Xs + 1 }), true, TipoFallo.Turno, e.EnControl ?? Equipo.A),
         RoboIniciado => e with { Fase = Fase.Robo, PasoControl = null, AvisoPendiente = false, MasTiempoUsado = false },
-        RoboRespondido x => x.Numero is int n ? Revelar(e, n, x.Puntos) : e,
+        RoboRespondido x => x.Numero is int n
+            ? Revelar(e, n, x.Puntos)
+            : ConFallo(e, true, TipoFallo.Robo, (e.EnControl ?? Equipo.A).Rival()),
+        RestanteRevelada x => e with { RestantesMostradas = e.RestantesMostradas.Add(x.Numero) }, // no borra el deshacer (D-38)
         RondaCerrada x => e with // el servidor reparte solo; no borra el deshacer (R-DSH-02)
         {
             Fase = Fase.FinRonda,
             Beneficiario = x.Beneficiario,
             Marcador = e.Marcador.Sumar(x.Beneficiario, x.Puntos),
-            RestantesReveladas = true,
             PasoControl = null,
             AvisoPendiente = false,
         },
@@ -156,11 +158,16 @@ public sealed partial class Motor
         EnControl = null,
         PasoControl = null,
         Beneficiario = null,
-        RestantesReveladas = false,
+        RestantesMostradas = [],
+        UltimoFallo = null,
     };
 
     private static EstadoPartida Fin(EstadoPartida e, Fase fase) =>
         SinDeshacer(e) with { Fase = fase, Reloj = null, AvisoPendiente = false, PasoControl = null };
+
+    /// <summary>D-39: cada respuesta fallada sube el contador y deja su id para que el tablero anime la X una sola vez.</summary>
+    private static EstadoPartida ConFallo(EstadoPartida e, bool fallo, TipoFallo tipo, Equipo equipo) =>
+        fallo ? e with { Fallos = e.Fallos + 1, UltimoFallo = new FalloReciente(e.Fallos + 1, tipo, equipo) } : e;
 
     private static EstadoPartida SinDeshacer(EstadoPartida e) => e with { AntesDeUltimaAccion = null, UltimaAccion = null };
 
@@ -227,7 +234,7 @@ public sealed partial class Motor
     }
 
     /// <summary>R-DSH-01, D-10: vuelve al estado anterior; si tenía un reloj corriendo, queda en su aviso, sin reloj.
-    /// Se conservan el modo manual y la generación de relojes (D-30).</summary>
+    /// Se conservan el modo manual, la generación de relojes (D-30) y el contador de fallos (D-39).</summary>
     private static EstadoPartida Restaurar(EstadoPartida e)
     {
         var antes = e.AntesDeUltimaAccion
@@ -238,6 +245,8 @@ public sealed partial class Motor
             Reloj = null,
             AvisoPendiente = !e.ModoManual && (antes.AvisoPendiente || antes.Reloj is not null), // en modo manual no hay avisos (R-GEN-04)
             GeneracionReloj = e.GeneracionReloj,
+            Fallos = e.Fallos,
+            UltimoFallo = e.UltimoFallo, // el id no se reutiliza: tras deshacer una X, la siguiente tiene otro id (D-39)
             ModoManual = e.ModoManual,
             Pausa = null,
             AntesDeUltimaAccion = null,

@@ -8,7 +8,7 @@ public class DesempateTests
         var j = Juego.EmpateEn200();
         Assert.Equal(new Marcador(200, 200), j.Estado.Marcador);
 
-        j.Y(C.Siguiente());
+        j.Siguiente();
 
         var e = j.Estado;
         Assert.Equal(Fase.Desempate, e.Fase);
@@ -20,7 +20,7 @@ public class DesempateTests
     [Fact]
     public void R_DES_02_gana_quien_gana_el_duelo_sin_sumar_puntos()
     {
-        var j = Juego.EmpateEn200().Y(C.Siguiente()).Y(C.Primero(Equipo.A)).Y(C.Cara(3));
+        var j = Juego.EmpateEn200().Siguiente().Y(C.Primero(Equipo.A)).Y(C.Cara(3));
 
         j.Y(C.Cara(2));
 
@@ -36,7 +36,7 @@ public class DesempateTests
     [Fact]
     public void R_DES_02_con_el_atajo_gana_el_primero_sin_que_conteste_el_rival()
     {
-        var j = Juego.EmpateEn200().Y(C.Siguiente()).Y(C.Primero(Equipo.A));
+        var j = Juego.EmpateEn200().Siguiente().Y(C.Primero(Equipo.A));
 
         j.Y(C.Cara(1));
 
@@ -48,7 +48,7 @@ public class DesempateTests
     [Fact]
     public void R_DES_03_tope_en_P7_entra_P8_y_tope_en_P8_es_sorteo()
     {
-        var j = Juego.EmpateEn200().Y(C.Siguiente());
+        var j = Juego.EmpateEn200().Siguiente();
 
         j.LlegaAlTope();
         Assert.Equal(Fase.Desempate, j.Estado.Fase);
@@ -65,7 +65,7 @@ public class DesempateTests
     [Fact]
     public void R_DES_03_la_moneda_decide_con_el_commandId_y_queda_en_el_log()
     {
-        var j = Juego.EmpateEn200().Y(C.Siguiente()).LlegaAlTope().LlegaAlTope();
+        var j = Juego.EmpateEn200().Siguiente().LlegaAlTope().LlegaAlTope();
         var semilla = Guid.Parse("6f1c2c1e-5a8e-4a52-9d7e-0f3b2b7c9a11");
 
         j.Y(C.Moneda(semilla));
@@ -93,7 +93,7 @@ public class DesempateTests
     [Fact]
     public void R_DES_03_lanzar_moneda_fuera_del_sorteo_se_rechaza()
     {
-        Juego.EmpateEn200().Y(C.Siguiente()).Rechazado(C.Moneda(), CodigoRechazo.EstadoInvalido);
+        Juego.EmpateEn200().Siguiente().Rechazado(C.Moneda(), CodigoRechazo.EstadoInvalido);
     }
 }
 
@@ -106,7 +106,7 @@ public class FinTests
             .Y(C.Ajustar(Equipo.A, 40, "ajuste de prueba")).Y(C.Ajustar(Equipo.B, 236, "ajuste de prueba"));
         Assert.Equal(new Marcador(250, 236), j.Estado.Marcador);
 
-        j.Y(C.Siguiente());
+        j.Siguiente();
 
         Assert.Equal(Fase.Terminada, j.Estado.Fase);
         Assert.Equal(Equipo.A, j.Estado.Ganador);
@@ -120,7 +120,7 @@ public class FinTests
     {
         var j = Juego.EmpateEn200();
 
-        j.Y(C.Siguiente());
+        j.Siguiente();
 
         Assert.Equal(Fase.Desempate, j.Estado.Fase);
         Assert.Null(j.Estado.Ganador);
@@ -130,7 +130,7 @@ public class FinTests
     public void R_FIN_02_terminar_a_la_mitad_deja_la_partida_abandonada()
     {
         var j = Juego.EnRonda1().RoboDeB().Y(C.Robo(null)).Y(C.Ajustar(Equipo.B, 40, "ajuste de prueba"))
-            .Y(C.Siguiente()).ControlDeA().Y(C.YaRepeti());
+            .Siguiente().ControlDeA().Y(C.YaRepeti());
         var marcador = j.Estado.Marcador;
         var reloj = j.Estado.Reloj!;
 

@@ -155,17 +155,24 @@ public sealed record RoboRespondido : EventoJuego
     public required int Puntos { get; init; }
 }
 
-/// <summary>Fin de ronda: el servidor reparte el banco al <see cref="Beneficiario"/> y revela las restantes con 0
-/// puntos (R-CTL-08, R-ROB-04, R-ROB-05, R-BAN-02, R-BAN-03). <see cref="Puntos"/> = banco repartido.</summary>
+/// <summary>Fin de ronda: el servidor reparte el banco al <see cref="Beneficiario"/> (R-CTL-08, R-ROB-04, R-ROB-05,
+/// R-BAN-02). Las respuestas que faltaron las muestra el staff después (<see cref="RestanteRevelada"/>, D-38).
+/// <see cref="Puntos"/> = banco repartido.</summary>
 public sealed record RondaCerrada : EventoJuego
 {
     public required Equipo Beneficiario { get; init; }
     public required int Puntos { get; init; }
 }
 
+/// <summary>El staff mostró en el tablero una respuesta que faltó: vale 0 y no toca banco ni marcador (R-BAN-03, D-38).</summary>
+public sealed record RestanteRevelada : EventoJuego
+{
+    public required int Numero { get; init; }
+}
+
 // ---------- Banco ----------
 
-/// <summary>El staff corrigió el reparto: el banco pasa de <see cref="De"/> a <see cref="A"/> (R-BAN-02, D-13).</summary>
+/// <summary>El staff corrigió el reparto: el banco pasa de <see cref="De"/> a <see cref="A"/> (R-BAN-02, D-36).</summary>
 public sealed record RepartoCorregido : EventoJuego
 {
     public required Equipo De { get; init; }

@@ -188,7 +188,7 @@ public class DeshacerTests
     [Fact]
     public void R_DSH_01_no_se_deshace_lo_de_una_ronda_cerrada()
     {
-        var j = Juego.EnRonda1().RondaRapida(Equipo.A).Y(C.Siguiente());
+        var j = Juego.EnRonda1().RondaRapida(Equipo.A).Siguiente();
 
         j.Rechazado(C.Deshacer(), CodigoRechazo.EstadoInvalido);
     }
@@ -214,7 +214,7 @@ public class DeshacerTests
         Assert.Equal(Fase.Robo, e.Fase);
         Assert.Equal(new Marcador(0, 0), e.Marcador);
         Assert.Equal(70, e.Banco);
-        Assert.False(e.RestantesReveladas);
+        Assert.Empty(e.RestantesMostradas);
         Assert.Null(e.Beneficiario);
         Assert.DoesNotContain(4, e.Reveladas);
     }

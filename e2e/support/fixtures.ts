@@ -149,10 +149,39 @@ export class Juego {
       .toBe('ok');
   }
 
+  /**
+   * En FinRonda: el staff muestra lo que faltó (MOSTRAR TODAS, o MOSTRAR si queda una) y espera a que el tablero lo
+   * reciba (R-BAN-03, D-38). Si no faltó ninguna no hace nada.
+   */
+  async mostrarRestantes() {
+    const { staff, tablero } = this;
+    const pendientes = [...(staff.estado.restantesPorMostrar ?? [])];
+    if (!pendientes.length) return;
+    if (pendientes.length > 1) await staff.tocar('MOSTRAR TODAS');
+    else await staff.tocar(new RegExp(`^MOSTRAR ${pendientes[0]}\\. `));
+    await expect.poll(() => staff.estado.restantesPorMostrar?.length).toBe(0);
+    await expect
+      .poll(() => tablero?.vigia.estado.casillas.filter((c) => pendientes.includes(c.numero)).every((c) => c.texto !== null && c.puntos === 0) ?? true, {
+        message: 'el tablero recibe lo que faltó',
+      })
+      .toBe(true);
+    await this.verificar();
+  }
+
+  /** Pasa a la siguiente ronda, al desempate o al final: antes muestra lo que faltó, porque SIGUIENTE espera (D-38). */
+  async siguienteRonda() {
+    await this.mostrarRestantes();
+    await this.staff.tocar('SIGUIENTE');
+  }
+
   /** Lo que el tablero NO debe mostrar ahora: las respuestas de la pregunta actual que siguen sin revelar. */
   ocultas(): string[] {
-    // Al cerrar la ronda el tablero puede mostrar lo no revelado como "vale 0" (R-BAN-03): cada prueba de cierre lo revisa aparte.
-    if (['FinRonda', 'Terminada', 'Abandonada', 'Preparando'].includes(this.staff.comun.fase)) return [];
+    // En FinRonda solo lo que el staff aún no mostró; ya mostradas, llegan como "vale 0" (R-BAN-03, D-38).
+    if (this.staff.comun.fase === 'FinRonda') {
+      const pendientes = this.staff.estado.restantesPorMostrar ?? [];
+      return this.staff.estado.casillas.filter((c) => pendientes.includes(c.numero)).map((c) => c.texto!);
+    }
+    if (['Terminada', 'Abandonada', 'Preparando'].includes(this.staff.comun.fase)) return [];
     return this.staff.estado.casillas.filter((c) => !c.revelada && c.puntos !== 0).map((c) => c.texto!);
   }
 

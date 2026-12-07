@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnDestroy, signal } from '@angular/core';
-import { Equipo, rival } from '../../core/contratos';
+import { CasillaVista, Equipo, rival } from '../../core/contratos';
 import { TEXTOS } from '../../core/textos';
 import { BotonStaff } from '../../shared/ui/boton-staff';
 import { AccionesStaff } from './acciones-staff';
@@ -10,7 +10,8 @@ export const ARMADO_MS = 4000;
 
 /**
  * P-STF-12 Fin de ronda: el servidor ya repartió el banco (R-BAN-02). Muestra a quién se dio y deja corregirlo
- * (dos toques, es reversible) mientras el servidor lo permita; luego SIGUIENTE.
+ * (dos toques, es reversible) mientras el servidor lo permita. Las respuestas que faltaron las muestra el staff en el
+ * tablero, una por una o todas (R-BAN-03, D-38); SIGUIENTE queda deshabilitado hasta que estén todas mostradas.
  */
 @Component({
   selector: 'app-fin-ronda-staff',
@@ -31,6 +32,38 @@ export const ARMADO_MS = 4000;
       <p class="c-cuerpo-grande">{{ c.b.nombre }} <b>{{ c.b.puntos }}</b></p>
     </div>
 
+    <section class="faltantes" [attr.aria-label]="t.loQueFalto">
+      <p class="c-subtitulo">{{ t.loQueFalto }}</p>
+      @for (c of faltantes(); track c.numero) {
+        <div class="fila">
+          <span class="texto c-cuerpo-grande">{{ c.numero }}. {{ c.texto }}</span>
+          @if (porMostrar().includes(c.numero)) {
+            <app-boton-staff
+              tamano="chico"
+              [etiqueta]="t.mostrarRespuesta(c.numero, c.texto ?? '')"
+              [esperando]="a.esperando('RevelarRestante') && enviando() === c.numero"
+              [deshabilitado]="a.deshabilitado('RevelarRestante')"
+              (pulsar)="mostrar(c.numero)"
+              >{{ t.mostrar }}</app-boton-staff
+            >
+          } @else {
+            <span class="listo">{{ t.enElTablero }}</span>
+          }
+        </div>
+      } @empty {
+        <p class="c-cuerpo-grande">{{ t.noFaltoNinguna }}</p>
+      }
+      @if (porMostrar().length > 1) {
+        <app-boton-staff
+          tipo="secundario"
+          [esperando]="a.esperando('RevelarRestantes')"
+          [deshabilitado]="a.deshabilitado('RevelarRestantes')"
+          (pulsar)="a.enviar('RevelarRestantes', {})"
+          >{{ t.mostrarTodas }}</app-boton-staff
+        >
+      }
+    </section>
+
     @if (otro(); as e) {
       @if (a.puede('ConfirmarReparto')) {
         <app-boton-staff
@@ -43,16 +76,17 @@ export const ARMADO_MS = 4000;
       }
     }
     <app-pie-staff>
-      @if (a.puede('SiguienteRonda')) {
-        <app-boton-staff
-          class="crece"
-          tipo="siguiente"
-          [esperando]="a.esperando('SiguienteRonda')"
-          [deshabilitado]="a.deshabilitado('SiguienteRonda')"
-          (pulsar)="a.enviar('SiguienteRonda', {})"
-          >{{ t.siguiente }}</app-boton-staff
-        >
+      @if (porMostrar().length) {
+        <p class="aviso-siguiente">{{ t.muestraParaSeguir }}</p>
       }
+      <app-boton-staff
+        class="crece"
+        tipo="siguiente"
+        [esperando]="a.esperando('SiguienteRonda')"
+        [deshabilitado]="a.deshabilitado('SiguienteRonda')"
+        (pulsar)="a.enviar('SiguienteRonda', {})"
+        >{{ t.siguiente }}</app-boton-staff
+      >
     </app-pie-staff>
   `,
   styles: `
@@ -67,6 +101,11 @@ export const ARMADO_MS = 4000;
     .marcador { display: flex; justify-content: space-between; padding: 12px 14px; border-radius: 14px; background: var(--color-navy-800); }
     b { font: 400 28px/1 var(--fuente-titulo); color: var(--text-accent); }
     .crece { flex: 1; }
+    .faltantes { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--color-navy-800); }
+    .fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .texto { min-width: 0; overflow-wrap: anywhere; }
+    .listo { flex: none; font: 700 14px/1.2 var(--fuente-texto); color: var(--text-accent); }
+    .aviso-siguiente { flex: none; font: 700 14px/1.2 var(--fuente-texto); text-align: center; }
   `,
 })
 export class FinRondaStaff implements OnDestroy {
@@ -79,6 +118,11 @@ export class FinRondaStaff implements OnDestroy {
 
   /** A quién repartió el servidor el banco; lo dice la vista. */
   protected readonly beneficiario = computed<Equipo | null>(() => this.a.vista()?.beneficiario ?? null);
+  /** Respuestas que ni salieron ni se han mostrado en el tablero (el servidor las manda en la vista). */
+  protected readonly porMostrar = computed<number[]>(() => this.a.vista()?.restantesPorMostrar ?? []);
+  /** Todo lo que faltó en la ronda: las no reveladas (el staff ve el texto completo). */
+  protected readonly faltantes = computed<CasillaVista[]>(() => (this.a.vista()?.casillas ?? []).filter((c) => !c.revelada));
+  protected readonly enviando = signal<number | null>(null);
   /** El equipo al que se podría corregir: el otro. */
   protected readonly otro = computed<Equipo | null>(() => {
     const b = this.beneficiario();
@@ -101,6 +145,12 @@ export class FinRondaStaff implements OnDestroy {
     }
     this.desarmar();
     await this.a.enviar('ConfirmarReparto', { equipo });
+  }
+
+  protected async mostrar(numero: number) {
+    this.enviando.set(numero);
+    await this.a.enviar('RevelarRestante', { numero });
+    this.enviando.set(null);
   }
 
   protected nombreCorto(e: Equipo): string {

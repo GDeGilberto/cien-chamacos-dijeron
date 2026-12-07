@@ -106,6 +106,8 @@ public sealed partial class Motor : IMotor
         ResponderRobo c => ContestarRobo(s, c.Numero),
         RepetidaRobo => AnotarRepetidaRobo(s),
         ConfirmarReparto c => Repartir(s, c.Equipo),
+        RevelarRestante c => MostrarRestante(s, c.Numero),
+        RevelarRestantes => MostrarRestantes(s),
         AjustarMarcador c => AjustarPuntos(s, c.Equipo, c.Puntos, c.Motivo),
         Pausar => PonerPausa(s, comando.Rol),
         Reanudar => QuitarPausa(s),

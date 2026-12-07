@@ -23,7 +23,7 @@ Comandos (nombres de `src/Domain/Comandos.cs`). La partida se crea antes por RES
 |---|---|---|
 | `CambiarModoManual(activo)` | Activa o quita el modo manual sin relojes | R-GEN-04 |
 | `EmpezarPartida` | Reserva preguntas y presenta a los equipos | R-PRE-03, R-PRG-02 |
-| `SiguienteRonda` | Abre la siguiente ronda, el desempate o el final (la ronda anterior ya está repartida) | R-GEN-01, R-FIN-01 |
+| `SiguienteRonda` | Abre la siguiente ronda, el desempate o el final (la ronda anterior ya está repartida y con todas las restantes mostradas, D-38) | R-GEN-01, R-FIN-01 |
 | `MarcarPrimero(equipo)` | Qué equipo ganó el botón | R-CAC-01 |
 | `OtraVez` | Repetir el duelo (no se vio quién fue, o reiniciar botones) | R-CAC-02, R-CAC-11 |
 | `ResponderCara(numero?)` | Respuesta en cara a cara o desempate; `null` = "No está" | R-CAC-04 a 08 |
@@ -40,7 +40,8 @@ Comandos (nombres de `src/Domain/Comandos.cs`). La partida se crea antes por RES
 | `ConfirmarReparto(equipo)` | **Corrige** el reparto que ya hizo el servidor: pasa el banco al otro equipo (solo en `FinRonda`; el equipo debe ser distinto del beneficiario actual) | R-BAN-02, D-36 |
 | `AjustarMarcador(equipo, puntos, motivo)` | Corrige el marcador de una ronda ya repartida | R-BAN-04 |
 
-`RevelarRestantes` **desaparece** (D-36): el servidor revela las restantes solo al cerrar la ronda (R-BAN-03).
+| `RevelarRestante(numero)` | El staff muestra en el tablero una respuesta que faltó (vale 0). Solo en `FinRonda` | R-BAN-03, D-38 |
+| `RevelarRestantes` | El staff muestra de una vez todas las que faltan. Solo en `FinRonda`, con al menos una por mostrar | R-BAN-03, D-38 |
 | `LanzarMoneda` | Sorteo del desempate | R-DES-03 |
 | `Pausar`, `Reanudar` | Pausa operativa y salida de cualquier pausa | R-PAU-01 a 05 |
 | `Deshacer` | Revierte la última acción del dueño | R-DSH-01 a 04 |
@@ -125,7 +126,7 @@ Las ❓ del plan quedaron cerradas por D18 (preguntas 8 a 15) y R-CAC-01/02 camb
 |---|---|---|
 | R-BAN-01 | Banco = suma de reveladas × multiplicador. Lo calcula el servidor | Sí |
 | R-BAN-02 | El servidor reparte el banco al cerrar la ronda; el staff solo puede corregir a quién (mientras sea `FinRonda`) | Sí |
-| R-BAN-03 | Al cerrar la ronda el servidor revela las restantes en el tablero y valen 0 | Sí |
+| R-BAN-03 | Al cerrar la ronda el staff muestra las restantes en el tablero (una por una o todas) y valen 0; hasta que estén todas mostradas no se pasa a la siguiente ronda. *Cambia por D-38* | Sí |
 | R-BAN-04 | Ajuste de marcador con motivo, en el log, solo en el fin de ronda (o desde el admin, después de Navidad). *Resuelta por D18, pregunta 13* | Sí |
 
 ### Desempate (R-DES)
@@ -523,11 +524,24 @@ Cada viñeta "Entonces" es una aserción. Lo que no se menciona no cambia.
 
 - `ConfirmarReparto` sin equipo, con el equipo que ya es beneficiario o fuera de `FinRonda` → `EstadoInvalido`. El marcador no baja de 0 (D-15).
 
-### R-BAN-03 · Lo que no salió se revela solo y vale 0
+### R-BAN-03 · Lo que no salió lo muestra el staff y vale 0
 
 - **Dado** `Robo` de B con POZOLE, BOLO/AGUINALDO y ROMERITOS ocultas
 - **Cuando** la ronda se cierra (robo acertado o fallado, o todas reveladas)
-- **Entonces** el tablero muestra las restantes con su texto y 0 puntos; banco y marcador no cambian por ellas. No hay comando para revelarlas.
+- **Entonces** el servidor reparte el banco (R-BAN-02) pero el tablero **no** recibe esas respuestas: siguen ocultas. `VistaStaff.restantesPorMostrar` = `[4, 5, 6]` y `SiguienteRonda` se rechaza con `EstadoInvalido` (no aparece en `comandosPermitidos`).
+
+- **Dado** `FinRonda` con 4, 5 y 6 por mostrar
+- **Cuando** el staff manda `RevelarRestante(5)`
+- **Entonces** el tablero recibe la casilla 5 con su texto y 0 puntos (`revelada: false`) y la anima con el volteo y la etiqueta "NO SALIÓ"; las demás siguen ocultas. Banco y marcador no cambian; el `turnoId` no cambia; el Deshacer del cierre sigue disponible (mostrar no es una acción deshacible).
+
+- **Cuando** el staff manda `RevelarRestantes`
+- **Entonces** se muestran de una vez las que falten (un evento por casilla, en orden). Con todas mostradas, `SiguienteRonda` queda permitido.
+
+- `RevelarRestante` de una respuesta que salió, ya mostrada o inexistente → `DatosInvalidos`. Fuera de `FinRonda` → `EstadoInvalido`. `RevelarRestantes` sin nada por mostrar → `EstadoInvalido`.
+- **Si no faltó ninguna** (por ejemplo, el equipo reveló las 6): no hay nada que mostrar, `restantesPorMostrar` viene vacío y `SiguienteRonda` está habilitado desde el cierre.
+- **Última ronda:** igual. `SiguienteRonda` (que abre el desempate o cierra el juego) también espera a que estén todas mostradas.
+- **Desempate:** no hay banco ni `FinRonda`; no hay restantes que mostrar. **Abandonada:** `TerminarPartida` no exige mostrar nada.
+- **Modo manual:** igual (D-38). **Deshacer** el cierre vuelve a ocultar lo que ya se había mostrado, porque restaura el estado anterior al cierre.
 
 ### R-BAN-04 · Ajuste de marcador
 
@@ -723,7 +737,7 @@ En el desempate, "Control de X" = "X gana la partida" (R-DES-02), y el tope sigu
 | Corregir a quién se dio | `ConfirmarReparto(otro)` | − banco al beneficiario, + mismo banco al otro (no baja de 0) | R-BAN-02 |
 | Corregir el marcador | `AjustarMarcador(eq, pts, motivo)` | + pts al equipo, con motivo en el log | R-BAN-04 |
 
-Al cerrar la ronda las restantes se revelan solas con 0 puntos (R-BAN-03).
+Al cerrar la ronda las restantes siguen ocultas: el staff las muestra con 0 puntos y hasta entonces no hay siguiente ronda (R-BAN-03, D-38).
 
 ### Final
 
@@ -842,13 +856,14 @@ stateDiagram-v2
     Robo --> FinRonda : ResponderRobo No está · R-ROB-05
     Robo --> Control : Deshacer la tercera X · R-DSH-01, R-DSH-03
     state FinRonda {
-        [*] --> Repartida : el servidor reparte y revela las restantes · R-BAN-02, R-BAN-03
+        [*] --> Repartida : el servidor reparte · R-BAN-02
+        Repartida --> Repartida : RevelarRestante, RevelarRestantes · R-BAN-03, D-38
         Repartida --> Repartida : ConfirmarReparto, corrección · R-BAN-02
         Repartida --> Repartida : AjustarMarcador · R-BAN-04
     }
     FinRonda --> Control : Deshacer el cierre, sin corregir ni ajustar · R-DSH-01, R-DSH-02
     FinRonda --> Robo : Deshacer el cierre, sin corregir ni ajustar · R-DSH-01, R-DSH-02
-    FinRonda --> [*] : SiguienteRonda · R-GEN-01
+    FinRonda --> [*] : SiguienteRonda, con todas las restantes mostradas · R-GEN-01, D-38
 ```
 
 ### 6.5 Desempate
@@ -904,7 +919,7 @@ Respuestas a las dudas de la primera versión de este documento. Las tomó el l�
 | D-16 | En el orden del CSV, saltando las ya jugadas en partidas anteriores del mismo servidor. El CSV no trae `revisada`: todo lo que está en el CSV se considera revisado |
 | D-17 | ID `R-GEN-04` (arriba), comando `CambiarModoManual(activo)` |
 | D-18 | Presentador con PIN. Sin admin en Navidad: los PIN están en el `.env` del servidor. Lo demás, en [08-seguridad.md](08-seguridad.md) y [06-contratos.md](06-contratos.md) |
-| D-19 | Se agregan al código: `Fase.PreguntasAgotadas`, `PasoCara.EligeControl` y `PasoCara.Sorteo`, y los comandos `AsignarControl`, `ElegirPregunta`, `LanzarMoneda`, `CambiarModoManual` y `ConfirmarReparto(equipo)` (`RevelarRestantes` se quitó después, D-36) |
+| D-19 | Se agregan al código: `Fase.PreguntasAgotadas`, `PasoCara.EligeControl` y `PasoCara.Sorteo`, y los comandos `AsignarControl`, `ElegirPregunta`, `LanzarMoneda`, `CambiarModoManual` y `ConfirmarReparto(equipo)` (`RevelarRestantes` se quitó en D-36 y volvió, con otro sentido, en D-38) |
 
 ### Decisiones tomadas al implementar el motor (5 dic 2026)
 
@@ -928,8 +943,10 @@ Ambigüedades que el documento no resolvía. Se eligió lo más simple; Gilberto
 | D-33 | La época del dueño (R-GEN-03) no viaja en `Comando`: en Navidad no hay traspaso y la valida Application, igual que el `commandId` repetido. El motor valida rol y `turnoId` |
 | D-34 | Los eventos guardan solo ids de pregunta, no su texto. Al crearse, la partida guarda en la tabla `Partidas` su copia de la configuración y de las preguntas; la reconstrucción usa el log + esa copia, nunca el CSV actual (que pudo editarse). Ver [ADR 0003](adr/0003-log-de-acciones-y-deshacer.md) |
 | D-35 | El `turnoId` es obligatorio en los comandos de juego; sin él → `DatosInvalidos`. Es opcional solo en `Pausar`, `Reanudar`, `TerminarPartida`, `CambiarModoManual` y `RelojVencido`. Orden de validación del motor: rol → partida terminada (`EstadoInvalido`) → `turnoId` → pausa → fase. Un `AjustarMarcador` o una corrección de reparto borran la posibilidad de deshacer. Al deshacer en modo manual no queda aviso de tiempo. El tablero ve "Se deshizo la última acción" sin detalle (puede nombrar una respuesta que vuelve a estar oculta); staff y presentador ven el detalle |
-| D-36 | Reparto automático (observación 9). Al cerrar la ronda (última respuesta revelada, o `ResponderRobo`), el servidor emite `RondaCerrada { beneficiario, puntos }`: suma el banco al beneficiario, deja el banco y el beneficiario guardados y revela las restantes con 0 puntos. No existe `PorConfirmar` ni `RevelarRestantes`. `ConfirmarReparto(equipo)` es una corrección (`RepartoCorregido { de, a, puntos }`) válida solo en `FinRonda` y con un equipo distinto del beneficiario actual; sin equipo se rechaza con `EstadoInvalido`; puede repetirse. Corregir y `AjustarMarcador` borran el deshacer; el cierre automático no. `SiguienteRonda` exige `FinRonda`. Las partidas guardadas antes de este cambio no se migran. Reemplaza a D-13 |
+| D-36 | Reparto automático (observación 9). Al cerrar la ronda (última respuesta revelada, o `ResponderRobo`), el servidor emite `RondaCerrada { beneficiario, puntos }`: suma el banco al beneficiario y deja el banco y el beneficiario guardados (las restantes **ya no** se revelan solas: D-38). No existe `PorConfirmar`. `ConfirmarReparto(equipo)` es una corrección (`RepartoCorregido { de, a, puntos }`) válida solo en `FinRonda` y con un equipo distinto del beneficiario actual; sin equipo se rechaza con `EstadoInvalido`; puede repetirse. Corregir y `AjustarMarcador` borran el deshacer; el cierre automático no. `SiguienteRonda` exige `FinRonda`. Las partidas guardadas antes de este cambio no se migran. Reemplaza a D-13 |
 | D-37 | Modo manual sin "Ya repetí" (observación 3). `PasoControl.EsperaYaRepeti` no existe en modo manual: los turnos nacen en `Respondiendo`; activar el modo, reanudar o deshacer también dejan `Respondiendo`. La pantalla no oculta nada por su cuenta: `YaRepeti` simplemente no sale en `comandosPermitidos` |
+| D-38 | Restantes manuales (6 dic 2026, revierte en parte D-36). El reparto sigue siendo automático, pero las respuestas que faltaron ya no llegan solas al tablero: el staff las muestra con `RevelarRestante(numero)` (una) o `RevelarRestantes` (todas), evento `RestanteRevelada { numero }` (uno por casilla). Valen 0 y no tocan banco ni marcador (R-BAN-03). Solo en `FinRonda`; fuera de ahí `EstadoInvalido`; número que salió, ya mostrado o inexistente → `DatosInvalidos`; `RevelarRestantes` sin nada pendiente → `EstadoInvalido`. `SiguienteRonda` se rechaza con `EstadoInvalido` mientras quede alguna por mostrar (incluida la última ronda); si no faltó ninguna, está habilitado. No cambian el `turnoId`, no son una acción deshacible y no borran el Deshacer del cierre; deshacerlo vuelve a ocultarlas. Funciona igual en modo manual. `Terminada` por desempate y `Abandonada` no exigen nada. Un `commandId` repetido devuelve el mismo resultado (Application). La vista del staff trae `restantesPorMostrar`. Las partidas guardadas con el comportamiento de D-36 se recuperan con las restantes por mostrar (los eventos viejos ya no ocultan nada) |
+| D-39 | X animada en el tablero (6 dic 2026). Un fallo deja una señal transitoria en `VistaTablero.fallo { id, tipo, equipo }`: `XMarcada` (`Turno`, equipo en control), `RespuestaCara` con "No está" (`CaraACara`, el equipo que contestó) y `RoboRespondido` sin respuesta (`Robo`, el equipo que robaba). `id` = `EstadoPartida.Fallos`, contador que solo crece y sale solo del log (reproducible); Deshacer lo conserva para no repetir ids. Una ronda o desempate nuevo pone el fallo en null. El tablero anima la X solo con un `id` mayor al último visto: la primera vista o una reconexión no repiten la animación. `Turno` ya se anima con `xs`, así que el tablero solo agrega la X para `CaraACara` y `Robo` (en el robo llega con la fase ya en `FinRonda`). Un acierto, una Repetida o "Dar más tiempo" no son fallo. No lleva texto de respuestas |
 
 ## Dudas abiertas (historial)
 

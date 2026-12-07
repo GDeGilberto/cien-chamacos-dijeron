@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, OnInit, signal, untracked } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { ConexionJuego } from '../../core/conexion-juego';
-import { Equipo, VistaTablero } from '../../core/contratos';
+import { Equipo, FalloVista, VistaTablero } from '../../core/contratos';
 import { PROVEEDORES_CONEXION } from '../../core/proveedores';
 import { SeguidorDePartida } from '../../core/seguidor-de-partida';
 import { TEXTOS } from '../../core/textos';
@@ -10,6 +10,7 @@ import { Escenario } from './escenario';
 import { CaraACaraTablero } from './pantallas/cara-a-cara';
 import { EmpateTablero } from './pantallas/empate';
 import { EsperaTablero } from './pantallas/espera';
+import { FalloTablero } from './pantallas/fallo';
 import { FinRondaTablero } from './pantallas/fin-ronda';
 import { GanadorTablero } from './pantallas/ganador';
 import { InicioRondaTablero } from './pantallas/inicio-ronda';
@@ -93,6 +94,7 @@ export function pantallaPara(vista: VistaTablero | null, sinPartida: boolean): P
     RondaTablero,
     RoboTablero,
     FinRondaTablero,
+    FalloTablero,
     GanadorTablero,
     PausaTablero,
   ],
@@ -128,11 +130,21 @@ export class PantallaTablero implements OnInit {
   protected readonly inicioRonda = signal(false);
   protected readonly controlGanado = signal<Equipo | null>(null);
   protected readonly xReciente = signal(0);
+  /** X grande de un fallo que el contador de turno no cubre: "No está" en el cara a cara o robo fallado (D-39). */
+  protected readonly falloVisible = signal<FalloVista | null>(null);
+  protected readonly falloEquipo = computed(() => {
+    const f = this.falloVisible();
+    const c = this.vista()?.comun;
+    return f && c ? (f.equipo === 'A' ? c.a : c.b).nombre : '';
+  });
   /** Marcador al entrar al fin de ronda, para saber a quién se le dio el banco (P-TAB-18). */
   protected readonly marcadorAlCerrar = signal<Record<Equipo, number> | null>(null);
 
   constructor() {
     let previa: VistaTablero | null = null;
+    // Id del último fallo ya visto, de esta partida. La primera vista (o la de otra partida) solo fija la base: no anima
+    // un fallo viejo, y reconectar con el mismo id tampoco repite la X.
+    let falloVisto: { partida: string; id: number } | null = null;
     const temporizadores: Partial<Record<string, ReturnType<typeof setTimeout>>> = {};
     const mostrar = (clave: string, fijar: () => void, quitar: () => void, ms: number) => {
       fijar();
@@ -164,6 +176,14 @@ export class PantallaTablero implements OnInit {
         }
         if (antes && ahora.xs > antes.xs) {
           mostrar('x', () => this.xReciente.set(ahora.xs), () => this.xReciente.set(0), X_MS);
+        }
+        if (falloVisto?.partida !== ahora.partidaId) {
+          falloVisto = { partida: ahora.partidaId, id: v.fallo?.id ?? 0 };
+        } else if (v.fallo && v.fallo.id > falloVisto.id) {
+          falloVisto.id = v.fallo.id;
+          // La X de turno ya la anima el contador de X de la ronda (xReciente).
+          const f = v.fallo;
+          if (f.tipo !== 'Turno') mostrar('fallo', () => this.falloVisible.set(f), () => this.falloVisible.set(null), X_MS);
         }
         if (ahora.fase === 'FinRonda' && antes?.fase !== 'FinRonda') {
           this.marcadorAlCerrar.set({ A: (antes ?? ahora).a.puntos, B: (antes ?? ahora).b.puntos });

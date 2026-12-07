@@ -102,8 +102,12 @@ test.describe('E2E-NAV-12 deshacer (R-DSH-01 a 04)', () => {
     await staff.tocar('FALLO'); // el servidor cierra la ronda y reparte 30 a A (R-ROB-05, R-BAN-02)
     await staff.esperarFase('FinRonda');
     expect([staff.comun.a.puntos, staff.comun.b.puntos]).toEqual([30, 0]);
+    // El staff muestra lo que faltó (D-38): el tablero ya trae sus textos con 0 puntos.
+    await juego.mostrarRestantes();
+    expect(tablero.vigia.estado.casillas.filter((c) => !c.revelada).every((c) => c.texto !== null && c.puntos === 0)).toBe(true);
 
-    // El cierre automático sí se puede deshacer (R-DSH-02): vuelve al robo, sin reparto y con las restantes ocultas.
+    // El cierre automático sí se puede deshacer (R-DSH-02), aunque ya se mostraran las restantes: vuelve al robo, sin
+    // reparto y con las restantes otra vez ocultas.
     expect(staff.comandos).toContain('Deshacer');
     await staff.tocar('DESHACER');
     await staff.esperarFase('Robo');

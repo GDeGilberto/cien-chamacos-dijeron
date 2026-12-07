@@ -20,7 +20,7 @@ public class GeneralTests
         var j = Juego.EnRonda(3, Datos.Config(multiplicadores: [1, 2, 3])).RondaRapida(Equipo.A)
             .Y(C.Ajustar(Equipo.B, 90, "ajuste de prueba"));
 
-        j.Y(C.Siguiente());
+        j.Siguiente();
 
         Assert.Equal(3, j.Estado.Ronda);
         Assert.Equal(Fase.Terminada, j.Estado.Fase);
@@ -297,7 +297,7 @@ public class PreguntasTests
         for (var r = 0; r < 2; r++)
         {
             j.LlegaAlTope().LlegaAlTope().Y(C.Asignar(Equipo.A)).Y(C.X()).Y(C.X()).Y(C.X())
-                .Y(C.Robo(null)).Y(C.Siguiente());
+                .Y(C.Robo(null)).Siguiente();
         }
 
         j.LlegaAlTope();

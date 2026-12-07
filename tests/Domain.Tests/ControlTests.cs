@@ -24,8 +24,8 @@ public class ControlTests
     public void R_CTL_01_la_rotacion_sigue_entre_rondas()
     {
         var j = Juego.EnRonda1().ControlDeA().Y(C.Revelar(2)).Y(C.X()).Y(C.X()).Y(C.X()); // 4 turnos: queda Ana
-        j.Y(C.Robo(null)).Y(C.Siguiente());
-        j.RondaRapida(Equipo.B).Y(C.Siguiente());
+        j.Y(C.Robo(null)).Siguiente();
+        j.RondaRapida(Equipo.B).Siguiente();
 
         j.ControlDeA();
 
@@ -389,19 +389,23 @@ public class BancoTests
     [Fact]
     public void R_BAN_02_no_se_corrige_despues_de_abrir_la_siguiente_ronda()
     {
-        var j = Juego.EnRonda1().RoboDeB().Y(C.Robo(null)).Y(C.Siguiente());
+        var j = Juego.EnRonda1().RoboDeB().Y(C.Robo(null)).Siguiente();
 
         j.Rechazado(C.Corregir(Equipo.B), CodigoRechazo.EstadoInvalido);
         Assert.DoesNotContain(nameof(ConfirmarReparto), j.Staff.ComandosPermitidos);
     }
 
     [Fact]
-    public void R_BAN_03_al_cerrar_la_ronda_las_restantes_llegan_solas_con_0_puntos()
+    public void R_BAN_03_al_cerrar_la_ronda_las_restantes_siguen_ocultas_hasta_que_el_staff_las_muestra()
     {
         var j = Juego.EnRonda1().RoboDeB();
         Assert.All(j.Tablero.Casillas.Where(c => c.Numero >= 4), c => Assert.Null(c.Texto));
 
         j.Y(C.Robo(null));
+
+        Assert.All(j.Tablero.Casillas.Where(c => c.Numero >= 4), c => Assert.Null(c.Texto));
+
+        j.Y(C.Restantes());
 
         var ocultas = j.Tablero.Casillas.Where(c => c.Numero >= 4).ToList();
         Assert.Equal(["POZOLE", "BOLO/AGUINALDO", "ROMERITOS"], ocultas.Select(c => c.Texto));

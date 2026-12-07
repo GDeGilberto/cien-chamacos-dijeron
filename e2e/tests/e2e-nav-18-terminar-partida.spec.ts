@@ -13,7 +13,7 @@ test.describe('E2E-NAV-18 terminar partida (R-FIN-02)', () => {
     await staff.esperarFase('Control');
     await juego.revelar(2, 3, 4, 5, 6);
     await staff.esperarFase('FinRonda');
-    await staff.tocar('SIGUIENTE');
+    await juego.siguienteRonda();
     await staff.esperarFase('CaraACara');
     await juego.verificar();
     await juego.marcarPrimero('B'); // hay un R5 corriendo cuando se termina
