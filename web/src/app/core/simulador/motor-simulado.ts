@@ -1,6 +1,7 @@
 // Motor SIMULADO para desarrollo y demos. No es el motor real (src/Domain):
 // sigue las reglas a grandes rasgos para que las pantallas tengan algo que mostrar.
 import {
+  AudioVista,
   CasillaVista,
   Equipo,
   EquipoVista,
@@ -67,6 +68,8 @@ export interface EstadoSim {
   /** Cuenta de fallos de toda la partida y el último (D-39); el id no se reutiliza ni al deshacer. */
   fallos: number;
   ultimoFallo: FalloVista | null;
+  /** Sonido del tablero fijado por el staff (D-41); null si no lo tocó. */
+  audio: AudioVista | null;
   xs: number;
   banco: number;
   enControl: Equipo | null;
@@ -99,12 +102,13 @@ export interface Decision {
 }
 
 /** Comandos que no dependen del turno: no se rechazan por TurnoObsoleto. */
-const SIN_TURNO: TipoComando[] = ['Pausar', 'Reanudar', 'TerminarPartida', 'CambiarModoManual', 'Deshacer'];
+const SIN_TURNO: TipoComando[] = ['Pausar', 'Reanudar', 'TerminarPartida', 'CambiarModoManual', 'AjustarAudio', 'Deshacer'];
 /** Comandos que no se pueden deshacer ni dejan algo que deshacer. */
 const NO_DESHACIBLES: TipoComando[] = [
   'Pausar',
   'Reanudar',
   'CambiarModoManual',
+  'AjustarAudio',
   'Deshacer',
   'ConfirmarReparto',
   'AjustarMarcador',
@@ -116,8 +120,11 @@ const NO_DESHACIBLES: TipoComando[] = [
 ];
 
 /** No cuentan como acción: conservan el Deshacer que había. Mostrar restantes tampoco cambia el turnoId (D-23, D-38). */
-const SIN_ACCION: TipoComando[] = ['Pausar', 'Reanudar', 'CambiarModoManual', 'RevelarRestante', 'RevelarRestantes'];
+const SIN_ACCION: TipoComando[] = ['Pausar', 'Reanudar', 'CambiarModoManual', 'AjustarAudio', 'RevelarRestante', 'RevelarRestantes'];
 const SIN_TURNO_NUEVO: TipoComando[] = SIN_ACCION;
+
+/** Lo que ve el staff mientras no haya tocado el sonido (igual que AudioVista.Inicial en C#). */
+export const AUDIO_INICIAL: AudioVista = { volumen: 70, silenciado: false, musica: true };
 
 export function crearEstado(partidaId: string, nueva: PartidaNueva, preguntas = PREGUNTAS_DEMO): EstadoSim {
   return {
@@ -138,6 +145,7 @@ export function crearEstado(partidaId: string, nueva: PartidaNueva, preguntas = 
     valeCero: [],
     fallos: 0,
     ultimoFallo: null,
+    audio: null,
     xs: 0,
     banco: 0,
     enControl: null,
@@ -374,7 +382,8 @@ export function decidir(estado: EstadoSim, sobre: SobreComando, ahora: number): 
   if (!SIN_TURNO.includes(tipo) && sobre.turnoId !== null && sobre.turnoId !== estado.turnoId) {
     return rechazar('TurnoObsoleto', 'El turno cambió');
   }
-  if (!permitidos(estado).includes(tipo)) return rechazar('EstadoInvalido', `${tipo} no aplica en ${estado.fase}`);
+  // El audio no pasa por el motor (D-41): vale en cualquier momento de una partida viva.
+  if (tipo !== 'AjustarAudio' && !permitidos(estado).includes(tipo)) return rechazar('EstadoInvalido', `${tipo} no aplica en ${estado.fase}`);
   if (tipo === 'RevelarRestante') {
     const { numero } = sobre.payload as PayloadsComando['RevelarRestante'];
     if (!pendientes(estado).includes(numero)) {
@@ -411,6 +420,7 @@ function deshacer(estado: EstadoSim, ahora: number): EstadoSim {
   const e: EstadoSim = structuredClone({ ...estado.anterior!, anterior: null });
   e.pausa = estado.pausa;
   e.modoManual = estado.modoManual;
+  e.audio = estado.audio; // el sonido no es de la partida: no se deshace (D-41)
   e.fallos = estado.fallos; // el id de fallo no se reutiliza (D-39)
   e.ultimoFallo = estado.ultimoFallo;
   e.ultimaAccion = null;
@@ -654,6 +664,12 @@ function aplicar(e: EstadoSim, tipo: TipoComando, payload: PayloadsComando[TipoC
       e.reloj = null;
       e.pausa = null;
       return null;
+    case 'AjustarAudio': {
+      const a = payload as PayloadsComando['AjustarAudio'];
+      if (a.volumen < 0 || a.volumen > 100) return 'El volumen va de 0 a 100';
+      e.audio = { volumen: a.volumen, silenciado: a.silenciado, musica: a.musica };
+      return null;
+    }
     case 'CambiarModoManual': {
       const { activo } = payload as PayloadsComando['CambiarModoManual'];
       e.modoManual = activo;
@@ -810,6 +826,7 @@ export function vistaTablero(e: EstadoSim): VistaTablero {
     casillas: casillas(e, true),
     aviso: avisoTablero(e),
     fallo: e.ultimoFallo,
+    audio: e.audio,
   };
 }
 
@@ -825,6 +842,7 @@ export function vistaStaff(e: EstadoSim): VistaStaff {
     preguntasLibres: e.fase === 'PreguntasAgotadas' ? preguntasLibres(e) : [],
     beneficiario: e.fase === 'FinRonda' ? (e.reparto?.beneficiario ?? null) : null,
     restantesPorMostrar: pendientes(e),
+    audio: e.audio ?? AUDIO_INICIAL,
   };
 }
 

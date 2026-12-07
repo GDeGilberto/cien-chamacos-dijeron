@@ -92,6 +92,22 @@ describe('SimuladorJuego', () => {
     expect(staff(sim).comun.a.puntos).toBe(54); // lo que faltó no cambia el marcador
   });
 
+  it('el audio del staff llega a la vista del tablero sin gastar turno ni deshacer (D-41)', async () => {
+    for (const [tipo, payload] of GUION_DEMO.slice(0, 6)) await mandar(tipo, payload ?? {});
+    expect(tablero(sim).audio).toBeNull();
+    expect(staff(sim).audio).toEqual({ volumen: 70, silenciado: false, musica: true });
+    const antes = staff(sim);
+
+    const r = await mandar('AjustarAudio', { volumen: 25, silenciado: true, musica: false });
+
+    expect(r.aceptado).toBe(true);
+    expect(tablero(sim).audio).toEqual({ volumen: 25, silenciado: true, musica: false });
+    expect(staff(sim).audio).toEqual({ volumen: 25, silenciado: true, musica: false });
+    expect(staff(sim).comun.turnoId).toBe(antes.comun.turnoId);
+    expect(staff(sim).puedeDeshacer).toBe(antes.puedeDeshacer);
+    expect((await mandar('AjustarAudio', { volumen: 101, silenciado: false, musica: true })).aceptado).toBe(false);
+  });
+
   it('RevelarRestante con el mismo commandId se aplica una sola vez', async () => {
     for (const [tipo, payload] of GUION_DEMO.slice(0, 14)) await mandar(tipo, payload ?? {});
     const [n] = staff(sim).restantesPorMostrar;

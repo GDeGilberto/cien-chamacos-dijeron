@@ -100,6 +100,7 @@ public sealed class ContratosGoldenTests
                 .Select(c => c is ResponderCara r ? r with { Numero = 2 } : c)
                 .Select(c => c is AjustarMarcador a ? a with { Motivo = "PONCHE se contó al equipo equivocado", Puntos = 10 } : c)
                 .Select(c => c is CambiarModoManual m ? m with { Activo = true } : c),
+            new AjustarAudio(40, false, true) { CommandId = id, Rol = Rol.Staff, TurnoId = 42 },
             new RelojVencido("R5", 7) { CommandId = id, Rol = Rol.Sistema },
         ];
     }
@@ -133,7 +134,7 @@ public sealed class ContratosGoldenTests
         new(3, true, "BUÑUELOS", 16),
     ];
 
-    private static VistaTablero Tablero() => new(Comun(), PreguntaVista(), Casillas(), "¡Otra vez!", new FalloVista(3, TipoFallo.CaraACara, Equipo.B));
+    private static VistaTablero Tablero() => new(Comun(), PreguntaVista(), Casillas(), "¡Otra vez!", new FalloVista(3, TipoFallo.CaraACara, Equipo.B), new AudioVista(40, false, true));
 
     private static VistaStaff Staff() => new(
         Comun(),
@@ -145,7 +146,8 @@ public sealed class ContratosGoldenTests
         "Se acabó el tiempo: ¿No está o Dar más tiempo?",
         [new PreguntaLibreVista("P9", "Navidad", "Nombra algo que se regala en Navidad")],
         Equipo.B,
-        [2]);
+        [2],
+        new AudioVista(40, false, true));
 
     private static VistaPresentador Presentador() => new(
         Comun(),

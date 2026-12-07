@@ -21,6 +21,52 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task D_41_el_audio_del_staff_va_a_la_vista_sin_tocar_el_log_ni_la_version()
+    {
+        var servicio = Crear();
+        var id = await servicio.CrearAsync(Datos.Config, default);
+        await servicio.EnviarAsync(id, new EmpezarPartida { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
+        var eventos = _log.Eventos(id).Count;
+        var estado = (await servicio.EstadoAsync(id, default))!;
+
+        var r = await servicio.EnviarAsync(id, new AjustarAudio(40, true, false) { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
+
+        Assert.True(r.Aceptado);
+        Assert.Equal(eventos, _log.Eventos(id).Count);
+        Assert.Equal(new AudioVista(40, true, false), Assert.Single(_publicador.Audios));
+        Assert.Equal(estado.Version, (await servicio.EstadoAsync(id, default))!.Version);
+    }
+
+    [Fact]
+    public async Task D_41_el_audio_solo_lo_manda_el_staff_y_con_volumen_de_0_a_100()
+    {
+        var servicio = Crear();
+        var id = await servicio.CrearAsync(Datos.Config, default);
+
+        var tablero = await servicio.EnviarAsync(id, new AjustarAudio(50, false, true) { CommandId = Guid.NewGuid(), Rol = Rol.Tablero }, default);
+        var presentador = await servicio.EnviarAsync(id, new AjustarAudio(50, false, true) { CommandId = Guid.NewGuid(), Rol = Rol.Presentador }, default);
+        var fuera = await servicio.EnviarAsync(id, new AjustarAudio(101, false, true) { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
+
+        Assert.Equal(CodigoRechazo.NoPermitido, tablero.Rechazo!.Codigo);
+        Assert.Equal(CodigoRechazo.NoPermitido, presentador.Rechazo!.Codigo);
+        Assert.Equal(CodigoRechazo.DatosInvalidos, fuera.Rechazo!.Codigo);
+        Assert.Empty(_publicador.Audios);
+    }
+
+    [Fact]
+    public async Task D_41_el_mismo_commandId_del_audio_se_aplica_una_vez()
+    {
+        var servicio = Crear();
+        var id = await servicio.CrearAsync(Datos.Config, default);
+        var comando = new AjustarAudio(30, false, true) { CommandId = Guid.NewGuid(), Rol = Rol.Staff };
+
+        await servicio.EnviarAsync(id, comando, default);
+        await servicio.EnviarAsync(id, comando, default);
+
+        Assert.Single(_publicador.Audios);
+    }
+
+    [Fact]
     public async Task ADR_0010_mismo_commandId_se_aplica_una_vez_y_devuelve_el_mismo_resultado()
     {
         var servicio = Crear();

@@ -101,3 +101,4 @@ npm run report                 # abre el reporte HTML
 - Los bugs de producto que las pruebas encontraron están en `e2e/HALLAZGOS.md`; sus pruebas están marcadas con `test.fixme`.
 - El job `e2e` de `.github/workflows/ci.yml` corre lo mismo en `ubuntu-latest` y sube `playwright-report` y `test-results` (capturas, trazas y log del servidor de las pruebas que fallan) como artefacto.
 - Escenarios extra: E2E-NAV-21 revisa que el tablero a 1280x720 y 1920x1080 no tenga recortes.
+- E2E-NAV-24 (D-41): el staff silencia, quita la música y baja el volumen del tablero desde «Más acciones»; el tablero recibe `audio` en su vista y el turno de la partida no cambia.

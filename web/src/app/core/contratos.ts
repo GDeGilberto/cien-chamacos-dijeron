@@ -147,12 +147,21 @@ export interface FalloVista {
  * En FinRonda, las casillas que faltaron llegan con `revelada: false`, `texto` y `puntos: 0` solo cuando el staff
  * las mostró (RevelarRestante); mientras tanto siguen sin texto (D-38).
  */
+/** Sonido del tablero que fijó el staff (D-41). Volumen de 0 a 100. No es parte de la partida: no hay eventos ni log. */
+export interface AudioVista {
+  volumen: number;
+  silenciado: boolean;
+  musica: boolean;
+}
+
 export interface VistaTablero {
   comun: VistaComun;
   pregunta: PreguntaVista | null;
   casillas: CasillaVista[];
   aviso: string | null;
   fallo: FalloVista | null;
+  /** null si el staff nunca lo tocó: el tablero usa sus preferencias locales (D-41). */
+  audio: AudioVista | null;
 }
 
 export interface VistaStaff {
@@ -169,6 +178,8 @@ export interface VistaStaff {
   beneficiario: Equipo | null;
   /** Solo en FinRonda: números de las respuestas que faltaron y el tablero aún no muestra (D-38); vacío en las demás fases. */
   restantesPorMostrar: number[];
+  /** Sonido del tablero: lo último que mandó el staff, o los valores de arranque (D-41). */
+  audio: AudioVista;
 }
 
 export interface VistaPresentador {
@@ -230,6 +241,8 @@ export interface PayloadsComando {
   /** Muestra de una vez todas las que faltaron (R-BAN-03, D-38). */
   RevelarRestantes: Record<string, never>;
   AjustarMarcador: { equipo: Equipo; puntos: number; motivo: string };
+  /** Sonido del tablero desde el celular del staff (D-41). No pasa por el motor ni se guarda en el log; no lleva turnoId. */
+  AjustarAudio: { volumen: number; silenciado: boolean; musica: boolean };
   Pausar: Record<string, never>;
   Reanudar: Record<string, never>;
   Deshacer: Record<string, never>;
@@ -245,7 +258,7 @@ export interface SobreComando<T extends TipoComando = TipoComando> {
   commandId: string;
   /**
    * El de la última vista (sube varias veces por comando: manda siempre el más reciente).
-   * Obligatorio salvo en Pausar, Reanudar, TerminarPartida y CambiarModoManual (D-35); sin él: DatosInvalidos.
+   * Obligatorio salvo en Pausar, Reanudar, TerminarPartida, CambiarModoManual y AjustarAudio (D-35, D-41); sin él: DatosInvalidos.
    */
   turnoId: number | null;
   payload: PayloadsComando[T];

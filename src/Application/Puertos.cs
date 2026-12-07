@@ -48,6 +48,9 @@ public interface IPublicadorDeVistas
 {
     Task PublicarAsync(string partidaId, EstadoPartida estado, CancellationToken ct);
 
+    /// <summary>Fija el sonido del tablero (D-41) y manda las vistas nuevas. Solo vive en memoria: no entra al log.</summary>
+    Task AjustarAudioAsync(string partidaId, AudioVista audio, EstadoPartida estado, CancellationToken ct);
+
     /// <summary>Suelta lo que guarda de la partida (la partida terminó o se va a reconstruir).</summary>
     void Olvidar(string partidaId);
 }

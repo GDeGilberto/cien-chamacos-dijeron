@@ -142,6 +142,12 @@ public sealed partial class ServicioDePartidas(
             return actor.Recordar(comando.CommandId, ResultadoComando.Ok(actor.Version));
         }
 
+        // 2b. El audio del tablero no es de la partida (D-41): no pasa por el motor ni por el log.
+        if (comando is AjustarAudio audio)
+        {
+            return await AjustarAudioAsync(actor, audio);
+        }
+
         // 3. Reglas.
         var decision = motor.Decidir(actor.Estado, comando, tiempo.GetUtcNow());
         if (!decision.Aceptado)
@@ -152,6 +158,32 @@ public sealed partial class ServicioDePartidas(
         // 4 a 6. Guardar → relojes → publicar. Si guardar falla, la excepción sale sin tocar nada.
         await ConfirmarAsync(actor, decision.Eventos, decision.Relojes, comando.CommandId);
         return actor.Recordar(comando.CommandId, ResultadoComando.Ok(actor.Version));
+    }
+
+    private async Task<ResultadoComando> AjustarAudioAsync(ActorDePartida actor, AjustarAudio audio)
+    {
+        if (actor.Estado.Terminal)
+        {
+            return actor.Recordar(audio.CommandId, ResultadoComando.No(new Rechazo(CodigoRechazo.EstadoInvalido, "La partida ya terminó"), actor.Version));
+        }
+
+        if (audio.Volumen is < 0 or > 100)
+        {
+            return actor.Recordar(audio.CommandId, ResultadoComando.No(new Rechazo(CodigoRechazo.DatosInvalidos, "El volumen va de 0 a 100"), actor.Version));
+        }
+
+        try
+        {
+            await publicador.AjustarAudioAsync(actor.PartidaId, new AudioVista(audio.Volumen, audio.Silenciado, audio.Musica), actor.Estado, _vida.Token);
+        }
+#pragma warning disable CA1031 // Es solo sonido: si no se pudo publicar, la pantalla se pone al día en la siguiente vista.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            LogFallaAlPublicar(logger, ex, actor.PartidaId);
+        }
+
+        return actor.Recordar(audio.CommandId, ResultadoComando.Ok(actor.Version));
     }
 
     private async Task ConfirmarAsync(

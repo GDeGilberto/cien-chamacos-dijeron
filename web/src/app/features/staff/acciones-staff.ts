@@ -11,6 +11,8 @@ export class AccionesStaff {
   readonly comun = computed(() => this.vista()?.comun ?? null);
   /** R-GEN-04: lo dice la vista, la pantalla no lleva su propio estado. */
   readonly modoManual = computed(() => this.comun()?.modoManual ?? false);
+  /** D-41: el sonido del tablero que ve el staff; null si el servidor no lo manda. */
+  readonly audio = computed(() => this.vista()?.audio ?? null);
   readonly bloqueado = this.conexion.bloqueado;
   readonly pendiente = this.conexion.pendiente;
   /** Hoja de "Más acciones" (P-STF-20). */
@@ -25,6 +27,13 @@ export class AccionesStaff {
 
   alternarManual() {
     return this.enviar('CambiarModoManual', { activo: !this.modoManual() });
+  }
+
+  /** Cambia una parte del sonido del tablero y conserva el resto (D-41). */
+  ajustarAudio(cambio: Partial<{ volumen: number; silenciado: boolean; musica: boolean }>) {
+    const actual = this.audio();
+    if (!actual) return null;
+    return this.enviar('AjustarAudio', { ...actual, ...cambio });
   }
 
   esperando(tipo: TipoComando): boolean {

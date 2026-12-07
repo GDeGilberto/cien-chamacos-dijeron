@@ -122,3 +122,19 @@ label {
   margin: 4px 0 0;
   color: var(--text-secondary);
 }
+
+.sonido {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.volumen {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.volumen input {
+  width: 100%;
+  min-height: 44px;
+  accent-color: var(--color-gold-500);
+}

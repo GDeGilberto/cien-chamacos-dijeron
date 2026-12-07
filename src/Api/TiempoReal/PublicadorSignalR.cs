@@ -20,6 +20,7 @@ internal sealed class PublicadorSignalR(IHubContext<HubDeJuego> hub, IProyector 
 
     private readonly Lock _candado = new();
     private readonly Dictionary<(string Partida, Rol Rol), (SobreVista Sobre, long Version)> _ultimas = [];
+    private readonly Dictionary<string, AudioVista> _audios = [];
 
     public static string Grupo(string partidaId, Rol rol) => $"{partidaId}:{rol}";
 
@@ -33,6 +34,17 @@ internal sealed class PublicadorSignalR(IHubContext<HubDeJuego> hub, IProyector 
                 await hub.Clients.Group(Grupo(partidaId, rol)).SendAsync(EventoVista, sobre, ct);
             }
         }
+    }
+
+    /// <summary>D-41: el sonido del tablero vive solo aquí, en memoria; se pierde al reiniciar el servidor.</summary>
+    public async Task AjustarAudioAsync(string partidaId, AudioVista audio, EstadoPartida estado, CancellationToken ct)
+    {
+        lock (_candado)
+        {
+            _audios[partidaId] = audio;
+        }
+
+        await PublicarAsync(partidaId, estado, ct);
     }
 
     /// <summary>
@@ -69,6 +81,8 @@ internal sealed class PublicadorSignalR(IHubContext<HubDeJuego> hub, IProyector 
             {
                 _ultimas.Remove((partidaId, rol));
             }
+
+            _audios.Remove(partidaId);
         }
     }
 
@@ -83,10 +97,17 @@ internal sealed class PublicadorSignalR(IHubContext<HubDeJuego> hub, IProyector 
     private JsonElement Proyectar(Rol rol, EstadoPartida estado)
     {
         var ahora = tiempo.GetUtcNow();
+        AudioVista? audio;
+        lock (_candado)
+        {
+            audio = _audios.GetValueOrDefault(estado.PartidaId);
+        }
+
         object vista = rol switch
         {
-            Rol.Tablero => proyector.Tablero(estado, ahora),
-            Rol.Staff => proyector.Staff(estado, ahora),
+            Rol.Tablero => proyector.Tablero(estado, ahora) with { Audio = audio },
+            // El staff siempre ve valores: si nunca tocó nada, los de arranque.
+            Rol.Staff => proyector.Staff(estado, ahora) with { Audio = audio ?? AudioVista.Inicial },
             Rol.Presentador => proyector.Presentador(estado, ahora),
             _ => throw new ArgumentOutOfRangeException(nameof(rol), rol, "El sistema no tiene vista"),
         };
