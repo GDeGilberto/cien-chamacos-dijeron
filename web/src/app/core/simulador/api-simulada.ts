@@ -1,6 +1,6 @@
 import { ApiJuego, ResultadoPin } from '../api-juego';
 import { PartidaNueva } from '../contratos';
-import { CambioPregunta, ListaPreguntas, ModoImportacion, PreguntaEditada, ResultadoImportacion } from '../preguntas';
+import { CambioPregunta, ListaPreguntas, ModoImportacion, PreguntaEditada, ResultadoImportacion, ResultadoOrden } from '../preguntas';
 import { SimuladorJuego } from './simulador';
 
 /** PIN de las demos. Nunca es el del servidor real. */
@@ -43,5 +43,13 @@ export class ApiSimulada implements ApiJuego {
 
   async exportarPreguntas(): Promise<string> {
     return this.simulador.banco.exportar();
+  }
+
+  async ordenarPreguntas(ids: string[]): Promise<ResultadoOrden> {
+    return this.simulador.banco.ordenar(ids);
+  }
+
+  async revolverPreguntas(): Promise<ResultadoOrden> {
+    return this.simulador.banco.revolver();
   }
 }

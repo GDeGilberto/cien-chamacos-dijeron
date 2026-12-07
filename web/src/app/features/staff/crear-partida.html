@@ -39,6 +39,13 @@
     }
   </div>
 
+  <div class="interruptor">
+    <input id="orden-aleatorio" name="ordenAleatorio" type="checkbox" role="switch" [checked]="ordenAleatorio()" (change)="ordenAleatorio.set($any($event.target).checked)" aria-describedby="orden-aleatorio-ayuda" />
+    <label class="c-cuerpo-grande" for="orden-aleatorio">{{ t.ordenAleatorio }}</label>
+    <span class="pista" aria-hidden="true"></span>
+    <p id="orden-aleatorio-ayuda" class="c-nota ayuda">{{ t.ordenAleatorioAyuda }}</p>
+  </div>
+
   @if (error(); as e) {
     <p class="c-cuerpo error" role="alert">{{ e }}</p>
   }

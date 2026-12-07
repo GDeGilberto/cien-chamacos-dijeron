@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, computed, ElementRef, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { API_JUEGO, Sesion } from '../../core/api-juego';
-import { CambioPregunta, coincide, ListaPreguntas, PreguntaGuardada, ResultadoImportacion } from '../../core/preguntas';
+import { CambioPregunta, coincide, ListaPreguntas, PreguntaGuardada, ResultadoImportacion, ResultadoOrden } from '../../core/preguntas';
 import { TEXTOS } from '../../core/textos';
 import { BotonStaff } from '../../shared/ui/boton-staff';
 import { EditorPregunta } from './editor-pregunta';
@@ -19,10 +19,12 @@ type Vista = { tipo: 'lista' } | { tipo: 'editor'; pregunta: PreguntaGuardada | 
   templateUrl: './preguntas.html',
   styleUrl: './preguntas.scss',
 })
-export class PantallaPreguntas implements OnInit {
+export class PantallaPreguntas implements OnInit, OnDestroy {
   private readonly api = inject(API_JUEGO);
   private readonly sesion = inject(Sesion);
   private readonly router = inject(Router);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly t = TEXTOS.preguntas;
 
   protected readonly estado = signal<'cargando' | 'listo' | 'error'>('cargando');
@@ -33,6 +35,16 @@ export class PantallaPreguntas implements OnInit {
   /** Resultado de la última acción (guardar, eliminar, importar, exportar). */
   protected readonly aviso = signal<{ texto: string; error: boolean } | null>(null);
   protected readonly exportando = signal(false);
+  /** Hay un cambio de orden viajando al servidor (D-42): mientras tanto no se ordena. */
+  protected readonly guardandoOrden = signal(false);
+  protected readonly confirmandoRevolver = signal(false);
+  protected readonly revolviendo = signal(false);
+  /** Id de la pregunta que se está arrastrando. */
+  protected readonly arrastrando = signal<string | null>(null);
+  /** Texto para los lectores de pantalla cuando una pregunta cambia de lugar. */
+  protected readonly anuncio = signal('');
+  private arrastre: { id: string; pointerId: number; anterior: ListaPreguntas; y: number } | null = null;
+  private autoDesplazar = 0;
 
   protected readonly preguntas = computed(() => this.lista()?.preguntas ?? []);
   protected readonly total = computed(() => this.preguntas().length);
@@ -46,6 +58,10 @@ export class PantallaPreguntas implements OnInit {
     return this.preguntas().filter((p) => (!cat || p.categoria === cat) && coincide(p, this.busqueda()));
   });
   protected readonly hayFiltro = computed(() => !!this.busqueda().trim() || !!this.categoriaFiltro());
+  /** Solo se ordena la lista completa: con un filtro los lugares no son contiguos (D-42). */
+  protected readonly puedeOrdenar = computed(() => !this.hayFiltro() && this.total() > 1 && !this.guardandoOrden() && !this.revolviendo());
+  /** Posición real de cada pregunta en el banco (la que verá el juego), aunque la lista esté filtrada. */
+  protected readonly posiciones = computed(() => new Map(this.preguntas().map((p, i) => [p.id, i + 1])));
 
   ngOnInit(): void {
     void this.cargar();
@@ -116,6 +132,155 @@ export class PantallaPreguntas implements OnInit {
     }
   }
 
+  // ---- Orden manual (D-42): asa de arrastre, flechas subir/bajar y teclado ----
+
+  /** Mueve una pregunta `delta` lugares (botones y teclado). */
+  protected async mover(id: string, delta: number) {
+    if (!this.puedeOrdenar()) return;
+    const actual = this.preguntas();
+    const de = actual.findIndex((p) => p.id === id);
+    const a = Math.min(actual.length - 1, Math.max(0, de + delta));
+    if (de < 0 || de === a) return;
+    const anterior = this.lista()!;
+    this.ponerOrden(moverElemento(actual, de, a));
+    await this.guardarOrden(anterior, id, delta < 0 ? 'subir' : 'bajar');
+  }
+
+  protected alTecladoDelAsa(ev: KeyboardEvent, id: string) {
+    const delta = ev.key === 'ArrowUp' ? -1 : ev.key === 'ArrowDown' ? 1 : 0;
+    if (!delta) return;
+    ev.preventDefault();
+    void this.mover(id, delta);
+  }
+
+  protected alPresionarAsa(ev: PointerEvent, id: string) {
+    if (!this.puedeOrdenar() || (ev.pointerType === 'mouse' && ev.button !== 0)) return;
+    ev.preventDefault();
+    (ev.currentTarget as HTMLElement).setPointerCapture?.(ev.pointerId); // sin él (pruebas) el arrastre sigue por el elemento
+    this.arrastre = { id, pointerId: ev.pointerId, anterior: this.lista()!, y: ev.clientY };
+    this.arrastrando.set(id);
+    this.autoDesplazar = requestAnimationFrame(() => this.desplazarAlBorde());
+  }
+
+  protected alMoverAsa(ev: PointerEvent) {
+    const a = this.arrastre;
+    if (!a || a.pointerId !== ev.pointerId) return;
+    a.y = ev.clientY;
+    const filas = [...this.host.nativeElement.querySelectorAll<HTMLElement>('li[data-fila]')];
+    let destino = filas.length - 1;
+    for (let i = 0; i < filas.length; i++) {
+      const r = filas[i].getBoundingClientRect();
+      if (ev.clientY < r.top + r.height / 2) {
+        destino = i;
+        break;
+      }
+    }
+    const de = this.preguntas().findIndex((p) => p.id === a.id);
+    if (destino === de || destino < 0) return;
+    this.ponerOrden(moverElemento(this.preguntas(), de, destino));
+    this.cdr.detectChanges(); // el DOM ya tiene que estar en su lugar para el siguiente movimiento
+  }
+
+  protected async alSoltarAsa(ev: PointerEvent) {
+    const a = this.arrastre;
+    if (!a || a.pointerId !== ev.pointerId) return;
+    this.terminarArrastre();
+    const cambio = a.anterior.preguntas.some((p, i) => p.id !== this.preguntas()[i]?.id);
+    if (cambio) await this.guardarOrden(a.anterior, a.id, 'asa');
+  }
+
+  /** Cancelar (Esc, o el sistema le quita el puntero): todo vuelve a como estaba. */
+  protected cancelarArrastre(ev?: Event) {
+    const a = this.arrastre;
+    if (!a) return;
+    if (ev instanceof KeyboardEvent && ev.key !== 'Escape') return;
+    this.terminarArrastre();
+    this.lista.set(a.anterior);
+  }
+
+  protected async revolver() {
+    if (this.revolviendo()) return;
+    this.revolviendo.set(true);
+    try {
+      this.adoptar(await this.api.revolverPreguntas());
+      this.confirmandoRevolver.set(false);
+      this.aviso.set({ texto: this.t.revueltas, error: false });
+      this.anuncio.set(this.t.revueltas);
+    } catch (e) {
+      if (this.esDeSesion(e)) return this.sesionVencida();
+      this.confirmandoRevolver.set(false);
+      this.aviso.set({ texto: this.t.errorRevolver, error: true });
+    } finally {
+      this.revolviendo.set(false);
+    }
+  }
+
+  ngOnDestroy(): void {
+    cancelAnimationFrame(this.autoDesplazar);
+  }
+
+  /** Persiste el orden que ya se ve (actualización optimista). Si el servidor lo rechaza vuelve al orden anterior. */
+  private async guardarOrden(anterior: ListaPreguntas, id: string, como: 'subir' | 'bajar' | 'asa') {
+    this.guardandoOrden.set(true);
+    this.aviso.set(null);
+    try {
+      this.adoptar(await this.api.ordenarPreguntas(this.preguntas().map((p) => p.id)));
+      const posicion = this.posiciones().get(id) ?? 0;
+      this.anuncio.set(this.t.movida(id, posicion, this.total()));
+    } catch (e) {
+      if (this.esDeSesion(e)) return this.sesionVencida();
+      this.lista.set(anterior);
+      if ((e as { estado?: number } | null)?.estado === 409) {
+        this.aviso.set({ texto: this.t.ordenDesactualizado, error: true });
+        void this.cargar();
+      } else {
+        this.aviso.set({ texto: this.t.errorOrden, error: true });
+      }
+    } finally {
+      this.guardandoOrden.set(false);
+      this.cdr.detectChanges();
+      if (como !== 'asa') this.enfocar(id, como);
+    }
+  }
+
+  private ponerOrden(preguntas: PreguntaGuardada[]) {
+    this.lista.update((l) => (l ? { ...l, preguntas } : l));
+  }
+
+  /** Lo que devuelve el servidor es la verdad: el orden guardado en el archivo. */
+  private adoptar(r: ResultadoOrden) {
+    this.lista.update((l) => (l ? { ...l, preguntas: r.preguntas, total: r.total, advertencia: r.advertencia } : l));
+  }
+
+  private terminarArrastre() {
+    cancelAnimationFrame(this.autoDesplazar);
+    this.arrastre = null;
+    this.arrastrando.set(null);
+  }
+
+  /** Mientras se arrastra, el borde de la pantalla desplaza la página para llegar a las filas lejanas. */
+  private desplazarAlBorde() {
+    const a = this.arrastre;
+    if (!a) return;
+    const borde = 72;
+    const paso = a.y < borde ? -14 : a.y > window.innerHeight - borde ? 14 : 0;
+    if (paso) window.scrollBy(0, paso);
+    this.autoDesplazar = requestAnimationFrame(() => this.desplazarAlBorde());
+  }
+
+  /** Devuelve el foco al botón que se tocó (la fila cambió de lugar); si ya no puede, al contrario. */
+  private enfocar(id: string, como: 'subir' | 'bajar') {
+    const raiz = this.host.nativeElement;
+    const botones = [`[data-mover="${como}"][data-pregunta="${id}"]`, `[data-mover="${como === 'subir' ? 'bajar' : 'subir'}"][data-pregunta="${id}"]`];
+    for (const s of botones) {
+      const b = raiz.querySelector<HTMLButtonElement>(s);
+      if (b && !b.disabled) {
+        b.focus();
+        return;
+      }
+    }
+  }
+
   protected limpiarFiltros() {
     this.busqueda.set('');
     this.categoriaFiltro.set('');
@@ -135,4 +300,11 @@ export class PantallaPreguntas implements OnInit {
     const estado = (e as { estado?: number } | null)?.estado;
     return estado === 401 || estado === 403;
   }
+}
+
+function moverElemento<T>(lista: readonly T[], de: number, a: number): T[] {
+  const copia = [...lista];
+  const [x] = copia.splice(de, 1);
+  copia.splice(a, 0, x);
+  return copia;
 }

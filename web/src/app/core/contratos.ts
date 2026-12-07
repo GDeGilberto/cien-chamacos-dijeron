@@ -286,6 +286,8 @@ export interface PartidaNueva {
   equipoA: EquipoNuevo;
   equipoB: EquipoNuevo;
   multiplicadores?: number[];
+  /** D-43: baraja la copia de preguntas de la partida al crearla. Sin el campo el servidor usa true. */
+  ordenAleatorio?: boolean;
 }
 
 export interface PartidaCreada {

@@ -84,9 +84,31 @@ describe('CrearPartida', () => {
         equipoA: { nombre: 'Los Tamaleros', integrantes: ['Luis', 'Ana'] },
         equipoB: { nombre: 'Las Pozoleras', integrantes: ['Carmen'] },
         multiplicadores: [1, 1, 2, 3],
+        ordenAleatorio: true,
       },
     ]);
     expect(ids).toEqual(['p9']);
+  });
+
+  it('el interruptor de orden aleatorio viene activado, con su ayuda, y se puede apagar (D-43)', async () => {
+    const { f, el, escribir, crear, creadas } = await montar();
+    const interruptor = el.querySelector<HTMLInputElement>('#orden-aleatorio')!;
+    expect(interruptor.getAttribute('role')).toBe('switch');
+    expect(interruptor.checked).toBe(true);
+    expect(el.querySelector('label[for="orden-aleatorio"]')!.textContent).toContain(TEXTOS.staff.ordenAleatorio);
+    expect(TEXTOS.staff.ordenAleatorio).toBe('Preguntas en orden aleatorio');
+    expect(el.querySelector('#orden-aleatorio-ayuda')!.textContent).toContain('Si lo apagas, salen en el orden de la lista de Preguntas');
+
+    interruptor.checked = false;
+    interruptor.dispatchEvent(new Event('change'));
+    escribir('input:0', 'A');
+    escribir('input:1', 'B');
+    f.detectChanges();
+    await f.whenStable();
+    f.detectChanges();
+    crear();
+    await f.whenStable();
+    expect(creadas[0].ordenAleatorio).toBe(false);
   });
 
   it('si el servidor rechaza, lo dice', async () => {

@@ -147,3 +147,74 @@ textarea::placeholder {
   outline: 3px solid var(--color-cyan-400);
   outline-offset: 2px;
 }
+.interruptor {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 12px;
+  row-gap: 4px;
+  padding: 10px 14px;
+  border: 2px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-navy-800);
+}
+.interruptor label {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+/* El checkbox real cubre todo el interruptor (se puede tocar en cualquier parte) y se dibuja la pista encima. */
+.interruptor input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 1;
+}
+.pista {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  width: 56px;
+  height: 32px;
+  border: 2px solid var(--text-secondary);
+  border-radius: 16px;
+  background: var(--color-indigo-950);
+}
+.pista::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+}
+.interruptor input:checked ~ .pista {
+  border-color: var(--color-gold-300);
+  background: var(--color-gold-500);
+}
+.interruptor input:checked ~ .pista::after {
+  left: 26px;
+  background: var(--color-indigo-900);
+}
+.interruptor input:focus-visible ~ .pista {
+  outline: 3px solid var(--color-cyan-400);
+  outline-offset: 3px;
+}
+.ayuda {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--text-secondary);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pista::after {
+    transition: left 120ms ease-out;
+  }
+}

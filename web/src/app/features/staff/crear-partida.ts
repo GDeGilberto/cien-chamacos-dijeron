@@ -34,6 +34,8 @@ export class CrearPartida {
   protected readonly integrantesA = signal('');
   protected readonly integrantesB = signal('');
   protected readonly multiplicadores = signal<number[]>([...POR_DEFECTO]);
+  /** D-43: la copia de preguntas de la partida se baraja al crearla. Activado por defecto. */
+  protected readonly ordenAleatorio = signal(true);
   protected readonly enviando = signal(false);
   protected readonly error = signal<string | null>(null);
   /** El servidor pide solo el nombre de cada equipo; los integrantes son opcionales (sin ellos responde el equipo). */
@@ -58,6 +60,7 @@ export class CrearPartida {
       equipoA: { nombre: this.nombreA().trim(), integrantes: integrantesDe(this.integrantesA()) },
       equipoB: { nombre: this.nombreB().trim(), integrantes: integrantesDe(this.integrantesB()) },
       multiplicadores: this.multiplicadores(),
+      ordenAleatorio: this.ordenAleatorio(),
     };
     this.enviando.set(true);
     this.error.set(null);

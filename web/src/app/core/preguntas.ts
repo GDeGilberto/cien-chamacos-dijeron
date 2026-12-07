@@ -45,6 +45,13 @@ export interface CambioPregunta {
   advertencia: string | null;
 }
 
+/** Respuesta de `PUT /api/preguntas/orden` y `POST /api/preguntas/revolver` (D-42): el banco en su orden nuevo. */
+export interface ResultadoOrden {
+  preguntas: PreguntaGuardada[];
+  total: number;
+  advertencia: string | null;
+}
+
 export type ModoImportacion = 'reemplazar' | 'combinar';
 
 /** `POST /api/preguntas/importar`. Con `aplicar: false` es una vista previa: no cambia nada. */

@@ -9,7 +9,7 @@ import {
 } from '../contratos';
 import { FuenteDeVistas, OyenteDeVistas } from '../fuente-de-vistas';
 import { nuevoCommandId } from '../uuid';
-import { BancoSimulado } from './banco-simulado';
+import { BancoSimulado, barajar } from './banco-simulado';
 import {
   decidir,
   EstadoSim,
@@ -109,7 +109,10 @@ export class SimuladorJuego {
   }
 
   crearPartida(nueva: PartidaNueva, id = `demo-${++contadorPartidas}`): string {
-    this.cambiar(crearEstado(id, nueva, this.banco.paraPartida()));
+    // D-43: con ordenAleatorio la copia de la partida se baraja al crearla (fuera del motor simulado). Sin el campo se
+    // respeta el orden del banco: las demos y las pruebas dependen de él (el servidor real, sin el campo, baraja).
+    const banco = this.banco.paraPartida();
+    this.cambiar(crearEstado(id, nueva, nueva.ordenAleatorio && banco ? barajar(banco) : banco));
     this.procesados.clear();
     this.difundir({ tipo: 'estado', estado: this.estado });
     return id;

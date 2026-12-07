@@ -194,6 +194,132 @@ describe('PantallaPreguntas (D-40)', () => {
     await tocar(t.reintentar);
     await vi.waitFor(() => expect(items()).toHaveLength(8));
   });
+
+  describe('orden manual y revolver (D-42)', () => {
+    const subir = (el: HTMLElement, id: string) => el.querySelector<HTMLButtonElement>(`[data-mover="subir"][data-pregunta="${id}"]`)!;
+    const bajar = (el: HTMLElement, id: string) => el.querySelector<HTMLButtonElement>(`[data-mover="bajar"][data-pregunta="${id}"]`)!;
+    const posiciones = (el: HTMLElement) => [...el.querySelectorAll('[data-testid="posicion"]')].map((x) => x.textContent?.trim());
+    const clic = async (b: HTMLButtonElement, estable: () => Promise<void>) => {
+      b.dispatchEvent(new MouseEvent('click', { detail: 0, bubbles: true }));
+      await estable();
+    };
+
+    it('cada fila trae su asa, su número de posición y los botones subir y bajar', async () => {
+      const { el, items } = await montar();
+      expect(el.querySelectorAll('.asa')).toHaveLength(8);
+      expect(posiciones(el)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
+      expect(subir(el, items()[0]!).disabled).toBe(true); // la primera no sube
+      expect(bajar(el, items()[7]!).disabled).toBe(true); // la última no baja
+      expect(el.querySelector('[data-testid="ayuda-orden"]')!.textContent).toContain(t.ordenAyuda);
+    });
+
+    it('subir y bajar cambian el orden, lo guardan en el servidor y avisan a los lectores de pantalla', async () => {
+      const { el, api, items, estable } = await montar();
+      await clic(bajar(el, 'P1'), estable);
+      await vi.waitFor(() => expect(items().slice(0, 2)).toEqual(['P2', 'P1']));
+      expect((await api.preguntas()).preguntas.slice(0, 2).map((p) => p.id)).toEqual(['P2', 'P1']);
+      expect(el.querySelector('[data-testid="anuncio"]')!.textContent).toContain(t.movida('P1', 2, 8));
+      await clic(subir(el, 'P1'), estable);
+      await vi.waitFor(() => expect(items().slice(0, 2)).toEqual(['P1', 'P2']));
+    });
+
+    it('con un filtro no se puede ordenar y avisa "Quita el filtro para ordenar"', async () => {
+      const { el, escribir } = await montar();
+      await escribir('#filtro-categoria', 'NAVIDAD');
+      expect(el.querySelector('[data-testid="ayuda-orden"]')!.textContent).toContain('Quita el filtro para ordenar');
+      expect([...el.querySelectorAll<HTMLButtonElement>('.asa, .flecha')].every((b) => b.disabled)).toBe(true);
+      expect(posiciones(el)).toEqual(['2', '7', '8']); // sigue mostrando la posición real
+      await escribir('#filtro-categoria', '');
+      expect([...el.querySelectorAll<HTMLButtonElement>('.asa')].every((b) => !b.disabled)).toBe(true);
+    });
+
+    it('si el servidor rechaza el orden vuelve a como estaba y lo dice', async () => {
+      const api = new ApiSimulada(new SimuladorJuego());
+      api.ordenarPreguntas = async () => {
+        throw new ErrorApi(500, '');
+      };
+      const { el, items, estable } = await montar(api);
+      const antes = items();
+      await clic(bajar(el, 'P1'), estable);
+      await vi.waitFor(() => expect(el.textContent).toContain(t.errorOrden));
+      expect(items()).toEqual(antes);
+    });
+
+    it('un 409 recarga la lista y avisa que el banco cambió', async () => {
+      const api = new ApiSimulada(new SimuladorJuego());
+      api.ordenarPreguntas = async () => {
+        throw new ErrorApi(409, '');
+      };
+      const { el, estable } = await montar(api);
+      await clic(bajar(el, 'P1'), estable);
+      await vi.waitFor(() => expect(el.textContent).toContain(t.ordenDesactualizado));
+    });
+
+    it('arrastrar el asa mueve la fila y guarda el orden al soltar; Esc cancela', async () => {
+      const { el, api, items, estable } = await montar();
+      const filas = () => [...el.querySelectorAll<HTMLElement>('li[data-fila]')];
+      // jsdom no calcula layout: cada fila mide 100 px y se apila según su lugar actual.
+      const simular = () => filas().forEach((li, i) => (li.getBoundingClientRect = () => ({ top: i * 100, height: 100 }) as DOMRect));
+      const evento = (tipo: string, y: number) => new MouseEvent(tipo, { clientY: y, button: 0, bubbles: true });
+
+      simular();
+      const asa = el.querySelector<HTMLElement>('[data-asa="P1"]')!;
+      asa.dispatchEvent(evento('pointerdown', 50));
+      asa.dispatchEvent(evento('pointermove', 230)); // sobre la 3.ª fila
+      simular();
+      expect(items().slice(0, 3)).toEqual(['P2', 'P3', 'P1']);
+      asa.dispatchEvent(evento('pointerup', 230));
+      await estable();
+      await vi.waitFor(async () => expect((await api.preguntas()).preguntas.slice(0, 3).map((p) => p.id)).toEqual(['P2', 'P3', 'P1']));
+
+      simular();
+      const otra = el.querySelector<HTMLElement>('[data-asa="P4"]')!;
+      otra.dispatchEvent(evento('pointerdown', 350));
+      otra.dispatchEvent(evento('pointermove', 20));
+      simular();
+      expect(items()[0]).toBe('P4');
+      otra.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await estable();
+      expect(items().slice(0, 4)).toEqual(['P2', 'P3', 'P1', 'P4']);
+    });
+
+    it('el teclado en el asa (flechas) también ordena', async () => {
+      const { el, items, estable } = await montar();
+      el.querySelector<HTMLElement>('[data-asa="P2"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+      await estable();
+      await vi.waitFor(() => expect(items().slice(0, 2)).toEqual(['P2', 'P1']));
+    });
+
+    it('REVOLVER pide confirmación, no cambia nada al cancelar y avisa "Preguntas revueltas" al confirmar', async () => {
+      const { el, api, items, tocar } = await montar();
+      const antes = items();
+      await tocar(t.revolver);
+      expect(el.querySelector('[data-testid="confirmar-revolver"]')).not.toBeNull();
+      await tocar(t.noRevolver);
+      expect(el.querySelector('[data-testid="confirmar-revolver"]')).toBeNull();
+      expect((await api.preguntas()).preguntas.map((p) => p.id)).toEqual(antes);
+
+      await tocar(t.revolver);
+      await tocar(t.confirmarRevolver);
+      await vi.waitFor(() => expect(el.textContent).toContain('Preguntas revueltas'));
+      expect(items()).not.toEqual(antes);
+      expect([...items()].sort()).toEqual([...antes].sort());
+      expect(el.querySelector('[data-testid="confirmar-revolver"]')).toBeNull();
+    });
+
+    it('si revolver falla lo dice y el orden no cambia', async () => {
+      const api = new ApiSimulada(new SimuladorJuego());
+      api.revolverPreguntas = async () => {
+        throw new ErrorApi(500, '');
+      };
+      const { el, items, tocar } = await montar(api);
+      const antes = items();
+      await tocar(t.revolver);
+      await tocar(t.confirmarRevolver);
+      await vi.waitFor(() => expect(el.textContent).toContain(t.errorRevolver));
+      expect(items()).toEqual(antes);
+    });
+  });
 });
 
 function boton8(el: HTMLElement): boolean {
