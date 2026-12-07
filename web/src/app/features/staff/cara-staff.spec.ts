@@ -6,7 +6,7 @@ import { PantallaStaff } from './staff';
 const tablero = (sim: SimuladorJuego) => sim.vista('Tablero').payload as VistaTablero;
 
 describe('CaraStaff: paso responde', () => {
-  it('muestra la pregunta siempre visible y sin el marcador de equipos', async () => {
+  it('muestra la pregunta siempre visible y las tarjetas de equipo: TURNO para el que contesta y ESPERA para el otro', async () => {
     const sim = simuladorEn(ESCENAS['responde']);
     const { el, conexion } = await montarPantalla(PantallaStaff, sim);
     try {
@@ -14,8 +14,29 @@ describe('CaraStaff: paso responde', () => {
       expect(texto).not.toBe('');
       expect(el.querySelector('app-lista-respuestas')).not.toBeNull();
       expect(el.querySelector('app-cabecera-staff .pregunta')!.textContent).toContain(texto);
-      expect(el.querySelector('app-cabecera-staff .marcador')).toBeNull();
+      const primero = conexion.vista<'Staff'>()!.comun.primeroEnCara!;
+      const otro = primero === 'A' ? 'B' : 'A';
+      expect(el.querySelector(`app-marcador.equipo-${primero}`)!.classList).toContain('turno');
+      expect(el.querySelector(`app-marcador.equipo-${primero}`)!.textContent).toContain('TURNO');
+      expect(el.querySelector(`app-marcador.equipo-${otro}`)!.classList).toContain('atenuado');
+      expect(el.querySelector(`app-marcador.equipo-${otro}`)!.textContent).toContain('ESPERA');
+      expect(el.textContent).not.toContain('PRESIONÓ PRIMERO');
       expect(el.textContent).not.toContain('SOLO TÚ');
+    } finally {
+      sim.cerrar();
+    }
+  });
+
+  it('cuando contesta el rival, el TURNO pasa a su tarjeta y ya no hay tarjeta «dijo» ni «ahora contesta»', async () => {
+    const sim = simuladorEn(ESCENAS['rival']);
+    const { el, conexion } = await montarPantalla(PantallaStaff, sim);
+    try {
+      const primero = conexion.vista<'Staff'>()!.comun.primeroEnCara!;
+      const rival = primero === 'A' ? 'B' : 'A';
+      expect(el.querySelector(`app-marcador.equipo-${rival}`)!.classList).toContain('turno');
+      expect(el.querySelector(`app-marcador.equipo-${primero}`)!.classList).toContain('atenuado');
+      expect(el.textContent).not.toContain('AHORA CONTESTA');
+      expect(el.textContent).not.toContain('DIJO');
     } finally {
       sim.cerrar();
     }

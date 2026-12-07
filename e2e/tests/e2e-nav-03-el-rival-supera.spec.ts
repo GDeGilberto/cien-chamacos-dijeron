@@ -17,7 +17,7 @@ test('E2E_NAV_03_el_rival_supera_luis_dice_pavo_12_y_carmen_dice_buñuelos_16', 
   expect(staff.comun.fase).toBe('CaraACara');
   expect(staff.comandos).toContain('ResponderCara');
   expect(staff.comandos).toContain('RepetidaCara'); // "contesta el rival": una respuesta ya revelada cuenta como repetida
-  await expect(staff.page.getByText('AHORA CONTESTA')).toBeVisible();
+  await expect(staff.page.locator('app-marcador.equipo-B.turno')).toBeVisible(); // contesta el rival: su tarjeta lleva TURNO
   await tablero.verificarReveladas(['Pavo']);
   expect(await tablero.contiene('Buñuelos')).toBe(false);
   expect(tablero.comun.reloj?.tipo).toBe('CaraACara');
