@@ -79,7 +79,7 @@ export class Staff {
    * Crea la partida desde la pantalla "Nueva partida". Las pruebas dependen del orden del CSV (las preguntas salen en el orden
    * de la lista), así que por defecto apaga "Preguntas en orden aleatorio" (D-43); la app lo trae activado.
    */
-  async crearPartida(a: EquipoNuevo = LOS_TAMALEROS, b: EquipoNuevo = LAS_POZOLERAS, multiplicadores?: number[], ordenAleatorio = false) {
+  async crearPartida(a: EquipoNuevo = LOS_TAMALEROS, b: EquipoNuevo = LAS_POZOLERAS, multiplicadores?: number[], ordenAleatorio = false, relojes = false) {
     const p = this.page;
     await expect(p.getByRole('heading', { name: 'NUEVA PARTIDA' })).toBeVisible();
     const interruptor = p.getByRole('switch', { name: 'Preguntas en orden aleatorio' });
@@ -104,6 +104,18 @@ export class Staff {
     }
     await this.boton('CREAR PARTIDA').click();
     await this.esperarFase('Preparando');
+    // Las partidas nuevas nacen en modo manual, sin relojes (D-44): quien necesite relojes los activa con el interruptor de "Más acciones".
+    expect(this.vigia.comun?.modoManual).toBe(true);
+    if (relojes) await this.activarRelojes();
+  }
+
+  /** Quita el modo manual desde "Más acciones" (el servidor vuelve a programar relojes). */
+  async activarRelojes() {
+    await this.masAcciones();
+    await this.page.getByRole('dialog', { name: 'MÁS ACCIONES' }).getByRole('switch', { name: 'Modo manual (sin relojes)' }).click();
+    await expect.poll(() => this.vigia.comun?.modoManual).toBe(false);
+    await this.page.keyboard.press('Escape');
+    await expect(this.page.getByRole('dialog', { name: 'MÁS ACCIONES' })).toBeHidden();
   }
 
   /** Espera a que el staff reciba una vista con esa fase. */

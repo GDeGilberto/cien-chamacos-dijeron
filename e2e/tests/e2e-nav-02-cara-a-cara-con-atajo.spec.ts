@@ -7,7 +7,7 @@ test('E2E_NAV_02_cara_a_cara_con_atajo_el_staff_marca_a_y_luis_dice_la_numero_1'
   const p = juego.pregunta; // P01: Tamales 30, Buñuelos 16, Pavo 12...
   expect(p.id).toBe('P01');
 
-  // Antes de marcar quién fue primero, el tablero NO sabe la pregunta (R-CAC-01): ni en el DOM ni en el mensaje.
+  // En el cara a cara el tablero NO sabe la pregunta mientras el staff no toque el ojo (D-45): ni en el DOM ni en el mensaje.
   expect(tablero.comun.fase).toBe('CaraACara');
   expect(tablero.vigia.estado.pregunta).toBeNull();
   await expect(tablero.page.getByText('¡CARA A CARA!')).toBeVisible();
@@ -18,12 +18,14 @@ test('E2E_NAV_02_cara_a_cara_con_atajo_el_staff_marca_a_y_luis_dice_la_numero_1'
   expect(staff.estado.pregunta?.texto).toBe(p.texto);
   await expect(presentador!.page.getByText(p.texto)).toBeVisible();
 
-  // El staff marca a Los Tamaleros: el tablero revela la pregunta y arranca el reloj de 5 s.
+  // El staff marca a Los Tamaleros y arranca el reloj de 5 s. La pregunta sigue fuera del tablero: el staff la lee en voz alta (D-45).
   await staff.tocar(/^Los Tamaleros/);
   await juego.sincronizar();
   expect(tablero.comun.primeroEnCara).toBe('A');
   expect(tablero.comun.reloj?.tipo).toBe('CaraACara');
-  await expect(tablero.page.getByText(p.texto)).toBeVisible();
+  expect(tablero.vigia.estado.pregunta).toBeNull();
+  expect(await tablero.contiene(p.texto)).toBe(false);
+  await expect(staff.page.getByTestId('pregunta-staff')).toContainText(p.texto);
   await expect(tablero.page.getByText(/GANARON EL BOTÓN|RESPONDE LUIS/i)).toBeVisible();
   // El rival del que ganó el botón se ve atenuado (y el ganador destacado); el banner lo dice con texto.
   await expect(tablero.page.locator('.equipo.b')).toHaveClass(/atenuado/);
