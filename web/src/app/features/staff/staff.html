@@ -2,28 +2,23 @@
 <header class="estado" [class.apagado]="conexion.reconectando()">
   <img src="/assets/punto-en-linea.svg" alt="" width="12" height="12" [class.gris]="conexion.transporte() !== 'conectado'" />
   <span class="c-rotulo">{{ t.rol }} · {{ conexion.transporte() === 'conectado' ? tc.enLinea : tc.sinConectar }}</span>
+  @if (c?.modoManual) {
+    <span class="etiqueta-manual c-rotulo">{{ t.manualEtiqueta }}</span>
+  }
   <span class="espacio"></span>
   @if (c?.ronda; as r) {
     <app-pildora-ronda [ronda]="r" variante="celular" />
   }
 </header>
 
-@if (c?.modoManual) {
-  <div class="manual" role="status">
-    <div>
-      <p class="c-rotulo">{{ t.manualActivoTitulo }}</p>
-      <p class="c-nota">{{ t.manualActivoDetalle }}</p>
-    </div>
-    @if (a.puede('CambiarModoManual')) {
-      <button type="button" class="quitar c-rotulo" [disabled]="a.deshabilitado('CambiarModoManual')" (click)="a.alternarManual()">{{ t.quitarManual }}</button>
-    }
-  </div>
-}
-
 @if (conexion.reconectando()) {
   <app-aviso class="flotante" [aviso]="{ tipo: 'Reconectando', titulo: tc.reconectando, detalle: tc.reconectandoDetalle }" />
 } @else if (conexion.aviso(); as aviso) {
   <app-aviso class="flotante" [aviso]="aviso" />
+}
+
+@if (avisoManual()) {
+  <p class="nota c-cuerpo" role="status">{{ t.manualAviso }}</p>
 }
 
 @if (nota(); as n) {

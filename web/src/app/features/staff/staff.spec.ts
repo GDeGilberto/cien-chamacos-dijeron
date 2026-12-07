@@ -72,34 +72,63 @@ describe('PantallaStaff', () => {
 });
 
 describe('PantallaStaff en modo manual (R-GEN-04)', () => {
-  it('sin modo manual no hay indicador; en la lista hay un interruptor para activarlo', async () => {
+  const activarManual = (sim: SimuladorJuego) =>
+    sim.enviar({ tipo: 'CambiarModoManual', commandId: 'm1', turnoId: sim.estadoActual!.turnoId, payload: { activo: true } });
+
+  afterEach(() => vi.useRealTimers());
+
+  it('sin modo manual no hay etiqueta; en la lista hay un interruptor que la enciende', async () => {
     const { el, f, sim } = await montar(0);
-    expect(el.querySelector('.manual')).toBeNull();
+    expect(el.querySelector('.etiqueta-manual')).toBeNull();
     const activar = el.querySelector<HTMLButtonElement>('.activar-manual')!;
     expect(activar.getAttribute('role')).toBe('switch');
     activar.click();
     await vi.waitFor(() => {
       f.detectChanges();
-      expect(el.querySelector('.manual')).not.toBeNull();
+      expect(el.querySelector('.etiqueta-manual')).not.toBeNull();
     });
-    expect(el.querySelector('.manual')!.textContent).toContain(t.manualActivoTitulo);
+    expect(el.querySelector('.etiqueta-manual')!.textContent).toContain(t.manualEtiqueta);
     expect(el.querySelector('.activar-manual')).toBeNull();
+    expect(el.querySelector('.manual')).toBeNull(); // ya no hay bloque grande con QUITAR
     sim.cerrar();
   });
 
-  it('con modo manual muestra el indicador, permite quitarlo y oculta "dar más tiempo"', async () => {
+  it('al encenderlo muestra la etiqueta, un aviso temporal y oculta "dar más tiempo"', async () => {
     const { el, f, sim } = await montar(7);
-    await sim.enviar({ tipo: 'CambiarModoManual', commandId: 'm1', turnoId: sim.estadoActual!.turnoId, payload: { activo: true } });
-    await vi.waitFor(() => {
-      f.detectChanges();
-      expect(el.querySelector('.manual')).not.toBeNull();
-    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    void activarManual(sim);
+    await vi.advanceTimersByTimeAsync(50);
+    f.detectChanges();
+    expect(el.querySelector('.etiqueta-manual')).not.toBeNull();
+    expect(el.textContent).toContain(t.manualAviso);
+    expect(el.querySelector('[role="status"]:not(.cargando)')).not.toBeNull();
     expect(el.textContent).not.toContain(t.darMasTiempo);
-    el.querySelector<HTMLButtonElement>('.quitar')!.click();
-    await vi.waitFor(() => {
-      f.detectChanges();
-      expect(el.querySelector('.manual')).toBeNull();
+    await vi.advanceTimersByTimeAsync(6000);
+    f.detectChanges();
+    expect(el.textContent).not.toContain(t.manualAviso);
+    expect(el.querySelector('.etiqueta-manual')).not.toBeNull(); // la etiqueta sigue mientras esté activo
+    sim.cerrar();
+  });
+
+  it('al cargar con el modo manual ya activo no muestra el aviso, solo la etiqueta', async () => {
+    const sim = new SimuladorJuego();
+    sim.crearPartida(PARTIDA_EJEMPLO, 'p1');
+    sim.irAEscena(7);
+    await activarManual(sim);
+    TestBed.configureTestingModule({
+      imports: [PantallaStaff],
+      providers: [provideRouter([]), { provide: API_JUEGO, useValue: new ApiSimulada(sim) }],
     });
+    TestBed.overrideComponent(PantallaStaff, { add: { providers: [{ provide: FUENTE_DE_VISTAS, useValue: new FuenteSimulada(sim) }] } });
+    const f = TestBed.createComponent(PantallaStaff);
+    f.detectChanges();
+    const conexion = f.debugElement.injector.get(ConexionJuego);
+    await vi.waitFor(() => expect(conexion.vista()).not.toBeNull());
+    f.detectChanges();
+    await f.whenStable();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('.etiqueta-manual')).not.toBeNull();
+    expect(el.textContent).not.toContain(t.manualAviso);
     sim.cerrar();
   });
 });

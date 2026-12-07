@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { ConexionJuego } from '../../core/conexion-juego';
@@ -49,6 +49,7 @@ export class PantallaStaff implements OnInit {
   protected readonly conexion = inject(ConexionJuego);
   private readonly seguidor = inject(SeguidorDePartida);
   private readonly ruta = inject(ActivatedRoute);
+  private readonly destruccion = inject(DestroyRef);
   protected readonly t = TEXTOS.staff;
   protected readonly tc = TEXTOS.conexion;
 
@@ -110,8 +111,28 @@ export class PantallaStaff implements OnInit {
     return c ? (c.a.enControl ? c.a.nombre : c.b.nombre) : '';
   }
 
+  /** Aviso temporal al encender el modo manual durante la sesión (no al cargar con él ya activo). */
+  protected readonly avisoManual = signal(false);
+  private manualAnterior: boolean | null = null;
+  private temporizadorAviso: ReturnType<typeof setTimeout> | undefined;
+
   constructor() {
     vigilarPermiso('Staff');
+    effect(() => {
+      const c = this.a.comun();
+      if (!c) return;
+      const encendido = c.modoManual;
+      if (this.manualAnterior === false && encendido) {
+        this.avisoManual.set(true);
+        clearTimeout(this.temporizadorAviso);
+        this.temporizadorAviso = setTimeout(() => this.avisoManual.set(false), 6000);
+      } else if (!encendido) {
+        clearTimeout(this.temporizadorAviso);
+        this.avisoManual.set(false);
+      }
+      this.manualAnterior = encendido;
+    });
+    this.destruccion.onDestroy(() => clearTimeout(this.temporizadorAviso));
   }
 
   ngOnInit(): void {
