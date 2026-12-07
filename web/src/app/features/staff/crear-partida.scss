@@ -135,3 +135,15 @@ textarea::placeholder {
   color: var(--text-secondary);
   opacity: 0.8;
 }
+.enlace {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--text-accent);
+  text-decoration: underline;
+}
+.enlace:focus-visible {
+  outline: 3px solid var(--color-cyan-400);
+  outline-offset: 2px;
+}

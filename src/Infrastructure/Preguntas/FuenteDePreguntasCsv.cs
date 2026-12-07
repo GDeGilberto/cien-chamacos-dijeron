@@ -18,7 +18,16 @@ public sealed partial class FuenteDePreguntasCsv(
 {
     public const int MinimoRespuestas = 3;
     public const int MaximoRespuestas = 8;
-    private const int ColumnasFijas = 3;
+    public const int ColumnasFijas = 3;
+
+    /// <summary>Límites de longitud (D-40): protegen el tablero y el archivo. Aplican igual al leer, al editar y al importar.</summary>
+    public const int MaximoId = 20;
+    public const int MaximoCategoria = 40;
+    public const int MaximoPregunta = 200;
+    public const int MaximoRespuesta = 80;
+
+    /// <summary>Una sola operación sobre preguntas.csv a la vez: lo toman el lector de cada partida y el banco que lo edita (D-40).</summary>
+    public static SemaphoreSlim CerrojoDelArchivo { get; } = new(1, 1);
 
     public async Task<IReadOnlyList<Pregunta>> CargarAsync(CancellationToken ct)
     {
@@ -29,7 +38,18 @@ public sealed partial class FuenteDePreguntasCsv(
             return [];
         }
 
-        var resultado = Leer(await File.ReadAllTextAsync(ruta, Encoding.UTF8, ct));
+        string contenido;
+        await CerrojoDelArchivo.WaitAsync(ct);
+        try
+        {
+            contenido = await File.ReadAllTextAsync(ruta, Encoding.UTF8, ct);
+        }
+        finally
+        {
+            CerrojoDelArchivo.Release();
+        }
+
+        var resultado = Leer(contenido);
         foreach (var error in resultado.Errores)
         {
             LogErrorDeLinea(logger, ruta, error.Linea, error.Mensaje);
@@ -77,13 +97,20 @@ public sealed partial class FuenteDePreguntasCsv(
         return new ResultadoCsv(preguntas, errores);
     }
 
-    private static string? Validar(IReadOnlyList<string> campos, out Pregunta? pregunta)
+    /// <summary>La validación de una pregunta (R-PRG-01, D-08 y límites). La usan el lector del CSV y el editor: un solo criterio.
+    /// Devuelve el motivo del rechazo o null si es válida.</summary>
+    public static string? Validar(IReadOnlyList<string> campos, out Pregunta? pregunta)
     {
         pregunta = null;
         var c = campos.Select(x => x.Trim()).ToList();
         if (c.Count < ColumnasFijas || c.Take(ColumnasFijas).Any(string.IsNullOrEmpty))
         {
             return "Faltan id, categoría o pregunta";
+        }
+
+        if (c[0].Length > MaximoId || c[1].Length > MaximoCategoria || c[2].Length > MaximoPregunta)
+        {
+            return $"Id, categoría o pregunta demasiado largos (máximo {MaximoId}, {MaximoCategoria} y {MaximoPregunta} caracteres)";
         }
 
         if (c.Count > ColumnasFijas + (2 * MaximoRespuestas) && c.Skip(ColumnasFijas + (2 * MaximoRespuestas)).Any(x => x.Length > 0))
@@ -110,6 +137,11 @@ public sealed partial class FuenteDePreguntasCsv(
             if (!int.TryParse(puntos, NumberStyles.None, CultureInfo.InvariantCulture, out var valor) || valor <= 0)
             {
                 return $"Los puntos de la respuesta {n} deben ser un entero positivo";
+            }
+
+            if (texto.Length > MaximoRespuesta)
+            {
+                return $"La respuesta {n} pasa de {MaximoRespuesta} caracteres";
             }
 
             respuestas.Add((texto, valor));

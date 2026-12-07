@@ -23,6 +23,23 @@ Versión Navidad. Los tipos viven en C# (`src/Domain/Comandos.cs`, `src/Domain/V
 - Los PIN de staff y presentador se configuran en el servidor (`.env`: `PIN_STAFF`, `PIN_PRESENTADOR`). Nunca se muestran en el proyector.
 - El tablero no necesita PIN: solo recibe la vista del tablero, que no tiene nada secreto.
 
+## Preguntas (REST, solo Staff)
+
+Editan `preguntas.csv` (D-40). Piden la cookie de sesión del **Staff**: sin sesión `401`, con la del presentador `403`. Las respuestas llevan `Cache-Control: no-store`. Los cambios aplican desde la siguiente partida (D-34). Los textos y límites se validan con el mismo criterio del lector del CSV; un rechazo da `400` con `errors.pregunta`.
+
+| Método | Ruta | Cuerpo | Respuesta |
+|---|---|---|---|
+| `GET` | `/api/preguntas` | — | `{ preguntas: [{ id, categoria, pregunta, respuestas: [{ numero, texto, puntos }] }], descartadas: [{ linea, mensaje }], total, minimoParaEmpezar: 8, advertencia }`. `descartadas` son las líneas inválidas del archivo (el juego las ignora) |
+| `POST` | `/api/preguntas` | `{ categoria, pregunta, respuestas: [{ texto, puntos }] }` | `201 { pregunta, total, advertencia }`. El id lo genera el servidor (siguiente número libre con el prefijo de los existentes). `409` si el banco ya tiene 500 |
+| `PUT` | `/api/preguntas/{id}` | igual que `POST` | `200 { pregunta, total, advertencia }`; `404` si no existe. El id no cambia |
+| `DELETE` | `/api/preguntas/{id}` | — | `200 { pregunta, total, advertencia }` (la pregunta quitada); `404` si no existe |
+| `POST` | `/api/preguntas/importar?modo=combinar\|reemplazar&aplicar=true\|false` | el CSV (`text/csv`, UTF-8, hasta 1 MiB; `413` si pasa) | `{ modo, aplicado, validas, invalidas, errores: [{ linea, mensaje }], nuevas, actualizadas, totalResultante, advertencia, motivo }`. Sin `aplicar=true` es solo vista previa y no cambia nada. `combinar` reemplaza por id y agrega las nuevas; `reemplazar` deja solo las válidas del archivo. Con 0 válidas no se aplica (`motivo`) |
+| `GET` | `/api/preguntas/exportar` | — | `200 text/csv` (`preguntas.csv`), mismo encabezado. Las celdas que empiezan con `=`, `+`, `-` o `@` salen con una comilla simple delante (anti inyección de fórmulas en Excel); lo guardado no cambia |
+
+- `advertencia` (texto o `null`) avisa de que quedan menos de 8 preguntas válidas (D-14); no impide guardar.
+- Límites: id 20, categoría 40, pregunta 200 y respuesta 80 caracteres; de 3 a 8 respuestas con puntos enteros positivos y sin repetir; 500 preguntas como máximo.
+- Antes de cada cambio se copia `preguntas.csv` a `Juego__CarpetaRespaldos` como `preguntas-AAAAMMDD-HHmmss-fff-NN.csv` y se conservan las últimas 20 (`Juego__RespaldosDePreguntasAConservar`).
+
 ## Hub SignalR `/hub/juego`
 
 ### Cliente → servidor
@@ -146,3 +163,4 @@ Ver `src/Domain/Vistas.cs`. Lo esencial:
 | ¿El presentador necesita PIN? | Sí: su vista trae todas las respuestas |
 | Privacidad en Navidad | No se guardan datos del público (no hay encuesta). Solo nombres de equipos e integrantes que pone el staff |
 | Respaldos `VACUUM INTO` | En `/data/respaldos`, se guardan los últimos 10 |
+| Respaldos de `preguntas.csv` | Antes de cada edición desde `/staff/preguntas` (D-40), en la misma carpeta, con el prefijo `preguntas-`; se guardan los últimos 20 |

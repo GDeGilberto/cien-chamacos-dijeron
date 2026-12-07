@@ -9,6 +9,7 @@ import {
 } from '../contratos';
 import { FuenteDeVistas, OyenteDeVistas } from '../fuente-de-vistas';
 import { nuevoCommandId } from '../uuid';
+import { BancoSimulado } from './banco-simulado';
 import {
   decidir,
   EstadoSim,
@@ -81,6 +82,8 @@ export class SimuladorJuego {
   private canal: BroadcastChannel | null = null;
   /** Cambia en cada "arranque" del servidor de juguete (como el Guid del servidor real). */
   readonly epoca = nuevoCommandId();
+  /** Preguntas editables (/api/preguntas simulado). La siguiente partida usa su estado actual (D-40). */
+  readonly banco = new BancoSimulado();
 
   constructor(
     private readonly opciones: { latenciaMs?: number; ahora?: () => number; sincronizar?: boolean } = {},
@@ -106,7 +109,7 @@ export class SimuladorJuego {
   }
 
   crearPartida(nueva: PartidaNueva, id = `demo-${++contadorPartidas}`): string {
-    this.cambiar(crearEstado(id, nueva));
+    this.cambiar(crearEstado(id, nueva, this.banco.paraPartida()));
     this.procesados.clear();
     this.difundir({ tipo: 'estado', estado: this.estado });
     return id;

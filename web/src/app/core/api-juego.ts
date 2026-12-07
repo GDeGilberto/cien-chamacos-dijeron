@@ -1,5 +1,6 @@
 import { inject, Injectable, InjectionToken } from '@angular/core';
 import { PartidaNueva, RolPantalla } from './contratos';
+import { CambioPregunta, ErrorApi, ListaPreguntas, ModoImportacion, PreguntaEditada, ResultadoImportacion } from './preguntas';
 
 export type ResultadoPin = 'ok' | 'incorrecto' | 'bloqueado' | 'error';
 
@@ -11,6 +12,16 @@ export interface ApiJuego {
   partidaActual(): Promise<string | null>;
   /** `POST /api/partidas` (solo staff). */
   crearPartida(nueva: PartidaNueva): Promise<string>;
+  /** GET /api/preguntas (solo staff, D-40). */
+  preguntas(): Promise<ListaPreguntas>;
+  /** POST /api/preguntas (sin id) o PUT /api/preguntas/{id}. Lanza ErrorApi con el motivo si el servidor la rechaza. */
+  guardarPregunta(id: string | null, pregunta: PreguntaEditada): Promise<CambioPregunta>;
+  /** DELETE /api/preguntas/{id}. */
+  eliminarPregunta(id: string): Promise<CambioPregunta>;
+  /** POST /api/preguntas/importar. Con plicar en false solo calcula la vista previa. */
+  importarPreguntas(csv: string, modo: ModoImportacion, aplicar: boolean): Promise<ResultadoImportacion>;
+  /** GET /api/preguntas/exportar: el CSV como texto. */
+  exportarPreguntas(): Promise<string>;
 }
 
 export const API_JUEGO = new InjectionToken<ApiJuego>('ApiJuego');
@@ -55,6 +66,58 @@ export class ApiHttp implements ApiJuego {
     });
     if (!r.ok) throw new Error(`partidas ${r.status}`);
     return ((await r.json()) as { partidaId: string }).partidaId;
+  }
+
+  async preguntas(): Promise<ListaPreguntas> {
+    return (await this.pedir('/api/preguntas', { cache: 'no-store' })).json() as Promise<ListaPreguntas>;
+  }
+
+  async guardarPregunta(id: string | null, pregunta: PreguntaEditada): Promise<CambioPregunta> {
+    const r = await this.pedir(id === null ? '/api/preguntas' : `/api/preguntas/${encodeURIComponent(id)}`, {
+      method: id === null ? 'POST' : 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(pregunta),
+    });
+    return (await r.json()) as CambioPregunta;
+  }
+
+  async eliminarPregunta(id: string): Promise<CambioPregunta> {
+    return (await (await this.pedir(`/api/preguntas/${encodeURIComponent(id)}`, { method: 'DELETE' })).json()) as CambioPregunta;
+  }
+
+  async importarPreguntas(csv: string, modo: ModoImportacion, aplicar: boolean): Promise<ResultadoImportacion> {
+    const r = await this.pedir(`/api/preguntas/importar?modo=${modo}&aplicar=${aplicar}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/csv; charset=utf-8' },
+      body: csv,
+    });
+    return (await r.json()) as ResultadoImportacion;
+  }
+
+  async exportarPreguntas(): Promise<string> {
+    return (await this.pedir('/api/preguntas/exportar', { cache: 'no-store' })).text();
+  }
+
+  /** Pide algo al servidor con la cookie del staff y lanza ErrorApi (con el motivo, si lo hay) si no sale bien. */
+  private async pedir(url: string, init: RequestInit = {}): Promise<Response> {
+    let r: Response;
+    try {
+      r = await this.f(url, { credentials: 'same-origin', ...init });
+    } catch {
+      throw new ErrorApi(0, 'Sin respuesta del servidor');
+    }
+    if (r.ok) return r;
+    throw new ErrorApi(r.status, await motivoDe(r));
+  }
+}
+
+/** El motivo que manda el servidor: { error } o los errores de validación (ProblemDetails). */
+async function motivoDe(r: Response): Promise<string> {
+  try {
+    const c = (await r.json()) as { error?: string; errors?: Record<string, string[]> };
+    return c.error ?? Object.values(c.errors ?? {}).flat().join('. ');
+  } catch {
+    return '';
   }
 }
 

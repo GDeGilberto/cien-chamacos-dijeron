@@ -1,0 +1,134 @@
+:host {
+  display: block;
+}
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+h2 {
+  font-size: 32px;
+}
+.id,
+.ayuda,
+.etiqueta,
+.detalle {
+  margin: 0;
+  color: var(--text-secondary);
+}
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+input,
+textarea {
+  min-height: 48px;
+  padding: 0 14px;
+  border: 2px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  color: var(--text-primary);
+  background: var(--color-indigo-950);
+}
+textarea {
+  padding: 10px 14px;
+  resize: vertical;
+}
+input:focus-visible,
+textarea:focus-visible,
+button:focus-visible {
+  outline: 3px solid var(--color-cyan-400);
+  outline-offset: 2px;
+}
+input[aria-invalid='true'],
+textarea[aria-invalid='true'] {
+  border-color: var(--color-red-500);
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-secondary);
+  opacity: 0.8;
+}
+fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+legend {
+  margin-bottom: 4px;
+  color: var(--text-secondary);
+}
+.filas {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px 48px;
+  gap: 8px;
+  align-items: center;
+}
+.fila-error {
+  grid-column: 1 / -1;
+}
+.puntos {
+  text-align: center;
+}
+.quitar {
+  width: 48px;
+  height: 48px;
+  border: 2px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-navy-800);
+  color: var(--text-primary);
+  font: 700 26px/1 var(--fuente-texto);
+  cursor: pointer;
+}
+.quitar:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+.herramientas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+.enlace {
+  min-height: 48px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--text-accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.enlace:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+.error,
+.rojo {
+  margin: 0;
+  color: var(--text-danger);
+}
+.botones,
+.confirmar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+@media (min-width: 640px) {
+  .botones {
+    flex-direction: row;
+  }
+  .botones > * {
+    flex: 1;
+  }
+}

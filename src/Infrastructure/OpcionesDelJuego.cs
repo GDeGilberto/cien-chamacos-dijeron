@@ -21,6 +21,9 @@ public sealed class OpcionesDelJuego
     /// <summary>Respaldos <c>VACUUM INTO</c> que se conservan (docs/06-contratos.md).</summary>
     public int RespaldosAConservar { get; set; } = 10;
 
+    /// <summary>Copias de <c>preguntas.csv</c> que se conservan en <see cref="CarpetaRespaldos"/> antes de cada edición (D-40).</summary>
+    public int RespaldosDePreguntasAConservar { get; set; } = 20;
+
     /// <summary>Carpeta de las llaves de Data Protection (firman la cookie). Null = la de ASP.NET por defecto.
     /// En Docker va en el volumen para que la sesión del staff sobreviva a un reinicio.</summary>
     public string? CarpetaLlaves { get; set; }

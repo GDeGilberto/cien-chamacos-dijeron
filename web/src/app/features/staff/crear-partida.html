@@ -1,4 +1,5 @@
 <h1 class="c-titulo">{{ t.nuevaPartida }}</h1>
+<a class="enlace c-cuerpo" routerLink="/staff/preguntas">{{ t.preguntasEnlace }} →</a>
 <form (ngSubmit)="crear()">
   @for (
     eq of [
