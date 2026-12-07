@@ -31,6 +31,13 @@ test('E2E_NAV_06_todas_reveladas_a_revela_las_6_con_2_x_el_servidor_reparte_solo
   expect(staff.comun.fase).not.toBe('Robo');
   expect(tablero.vigia.vistas.some((v) => v.payload.comun.fase === 'Robo')).toBe(false);
 
+  // No faltó ninguna respuesta (D-38): no hay nada que mostrar y SIGUIENTE ya está habilitado.
+  expect(staff.estado.restantesPorMostrar).toEqual([]);
+  expect(staff.comandos).not.toContain('RevelarRestante');
+  expect(staff.comandos).not.toContain('RevelarRestantes');
+  expect(staff.comandos).toContain('SiguienteRonda');
+  await expect(staff.boton('SIGUIENTE')).toBeEnabled();
+
   // Sin confirmar nada: el marcador ya es 80 - 0 en las pantallas y el staff solo ve "REPARTO HECHO" (R-BAN-02).
   expect(staff.comun.a.puntos).toBe(80);
   expect(staff.comun.b.puntos).toBe(0);

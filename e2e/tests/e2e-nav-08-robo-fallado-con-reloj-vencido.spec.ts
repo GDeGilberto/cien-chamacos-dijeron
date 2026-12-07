@@ -51,6 +51,11 @@ test('E2E_NAV_08_robo_fallado_vence_el_r10_el_staff_marca_fallo_y_no_se_puede_de
   // El staff marca "Falló" (la respuesta del robo no estaba): el servidor reparte el banco 30 a A (R-ROB-05, R-BAN-02).
   await staff.tocar(staff.page.getByRole('alertdialog').getByRole('button', { name: 'SÍ, NO ESTÁ' }));
   await staff.esperarFase('FinRonda');
+  // El tablero muestra la X grande del robo fallado de Las Pozoleras aunque la fase ya sea FinRonda (D-39).
+  expect(tablero.vigia.estado.fallo).toMatchObject({ tipo: 'Robo', equipo: 'B' });
+  await expect(tablero.page.locator('app-fallo-tablero[data-tipo="Robo"]')).toBeVisible();
+  await expect(tablero.page.locator('app-fallo-tablero')).toContainText('¡ROBO FALLADO!');
+  await expect(tablero.page.locator('app-fallo-tablero')).toContainText(/las pozoleras/i);
   await juego.verificar();
   expect(staff.comun.banco).toBe(30);
   expect(staff.comun.reloj).toBeNull();

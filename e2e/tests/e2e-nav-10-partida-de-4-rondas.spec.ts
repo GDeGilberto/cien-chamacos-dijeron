@@ -26,7 +26,7 @@ test('E2E_NAV_10_partida_de_4_rondas_con_multiplicadores_1_1_2_3_y_ganador', asy
     await expect(tablero.page.locator('app-fin-ronda-tablero app-marcador.equipo-A .puntos')).toHaveText(String(marcador[0]));
     await expect(tablero.page.locator('app-fin-ronda-tablero app-marcador.equipo-B .puntos')).toHaveText(String(marcador[1]));
     if (ronda < 4) {
-      await staff.tocar('SIGUIENTE');
+      await juego.siguienteRonda();
       await staff.esperarFase('CaraACara');
       await juego.verificar();
       expect(staff.comun.ronda?.numero).toBe(ronda + 1);
@@ -98,7 +98,7 @@ test('E2E_NAV_10_partida_de_4_rondas_con_multiplicadores_1_1_2_3_y_ganador', asy
   await terminarRonda(4, 3, 171, 'B', [80, 368]);
 
   // ---- Final: gana el de más puntos (R-FIN-01) y las tres pantallas coinciden.
-  await staff.tocar('SIGUIENTE');
+  await juego.siguienteRonda();
   await staff.esperarFase('Terminada');
   await juego.sincronizar();
   expect(staff.comun.ganador).toBe('B');

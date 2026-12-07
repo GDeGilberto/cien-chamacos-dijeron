@@ -30,6 +30,10 @@ export interface Vista {
   comun: Comun;
   /** Solo en la vista del staff, en FinRonda: a quién repartió el servidor el banco (R-BAN-02). */
   beneficiario?: 'A' | 'B' | null;
+  /** Solo en la vista del staff, en FinRonda: números de las respuestas que faltaron y el tablero aún no muestra (D-38). */
+  restantesPorMostrar?: number[];
+  /** Solo en la vista del tablero: último fallo (D-39); `id` crece con cada fallo. */
+  fallo?: { id: number; tipo: 'CaraACara' | 'Turno' | 'Robo'; equipo: 'A' | 'B' } | null;
   pregunta: { categoria: string; texto: string } | null;
   casillas: Casilla[];
   aviso?: string | null;
@@ -95,12 +99,12 @@ export class Vigia {
     if (this.rol === 'Tablero') this.revisarFuga(sobre);
   }
 
-  /** ADR 0009: el tablero solo recibe texto de lo revelado (o de lo que "vale 0" al cerrar la ronda). */
+  /** ADR 0009: el tablero solo recibe texto de lo revelado (o de lo que "vale 0" cuando el staff lo muestra al cerrar la ronda). */
   private revisarFuga(sobre: Sobre) {
     const v = sobre.payload;
     for (const c of v.casillas) {
       if (c.revelada) continue;
-      // Al cerrar la ronda el servidor revela las restantes con 0 puntos; siguen así hasta abrir la ronda siguiente (R-BAN-03).
+      // Las restantes que el staff mostró en el fin de ronda llegan con 0 puntos y siguen así hasta abrir la ronda siguiente (R-BAN-03, D-38).
       const valeCero = ['FinRonda', 'Terminada', 'Abandonada'].includes(v.comun.fase) && c.puntos === 0;
       if ((c.texto !== null || c.puntos !== null) && !valeCero) {
         this.fugas.push(`seq ${sobre.seq}: casilla ${c.numero} sin revelar trae ${JSON.stringify(c)}`);
