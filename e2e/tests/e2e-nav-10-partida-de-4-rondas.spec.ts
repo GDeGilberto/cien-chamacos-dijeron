@@ -23,8 +23,8 @@ test('E2E_NAV_10_partida_de_4_rondas_con_multiplicadores_1_1_2_3_y_ganador', asy
     for (const v of [tablero.vigia, presentador!.vigia]) {
       expect([v.comun?.a.puntos, v.comun?.b.puntos]).toEqual(marcador);
     }
-    await expect(tablero.page.locator('.marcador .equipo.a .cifra')).toHaveText(String(marcador[0]));
-    await expect(tablero.page.locator('.marcador .equipo.b .cifra')).toHaveText(String(marcador[1]));
+    await expect(tablero.page.locator('app-fin-ronda-tablero app-marcador.equipo-A .puntos')).toHaveText(String(marcador[0]));
+    await expect(tablero.page.locator('app-fin-ronda-tablero app-marcador.equipo-B .puntos')).toHaveText(String(marcador[1]));
     if (ronda < 4) {
       await staff.tocar('SIGUIENTE');
       await staff.esperarFase('CaraACara');
