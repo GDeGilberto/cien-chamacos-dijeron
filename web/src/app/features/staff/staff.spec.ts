@@ -53,7 +53,6 @@ describe('PantallaStaff', () => {
       ['Deshacer', t.deshacer],
       ['EmpezarPartida', t.empezarPartida],
       ['SiguienteRonda', t.siguiente],
-      ['RevelarRestantes', t.revelarRestantes],
     ];
     for (const [tipo, texto] of mapa) {
       expect(botones.some((b) => b.includes(texto)), tipo).toBe(permitidos.includes(tipo));
@@ -76,6 +75,19 @@ describe('PantallaStaff en modo manual (R-GEN-04)', () => {
     sim.enviar({ tipo: 'CambiarModoManual', commandId: 'm1', turnoId: sim.estadoActual!.turnoId, payload: { activo: true } });
 
   afterEach(() => vi.useRealTimers());
+
+  it('R_GEN_04: en modo manual no existe "YA REPITIÓ" y se puede marcar de inmediato', async () => {
+    const { el, f, sim } = await montar(5); // control para A, esperando "Ya repitió" (sin modo manual)
+    expect(textos(el).some((b) => b.includes(t.yaRepeti))).toBe(true);
+    await sim.enviar({ tipo: 'CambiarModoManual', commandId: 'm2', turnoId: sim.estadoActual!.turnoId, payload: { activo: true } });
+    await vi.waitFor(() => {
+      f.detectChanges();
+      expect(el.querySelector('.etiqueta-manual')).not.toBeNull();
+    });
+    expect(textos(el).some((b) => b.includes(t.yaRepeti))).toBe(false);
+    expect(textos(el).some((b) => b.includes(t.marcarX))).toBe(true);
+    sim.cerrar();
+  });
 
   it('sin modo manual no hay etiqueta; en la lista hay un interruptor que la enciende', async () => {
     const { el, f, sim } = await montar(0);
