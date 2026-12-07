@@ -66,6 +66,45 @@ public sealed class MotorRealTests : IAsyncLifetime, IDisposable
         await Aceptado(otraVez, "Reanudar", factory: reiniciada);
     }
 
+    [Fact]
+    public async Task R_BAN_03_las_restantes_las_muestra_el_staff_con_idempotencia_y_bloquean_la_siguiente_ronda()
+    {
+        await using var staff = await _fabrica.ConectarAsync(_cookieStaff);
+        await staff.UnirseAsync(_partidaId, Rol.Staff);
+        await Aceptado(staff, "EmpezarPartida");
+        await Aceptado(staff, "SiguienteRonda");
+        await Aceptado(staff, "MarcarPrimero", new { equipo = "A" });
+        await Aceptado(staff, "ResponderCara", new { numero = 1 });
+        for (var i = 0; i < 3; i++)
+        {
+            await Aceptado(staff, "MarcarX");
+        }
+
+        await Aceptado(staff, "ResponderRobo", new { numero = (int?)null });
+        Assert.Equal(Fase.FinRonda, (await Estado(_fabrica))!.Fase);
+
+        var turno = (await Estado(_fabrica))!.TurnoId;
+        var bloqueada = await staff.EnviarAsync("SiguienteRonda", turnoId: turno);
+        Assert.False(bloqueada.GetProperty("aceptado").GetBoolean(), bloqueada.GetRawText());
+        Assert.Equal("EstadoInvalido", bloqueada.GetProperty("rechazo").GetProperty("codigo").GetString());
+
+        var id = Guid.NewGuid();
+        var primera = await staff.EnviarAsync("RevelarRestante", new { numero = 2 }, id, turno);
+        var repetida = await staff.EnviarAsync("RevelarRestante", new { numero = 2 }, id, turno);
+        Assert.True(primera.GetProperty("aceptado").GetBoolean(), primera.GetRawText());
+        Assert.Equal(primera.GetRawText(), repetida.GetRawText());
+        var mostradas = (await Estado(_fabrica))!.RestantesMostradas;
+        Assert.Equal([2], mostradas);
+
+        var otraVez = await staff.EnviarAsync("RevelarRestante", new { numero = 2 }, turnoId: turno);
+        Assert.Equal("DatosInvalidos", otraVez.GetProperty("rechazo").GetProperty("codigo").GetString());
+
+        await Aceptado(staff, "RevelarRestantes");
+        Assert.Empty(Motor.Pendientes((await Estado(_fabrica))!));
+        await Aceptado(staff, "SiguienteRonda");
+        Assert.Equal(2, (await Estado(_fabrica))!.Ronda);
+    }
+
     private async Task<EstadoPartida?> Estado(FabricaDeJuego fabrica) =>
         await fabrica.Services.GetRequiredService<IServicioDePartidas>().EstadoAsync(_partidaId, default);
 

@@ -68,6 +68,8 @@ internal static class C
     public static ResponderRobo Robo(int? n) => new(n) { CommandId = NuevoId(), Rol = Rol.Staff };
     public static RepetidaRobo RepetidaRobo() => new() { CommandId = NuevoId(), Rol = Rol.Staff };
     public static ConfirmarReparto Corregir(Equipo? e = null) => new(e) { CommandId = NuevoId(), Rol = Rol.Staff };
+    public static RevelarRestante Restante(int n) => new(n) { CommandId = NuevoId(), Rol = Rol.Staff };
+    public static RevelarRestantes Restantes() => new() { CommandId = NuevoId(), Rol = Rol.Staff };
     public static AjustarMarcador Ajustar(Equipo e, int puntos, string motivo) =>
         new(e, puntos, motivo) { CommandId = NuevoId(), Rol = Rol.Staff };
     public static Pausar Pausar() => new() { CommandId = NuevoId(), Rol = Rol.Staff };
@@ -118,7 +120,7 @@ internal sealed class Juego
 
     /// <summary>Ronda 1 (×1) con P1 en BotonesAbiertos, Luis vs Carmen.</summary>
     public static Juego EnRonda1(ConfigPartida? config = null, IReadOnlyList<Pregunta>? preguntas = null) =>
-        Nuevo(config, preguntas).Y(C.Empezar()).Y(C.Siguiente());
+        Nuevo(config, preguntas).Y(C.Empezar()).Siguiente();
 
     /// <summary>BotonesAbiertos de la ronda indicada; las anteriores las gana A con el atajo y un robo fallado.</summary>
     public static Juego EnRonda(int ronda, ConfigPartida? config = null)
@@ -126,10 +128,21 @@ internal sealed class Juego
         var j = EnRonda1(config);
         for (var r = 1; r < ronda; r++)
         {
-            j.RondaRapida(Equipo.A).Y(C.Siguiente());
+            j.RondaRapida(Equipo.A).Siguiente();
         }
 
         return j;
+    }
+
+    /// <summary>Como el staff: muestra lo que faltó en el fin de ronda (D-38) y abre la siguiente ronda, el desempate o el final.</summary>
+    public Juego Siguiente()
+    {
+        if (Estado.RestantesPorMostrar > 0)
+        {
+            Y(C.Restantes());
+        }
+
+        return Y(C.Siguiente());
     }
 
     /// <summary>Desde BotonesAbiertos: el equipo gana con TAMALES, 3 X y robo fallado; el servidor reparte solo (R-BAN-02).</summary>

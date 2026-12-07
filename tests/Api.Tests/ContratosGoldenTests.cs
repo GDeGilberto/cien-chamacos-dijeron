@@ -96,6 +96,7 @@ public sealed class ContratosGoldenTests
                 .Select(c => c is ElegirPregunta e ? e with { PreguntaId = "P9" } : c)
                 .Select(c => c is ConfirmarReparto r ? r with { Equipo = Equipo.B } : c)
                 .Select(c => c is Revelar r ? r with { Numero = 3 } : c)
+                .Select(c => c is RevelarRestante r ? r with { Numero = 2 } : c)
                 .Select(c => c is ResponderCara r ? r with { Numero = 2 } : c)
                 .Select(c => c is AjustarMarcador a ? a with { Motivo = "PONCHE se contó al equipo equivocado", Puntos = 10 } : c)
                 .Select(c => c is CambiarModoManual m ? m with { Activo = true } : c),
@@ -128,11 +129,11 @@ public sealed class ContratosGoldenTests
 
     private static List<CasillaVista> Casillas() =>
     [
-        new(1, false, "TAMALES", 0), // restante revelada al cerrar: vale 0 (R-BAN-03)
+        new(1, false, "TAMALES", 0), // restante que el staff mostró en el fin de ronda: vale 0 (R-BAN-03, D-38)
         new(3, true, "BUÑUELOS", 16),
     ];
 
-    private static VistaTablero Tablero() => new(Comun(), PreguntaVista(), Casillas(), "¡Otra vez!");
+    private static VistaTablero Tablero() => new(Comun(), PreguntaVista(), Casillas(), "¡Otra vez!", new FalloVista(3, TipoFallo.CaraACara, Equipo.B));
 
     private static VistaStaff Staff() => new(
         Comun(),
@@ -143,7 +144,8 @@ public sealed class ContratosGoldenTests
         "Cara a cara: BUÑUELOS",
         "Se acabó el tiempo: ¿No está o Dar más tiempo?",
         [new PreguntaLibreVista("P9", "Navidad", "Nombra algo que se regala en Navidad")],
-        Equipo.B);
+        Equipo.B,
+        [2]);
 
     private static VistaPresentador Presentador() => new(
         Comun(),

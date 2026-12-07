@@ -51,7 +51,7 @@ public class ProyectorTests
         Assert.Contains("Los Tamaleros contra Las Pozoleras", j.Presentador.Guion);
         Assert.Contains("ronda 1", j.Presentador.Siguiente);
 
-        j.Y(C.Siguiente());
+        j.Siguiente();
         Assert.Equal("Ronda 1. Pasen al frente Luis y Carmen. Manos en la mesa… ¡escuchen bien!", j.Presentador.Guion);
         Assert.Contains("botón", j.Presentador.Siguiente);
 
@@ -103,7 +103,7 @@ public class ProyectorTests
         var agotadas = Juego.EnRonda1(preguntas: Datos.Banco(8));
         for (var r = 0; r < 2; r++)
         {
-            agotadas.LlegaAlTope().LlegaAlTope().Y(C.Asignar(Equipo.A)).RondaRapidaDesdeControl().Y(C.Siguiente());
+            agotadas.LlegaAlTope().LlegaAlTope().Y(C.Asignar(Equipo.A)).RondaRapidaDesdeControl().Siguiente();
         }
 
         agotadas.LlegaAlTope();
@@ -114,13 +114,13 @@ public class ProyectorTests
         Assert.Equal("Un momento…", agotadas.Tablero.Aviso);
         Assert.Null(agotadas.Presentador.Siguiente);
 
-        var desempate = Juego.EmpateEn200().Y(C.Siguiente());
+        var desempate = Juego.EmpateEn200().Siguiente();
         Assert.StartsWith("Desempate.", desempate.Presentador.Guion);
         desempate.LlegaAlTope().LlegaAlTope();
         Assert.Contains("volado", desempate.Presentador.Guion);
         Assert.Contains("moneda", desempate.Staff.Aviso);
 
-        var gano = Juego.EmpateEn200().Y(C.Siguiente()).Y(C.Primero(Equipo.B)).Y(C.Cara(1));
+        var gano = Juego.EmpateEn200().Siguiente().Y(C.Primero(Equipo.B)).Y(C.Cara(1));
         Assert.Equal("¡Felicidades, Las Pozoleras! Ganaron con 200 puntos.", gano.Presentador.Guion);
 
         var abandonada = Juego.EnRonda1().Y(C.Terminar());

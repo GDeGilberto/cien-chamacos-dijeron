@@ -2,7 +2,7 @@ namespace CienChamacos.Domain;
 
 /// <summary>
 /// Vistas por rol (ADR 0009). Regla de oro: <see cref="VistaTablero"/> nunca trae texto ni puntos de una
-/// casilla sin revelar; al cerrar la ronda las no reveladas llegan con texto y 0 puntos (R-BAN-03).
+/// casilla sin revelar; las que faltaron llegan con texto y 0 puntos solo cuando el staff las muestra en el fin de ronda (R-BAN-03, D-38).
 /// </summary>
 public sealed class Proyector(IMotor motor) : IProyector
 {
@@ -15,7 +15,12 @@ public sealed class Proyector(IMotor motor) : IProyector
     {
         ArgumentNullException.ThrowIfNull(estado);
         var pregunta = estado.PreguntaMostrada ? PreguntaDe(estado) : null;
-        return new VistaTablero(Comun(estado, ahora), pregunta, CasillasTablero(estado), AvisoTablero(estado));
+        return new VistaTablero(
+            Comun(estado, ahora),
+            pregunta,
+            CasillasTablero(estado),
+            AvisoTablero(estado),
+            estado.UltimoFallo is { } f ? new FalloVista(f.Id, f.Tipo, f.Equipo) : null);
     }
 
     public VistaStaff Staff(EstadoPartida estado, DateTimeOffset ahora)
@@ -34,7 +39,8 @@ public sealed class Proyector(IMotor motor) : IProyector
             estado.UltimaAccion,
             AvisoStaff(estado, libres.Count),
             libres,
-            estado.Fase == Fase.FinRonda ? estado.Beneficiario : null);
+            estado.Fase == Fase.FinRonda ? estado.Beneficiario : null,
+            Motor.Pendientes(estado));
     }
 
     public VistaPresentador Presentador(EstadoPartida estado, DateTimeOffset ahora)
@@ -87,6 +93,8 @@ public sealed class Proyector(IMotor motor) : IProyector
             new ResponderRobo(null) { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
             new RepetidaRobo { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
             new ConfirmarReparto(estado.Beneficiario?.Rival() ?? Equipo.A) { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new RevelarRestante(Motor.Pendientes(estado) is [var pendiente, ..] ? pendiente : 1) { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new RevelarRestantes { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
             new AjustarMarcador(Equipo.A, 1, "ajuste") { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
             new Pausar { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
             new Reanudar { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
@@ -164,11 +172,11 @@ public sealed class Proyector(IMotor motor) : IProyector
     private static PreguntaVista? PreguntaDe(EstadoPartida e) =>
         e.Pregunta is { } p ? new PreguntaVista(p.Categoria, p.Texto) : null;
 
-    /// <summary>ADR 0009: sin texto ni puntos si no está revelada; al cerrar la ronda (R-BAN-03), texto con 0 puntos.</summary>
+    /// <summary>ADR 0009: sin texto ni puntos si no está revelada; las que faltaron y el staff mostró en el fin de ronda (R-BAN-03, D-38), texto con 0 puntos.</summary>
     private static List<CasillaVista> CasillasTablero(EstadoPartida e) =>
         (e.Pregunta?.Respuestas ?? []).Select(r =>
             e.Reveladas.Contains(r.Numero) ? new CasillaVista(r.Numero, true, r.Texto, r.Puntos)
-            : e.RestantesReveladas ? new CasillaVista(r.Numero, false, r.Texto, 0)
+            : e.RestantesMostradas.Contains(r.Numero) ? new CasillaVista(r.Numero, false, r.Texto, 0)
             : new CasillaVista(r.Numero, false, null, null)).ToList();
 
     private static List<CasillaVista> CasillasCompletas(EstadoPartida e) =>

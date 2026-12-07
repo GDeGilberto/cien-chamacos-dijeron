@@ -38,7 +38,7 @@ public class VistasNuevasTests
         var j = Juego.EmpateEn200();
         Assert.Null(j.Tablero.Comun.PreguntaDesempate);
 
-        j.Y(C.Siguiente());
+        j.Siguiente();
         Assert.Equal(1, j.Tablero.Comun.PreguntaDesempate);
 
         j.LlegaAlTope();
@@ -101,7 +101,7 @@ public class VistasNuevasTests
     [Fact]
     public void R_DES_02_en_el_desempate_los_intentos_quedan_a_la_vista_al_terminar()
     {
-        var j = Juego.EmpateEn200().Y(C.Siguiente()).Y(C.Primero(Equipo.A)).Y(C.Cara(3)).Y(C.Cara(2));
+        var j = Juego.EmpateEn200().Siguiente().Y(C.Primero(Equipo.A)).Y(C.Cara(3)).Y(C.Cara(2));
 
         Assert.Equal(Fase.Terminada, j.Estado.Fase);
         Assert.Equal(["BUÑUELOS", "PONCHE"], j.Tablero.Comun.Intentos.Select(i => i.Texto));

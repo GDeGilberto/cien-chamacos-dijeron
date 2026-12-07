@@ -111,9 +111,9 @@ public class RevisionTests
     }
 
     [Fact]
-    public void R_DSH_04_deshacer_el_cierre_de_la_ronda_vuelve_a_ocultar_las_restantes_en_el_tablero()
+    public void R_DSH_04_deshacer_el_cierre_de_la_ronda_vuelve_a_ocultar_las_restantes_ya_mostradas_en_el_tablero()
     {
-        var j = Juego.Nuevo(preguntas: Datos.BancoCentinela()).Y(C.Empezar()).Y(C.Siguiente()).RoboDeB().Y(C.Robo(null));
+        var j = Juego.Nuevo(preguntas: Datos.BancoCentinela()).Y(C.Empezar()).Siguiente().RoboDeB().Y(C.Robo(null)).Y(C.Restantes());
         Assert.Contains("ZZZ-P1-R6", System.Text.Json.JsonSerializer.Serialize(j.Tablero), StringComparison.Ordinal); // restantes con 0
 
         j.Y(C.Deshacer());

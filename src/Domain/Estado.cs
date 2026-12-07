@@ -87,6 +87,22 @@ public sealed record CaraACaraEstado(
     ImmutableList<IntentoCara> Intentos,
     int Ciclo);
 
+/// <summary>Qué tipo de respuesta fallada fue (D-39).</summary>
+public enum TipoFallo
+{
+    /// <summary>"No está" en el cara a cara o en el desempate.</summary>
+    CaraACara,
+
+    /// <summary>X del equipo en control.</summary>
+    Turno,
+
+    /// <summary>El rival no acertó el robo.</summary>
+    Robo,
+}
+
+/// <summary><see cref="Id"/> crece con cada fallo y no se repite: la pantalla anima la X solo si es un id que no vio.</summary>
+public sealed record FalloReciente(long Id, TipoFallo Tipo, Equipo Equipo);
+
 public sealed record Marcador(int A, int B)
 {
     public static Marcador Cero { get; } = new(0, 0);
@@ -152,8 +168,14 @@ public sealed record EstadoPartida
     /// <summary>Equipo que recibió el banco al cerrar la ronda; cambia si el staff corrige (R-BAN-02).</summary>
     public Equipo? Beneficiario { get; init; }
 
-    /// <summary>Las ocultas ya se mostraron en el tablero; valen 0 (R-BAN-03). Se activa solo al cerrar la ronda.</summary>
-    public bool RestantesReveladas { get; init; }
+    /// <summary>Respuestas que faltaron y el staff ya mostró en el tablero; valen 0 (R-BAN-03, D-38). Solo en FinRonda.</summary>
+    public ImmutableHashSet<int> RestantesMostradas { get; init; } = [];
+
+    /// <summary>Cuenta de respuestas falladas de toda la partida; solo crece, también al deshacer (D-39). Da el id de <see cref="UltimoFallo"/>.</summary>
+    public long Fallos { get; init; }
+
+    /// <summary>Último fallo (X de turno, "No está" en el cara a cara o robo fallado) para animar la X en el tablero (D-39).</summary>
+    public FalloReciente? UltimoFallo { get; init; }
 
     public FormaDeGanar? FormaDeGanar { get; init; }
 
@@ -181,6 +203,10 @@ public sealed record EstadoPartida
     public int Banco { get; init; }
 
     public Equipo? EnControl { get; init; }
+
+    /// <summary>Respuestas de la pregunta que ni salieron ni se han mostrado todavía: lo que el staff aún debe mostrar en FinRonda (D-38).</summary>
+    public int RestantesPorMostrar =>
+        Fase == Fase.FinRonda && Pregunta is { } p ? p.Respuestas.Count - Reveladas.Count - RestantesMostradas.Count : 0;
 
     public Marcador Marcador { get; init; } = Marcador.Cero;
 
