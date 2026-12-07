@@ -16,7 +16,7 @@ public enum Fase
     /// <summary>El rival intenta robar con una respuesta (R-ROB-*).</summary>
     Robo,
 
-    /// <summary>Reparto calculado, esperando que el staff confirme (R-BAN-02).</summary>
+    /// <summary>Ronda cerrada: el servidor ya repartió el banco; el staff puede corregir (R-BAN-02).</summary>
     FinRonda,
 
     /// <summary>Cara a cara de desempate (R-DES-*).</summary>
@@ -47,7 +47,7 @@ public enum PasoCara
 
 public enum PasoControl
 {
-    /// <summary>Esperando "Ya repetí" del jugador en turno.</summary>
+    /// <summary>Esperando "Ya repetí" del jugador en turno. No existe en modo manual (R-GEN-04).</summary>
     EsperaYaRepeti,
 
     /// <summary>Corren sus 5 s (o ya vencieron: <see cref="EstadoPartida.AvisoPendiente"/> = AvisoTiempo).</summary>
@@ -149,13 +149,10 @@ public sealed record EstadoPartida
     /// <summary>Ya se usó "Dar más tiempo" en esta respuesta o turno (R-CAC-03, R-CTL-05).</summary>
     public bool MasTiempoUsado { get; init; }
 
-    /// <summary>Equipo que se lleva el banco según el servidor (R-BAN-02).</summary>
-    public Equipo? Propuesta { get; init; }
+    /// <summary>Equipo que recibió el banco al cerrar la ronda; cambia si el staff corrige (R-BAN-02).</summary>
+    public Equipo? Beneficiario { get; init; }
 
-    /// <summary>FinRonda: el staff ya confirmó el reparto (subestado Repartida).</summary>
-    public bool Repartida { get; init; }
-
-    /// <summary>Las ocultas ya se mostraron en el tablero; valen 0 (R-BAN-03).</summary>
+    /// <summary>Las ocultas ya se mostraron en el tablero; valen 0 (R-BAN-03). Se activa solo al cerrar la ronda.</summary>
     public bool RestantesReveladas { get; init; }
 
     public FormaDeGanar? FormaDeGanar { get; init; }
@@ -180,7 +177,7 @@ public sealed record EstadoPartida
 
     public int Xs { get; init; }
 
-    /// <summary>Puntos revelados en la ronda, ya multiplicados (R-BAN-01).</summary>
+    /// <summary>Puntos revelados en la ronda, ya multiplicados (R-BAN-01). Se conserva tras repartir, para poder corregir.</summary>
     public int Banco { get; init; }
 
     public Equipo? EnControl { get; init; }

@@ -129,7 +129,7 @@ public class FinTests
     [Fact]
     public void R_FIN_02_terminar_a_la_mitad_deja_la_partida_abandonada()
     {
-        var j = Juego.EnRonda1().RoboDeB().Y(C.Robo(null)).Y(C.Confirmar()).Y(C.Ajustar(Equipo.B, 40, "ajuste de prueba"))
+        var j = Juego.EnRonda1().RoboDeB().Y(C.Robo(null)).Y(C.Ajustar(Equipo.B, 40, "ajuste de prueba"))
             .Y(C.Siguiente()).ControlDeA().Y(C.YaRepeti());
         var marcador = j.Estado.Marcador;
         var reloj = j.Estado.Reloj!;

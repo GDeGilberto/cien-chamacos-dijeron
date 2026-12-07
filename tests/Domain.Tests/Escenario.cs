@@ -67,8 +67,7 @@ internal static class C
     public static DarMasTiempo MasTiempo() => new() { CommandId = NuevoId(), Rol = Rol.Staff };
     public static ResponderRobo Robo(int? n) => new(n) { CommandId = NuevoId(), Rol = Rol.Staff };
     public static RepetidaRobo RepetidaRobo() => new() { CommandId = NuevoId(), Rol = Rol.Staff };
-    public static ConfirmarReparto Confirmar(Equipo? e = null) => new(e) { CommandId = NuevoId(), Rol = Rol.Staff };
-    public static RevelarRestantes Restantes() => new() { CommandId = NuevoId(), Rol = Rol.Staff };
+    public static ConfirmarReparto Corregir(Equipo? e = null) => new(e) { CommandId = NuevoId(), Rol = Rol.Staff };
     public static AjustarMarcador Ajustar(Equipo e, int puntos, string motivo) =>
         new(e, puntos, motivo) { CommandId = NuevoId(), Rol = Rol.Staff };
     public static Pausar Pausar() => new() { CommandId = NuevoId(), Rol = Rol.Staff };
@@ -133,9 +132,9 @@ internal sealed class Juego
         return j;
     }
 
-    /// <summary>Desde BotonesAbiertos: el equipo gana con TAMALES, 3 X, robo fallado y reparto confirmado.</summary>
+    /// <summary>Desde BotonesAbiertos: el equipo gana con TAMALES, 3 X y robo fallado; el servidor reparte solo (R-BAN-02).</summary>
     public Juego RondaRapida(Equipo ganador) =>
-        Y(C.Primero(ganador)).Y(C.Cara(1)).Y(C.X()).Y(C.X()).Y(C.X()).Y(C.Robo(null)).Y(C.Confirmar());
+        Y(C.Primero(ganador)).Y(C.Cara(1)).Y(C.X()).Y(C.X()).Y(C.X()).Y(C.Robo(null));
 
     /// <summary>Control de A con TAMALES revelada (banco 30 × mult), turno de Luis.</summary>
     public Juego ControlDeA() => Y(C.Primero(Equipo.A)).Y(C.Cara(1));

@@ -45,9 +45,9 @@ public static class Guion
             Fase.CaraACara or Fase.Desempate when e.CaraACara?.Paso == PasoCara.EsperandoBoton =>
                 "Lee la pregunta; el staff marca quién ganó el botón.",
             Fase.CaraACara or Fase.Desempate => "Repite la respuesta para que el staff la marque.",
+            Fase.Control when e.ModoManual => "Escucha la respuesta; el staff la marca.",
             Fase.Control => "Cuando repita la pregunta, el staff toca \"Ya repetí\".",
             Fase.Robo => "Tienen una sola respuesta.",
-            Fase.FinRonda when !e.Repartida => "El staff confirma el reparto.",
             Fase.FinRonda => "Sigue la próxima ronda.",
             _ => null,
         };
@@ -104,6 +104,7 @@ public static class Guion
         return e.PasoControl switch
         {
             PasoControl.EsperaYaRepeti => $"{jugador}, repite la pregunta en voz alta.",
+            _ when e.ModoManual => $"{jugador}, repite la pregunta y contesta.", // en manual no hay "Ya repetí" (R-GEN-04)
             _ when e.AvisoPendiente => $"¡Se acabó el tiempo, {jugador}!",
             _ => $"{jugador}, ¿qué contestas?",
         };
@@ -117,9 +118,11 @@ public static class Guion
             : $"¡Tres equis! {rival}, pónganse de acuerdo: con una sola respuesta se roban {e.Banco} puntos.";
     }
 
-    private static string FinRonda(EstadoPartida e) => e.Repartida || e.Propuesta is not Equipo p
-        ? $"Así va el marcador: {Nombre(e, Equipo.A)} {e.Marcador.A}, {Nombre(e, Equipo.B)} {e.Marcador.B}."
-        : $"¡{Nombre(e, p)} se lleva {e.Banco} puntos!";
+    private static string FinRonda(EstadoPartida e)
+    {
+        var marcador = $"Así va el marcador: {Nombre(e, Equipo.A)} {e.Marcador.A}, {Nombre(e, Equipo.B)} {e.Marcador.B}.";
+        return e.Beneficiario is Equipo b ? $"¡{Nombre(e, b)} se lleva {e.Banco} puntos! {marcador}" : marcador;
+    }
 
     private static string Final(EstadoPartida e)
     {

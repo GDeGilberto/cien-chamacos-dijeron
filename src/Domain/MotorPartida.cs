@@ -38,10 +38,9 @@ public sealed partial class Motor
     {
         var e = s.Estado;
         var primera = e.Fase == Fase.Preparando && e.Empezada;
-        var trasReparto = e.Fase == Fase.FinRonda && e.Repartida;
-        if (!primera && !trasReparto)
+        if (!primera && e.Fase != Fase.FinRonda)
         {
-            return Invalido("Primero hay que empezar o confirmar el reparto.");
+            return Invalido("Primero hay que empezar o cerrar la ronda.");
         }
 
         if (e.Ronda < e.PreguntasDeRonda.Count)
@@ -131,37 +130,35 @@ public sealed partial class Motor
         return null;
     }
 
-    /// <summary>R-BAN-02, D-13: sin equipo, lo propuesto; con equipo, el mismo banco para ese equipo.</summary>
+    /// <summary>R-BAN-02, D-13: corrige el reparto que ya hizo el servidor. Solo en FinRonda, con un equipo distinto
+    /// del beneficiario actual; se puede repetir mientras siga el fin de ronda.</summary>
     private static Rechazo? Repartir(Salida s, Equipo? equipo)
     {
         var e = s.Estado;
-        if (e.Fase != Fase.FinRonda || e.Repartida || e.Propuesta is not Equipo propuesta)
+        if (e.Fase != Fase.FinRonda || e.Beneficiario is not Equipo actual)
         {
-            return Invalido("No hay reparto por confirmar.");
+            return Invalido("Solo se corrige el reparto en el fin de ronda.");
         }
 
-        s.Emitir(new RepartoConfirmado { En = s.Ahora, Equipo = equipo ?? propuesta, Puntos = e.Banco });
+        if (equipo is not Equipo nuevo)
+        {
+            return Invalido("El reparto ya se hizo: para corregirlo indica a qué equipo darle el banco.");
+        }
+
+        if (nuevo == actual)
+        {
+            return Invalido("Ese equipo ya tiene el banco.");
+        }
+
+        s.Emitir(new RepartoCorregido { En = s.Ahora, De = actual, A = nuevo, Puntos = e.Banco });
         return null;
     }
 
-    /// <summary>R-BAN-03: se muestran y valen 0.</summary>
-    private static Rechazo? MostrarRestantes(Salida s)
-    {
-        var e = s.Estado;
-        if (e.Fase != Fase.FinRonda || !e.Repartida || e.RestantesReveladas)
-        {
-            return Invalido("Las restantes se revelan una vez, después del reparto.");
-        }
-
-        s.Emitir(new RestantesReveladas { En = s.Ahora });
-        return null;
-    }
-
-    /// <summary>R-BAN-04, D-15: solo con el reparto confirmado (o en modo manual, R-GEN-04); motivo obligatorio.</summary>
+    /// <summary>R-BAN-04, D-15: solo en el fin de ronda, ya repartido (o en modo manual, R-GEN-04); motivo obligatorio.</summary>
     private static Rechazo? AjustarPuntos(Salida s, Equipo equipo, int puntos, string motivo)
     {
         var e = s.Estado;
-        if (!(e.Fase == Fase.FinRonda && e.Repartida) && !e.ModoManual)
+        if (e.Fase != Fase.FinRonda && !e.ModoManual)
         {
             return Invalido("El marcador se ajusta en el fin de ronda, ya repartido.");
         }

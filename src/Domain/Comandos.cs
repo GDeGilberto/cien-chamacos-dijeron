@@ -19,7 +19,7 @@ public abstract record Comando
 /// <summary>Reserva las preguntas y abre el primer cara a cara (R-PRE-03, R-PRG-02).</summary>
 public sealed record EmpezarPartida : Comando;
 
-/// <summary>Abre la siguiente ronda después de confirmar el reparto.</summary>
+/// <summary>Abre la siguiente ronda, ya cerrada y repartida la anterior (R-BAN-02).</summary>
 public sealed record SiguienteRonda : Comando;
 
 /// <summary>Termina a la mitad: la partida queda Abandonada (R-FIN-02).</summary>
@@ -79,11 +79,9 @@ public sealed record RepetidaRobo : Comando;
 
 // ---------- Banco y marcador (R-BAN-*) ----------
 
-/// <summary>El staff confirma el reparto (R-BAN-02). Sin equipo: lo calculado; con equipo: el banco es de ese equipo (D-13).</summary>
+/// <summary>Corrige el reparto que ya hizo el servidor (R-BAN-02, D-13): el banco pasa al equipo indicado.
+/// Solo en el fin de ronda y solo si es distinto del beneficiario actual; sin equipo se rechaza.</summary>
 public sealed record ConfirmarReparto(Equipo? Equipo = null) : Comando;
-
-/// <summary>Revela en el tablero las respuestas que no salieron; valen 0 (R-BAN-03).</summary>
-public sealed record RevelarRestantes : Comando;
 
 /// <summary>Ajuste de marcador con motivo, solo en el fin de ronda (R-BAN-04).</summary>
 public sealed record AjustarMarcador(Equipo Equipo, int Puntos, string Motivo) : Comando;

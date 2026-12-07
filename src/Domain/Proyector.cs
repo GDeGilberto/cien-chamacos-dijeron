@@ -2,7 +2,7 @@ namespace CienChamacos.Domain;
 
 /// <summary>
 /// Vistas por rol (ADR 0009). Regla de oro: <see cref="VistaTablero"/> nunca trae texto ni puntos de una
-/// casilla sin revelar; tras <see cref="RevelarRestantes"/> las muestra con 0 puntos (R-BAN-03).
+/// casilla sin revelar; al cerrar la ronda las no reveladas llegan con texto y 0 puntos (R-BAN-03).
 /// </summary>
 public sealed class Proyector(IMotor motor) : IProyector
 {
@@ -85,8 +85,7 @@ public sealed class Proyector(IMotor motor) : IProyector
             new DarMasTiempo { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
             new ResponderRobo(null) { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
             new RepetidaRobo { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
-            new ConfirmarReparto { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
-            new RevelarRestantes { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new ConfirmarReparto(estado.Beneficiario?.Rival() ?? Equipo.A) { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
             new AjustarMarcador(Equipo.A, 1, "ajuste") { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
             new Pausar { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
             new Reanudar { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
@@ -164,7 +163,7 @@ public sealed class Proyector(IMotor motor) : IProyector
     private static PreguntaVista? PreguntaDe(EstadoPartida e) =>
         e.Pregunta is { } p ? new PreguntaVista(p.Categoria, p.Texto) : null;
 
-    /// <summary>ADR 0009: sin texto ni puntos si no está revelada; tras R-BAN-03, texto con 0 puntos.</summary>
+    /// <summary>ADR 0009: sin texto ni puntos si no está revelada; al cerrar la ronda (R-BAN-03), texto con 0 puntos.</summary>
     private static List<CasillaVista> CasillasTablero(EstadoPartida e) =>
         (e.Pregunta?.Respuestas ?? []).Select(r =>
             e.Reveladas.Contains(r.Numero) ? new CasillaVista(r.Numero, true, r.Texto, r.Puntos)
@@ -240,7 +239,7 @@ public sealed class Proyector(IMotor motor) : IProyector
             Fase.PreguntasAgotadas => libres > 0
                 ? "Se agotaron las preguntas: elige una."
                 : "Se agotaron las preguntas: sigan con la hoja impresa.",
-            Fase.FinRonda when !e.Repartida && e.Propuesta is Equipo p => $"Propuesta: {Nombre(e, p)} se lleva {e.Banco}.",
+            Fase.FinRonda when e.Beneficiario is Equipo b => $"Reparto hecho: {Nombre(e, b)} se lleva {e.Banco}.",
             _ => null,
         };
     }

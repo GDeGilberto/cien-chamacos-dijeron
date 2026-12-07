@@ -14,23 +14,23 @@ public partial class PartidaCompletaTests
         j.Y(C.Empezar()).Y(C.Siguiente());
 
         // Ronda 1 (×1): "Otra vez", aviso del R5, más tiempo, atajo de la #1 (deshecho y repetido).
-        // A se lleva 30 tras un robo fallado.
+        // A se lleva 30 tras un robo fallado (el staff corrige a B y vuelve a A).
         j.Y(C.OtraVez()).En(0).Y(C.Primero(Equipo.A)).Vence().Y(C.MasTiempo()).Y(C.Cara(1)).Y(C.Deshacer()).Y(C.Cara(1));
         j.Y(C.YaRepeti()).Y(C.X()).Y(C.YaRepeti()).Vence().Y(C.MasTiempo()).Y(C.Repetida()).Y(C.X());
-        j.Y(C.X()).Vence().Y(C.Robo(null)).Y(C.Confirmar()).Y(C.Restantes()).Y(C.Siguiente());
+        j.Y(C.X()).Vence().Y(C.Robo(null)).Y(C.Corregir(Equipo.B)).Y(C.Corregir(Equipo.A)).Y(C.Siguiente());
 
         // Ronda 2 (×1): fallan los dos, luego B gana con la #1; pausa, deshacer y robo con repetida. B se lleva 30.
         j.FallanLosDos().Y(C.Primero(Equipo.B)).Y(C.Cara(1));
         j.Y(C.YaRepeti()).Y(C.Pausar()).Y(C.Reanudar()).Y(C.X()).Y(C.X()).Y(C.Deshacer()).Y(C.X()).Y(C.X());
-        j.Y(C.RepetidaRobo()).Y(C.Robo(null)).Y(C.Confirmar()).Y(C.Siguiente());
+        j.Y(C.RepetidaRobo()).Y(C.Robo(null)).Y(C.Siguiente());
 
         // Ronda 3 (×2): A con TAMALES y PONCHE = 108; reinicio del servidor durante el robo.
         j.Y(C.Primero(Equipo.A)).Y(C.Cara(1)).Y(C.Revelar(2)).Y(C.Deshacer()).Y(C.Revelar(2)).Y(C.X()).Y(C.X()).Y(C.X());
-        j.Recupera().Y(C.Reanudar()).Y(C.Robo(null)).Y(C.Confirmar()).Y(C.Siguiente());
+        j.Recupera().Y(C.Reanudar()).Y(C.Robo(null)).Y(C.Siguiente());
 
         // Ronda 4 (×3): B dice PONCHE, A dice POZOLE: control B con 108. Empate 138 – 138.
         j.Y(C.Primero(Equipo.B)).Y(C.Cara(2)).Y(C.Cara(4)).Y(C.X()).Y(C.X()).Y(C.X());
-        j.Y(C.Robo(null)).Y(C.Confirmar()).Y(C.Siguiente());
+        j.Y(C.Robo(null)).Y(C.Siguiente());
 
         // Desempate: dos preguntas sin acierto y volado.
         j.LlegaAlTope().LlegaAlTope().Y(C.Moneda(SemillaMoneda));
@@ -44,7 +44,7 @@ public partial class PartidaCompletaTests
         var j = Juego.Nuevo();
         j.DespuesDeAplicar = x =>
         {
-            if (x.Log[^1] is RepartoConfirmado)
+            if (x.Log[^1] is RondaCerrada)
             {
                 marcadores.Add(x.Estado.Marcador);
             }

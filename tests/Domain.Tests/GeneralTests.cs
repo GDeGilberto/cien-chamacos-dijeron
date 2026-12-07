@@ -102,7 +102,7 @@ public class GeneralTests
         var relojes = new List<OrdenReloj>();
         j.DespuesDeAplicar = x => relojes.AddRange(x.Ultima.Relojes);
 
-        j.ControlDeA().Y(C.YaRepeti()).Y(C.X()).Y(C.YaRepeti()).Y(C.X()).Y(C.X());
+        j.ControlDeA().Y(C.X()).Y(C.Repetida()).Y(C.X()).Y(C.X());
 
         Assert.Equal(Fase.Robo, j.Estado.Fase);
         Assert.Null(j.Estado.Reloj);
@@ -135,8 +135,46 @@ public class GeneralTests
         j.Y(C.Manual(true)).Y(C.Asignar(Equipo.B)).Y(C.Ajustar(Equipo.B, 5, "corrección"));
 
         Assert.Equal(Equipo.B, j.Estado.EnControl);
-        Assert.Equal(PasoControl.EsperaYaRepeti, j.Estado.PasoControl);
+        Assert.Equal(PasoControl.Respondiendo, j.Estado.PasoControl);
         Assert.Equal(5, j.Estado.Marcador.B);
+    }
+
+    [Fact]
+    public void R_GEN_04_en_modo_manual_no_existe_el_paso_ya_repeti()
+    {
+        var j = Juego.EnRonda1().Y(C.Manual(true)).ControlDeA();
+
+        Assert.Equal(PasoControl.Respondiendo, j.Estado.PasoControl);
+        Assert.DoesNotContain(nameof(YaRepeti), j.Staff.ComandosPermitidos);
+        Assert.Contains(nameof(MarcarRepetida), j.Staff.ComandosPermitidos);
+        j.Rechazado(C.YaRepeti(), CodigoRechazo.EstadoInvalido);
+
+        j.Y(C.Repetida()).Y(C.Revelar(2)); // Repetida y Revelar funcionan de inmediato
+        Assert.Equal(PasoControl.Respondiendo, j.Estado.PasoControl); // el turno siguiente tampoco espera
+        Assert.Contains(2, j.Estado.Reveladas);
+    }
+
+    [Fact]
+    public void R_GEN_04_activar_el_modo_manual_con_el_turno_esperando_ya_repeti_pasa_a_respondiendo()
+    {
+        var j = Juego.EnRonda1().ControlDeA();
+        Assert.Equal(PasoControl.EsperaYaRepeti, j.Estado.PasoControl);
+
+        j.Y(C.Manual(true));
+
+        Assert.Equal(PasoControl.Respondiendo, j.Estado.PasoControl);
+        Assert.DoesNotContain(nameof(YaRepeti), j.Staff.ComandosPermitidos);
+    }
+
+    [Fact]
+    public void R_GEN_04_deshacer_en_modo_manual_vuelve_a_respondiendo()
+    {
+        var j = Juego.EnRonda1().ControlDeA().Y(C.YaRepeti()).Y(C.Revelar(2)).Y(C.Manual(true));
+
+        j.Y(C.Deshacer());
+
+        Assert.Equal(PasoControl.Respondiendo, j.Estado.PasoControl);
+        Assert.DoesNotContain(nameof(YaRepeti), j.Staff.ComandosPermitidos);
     }
 }
 
@@ -259,7 +297,7 @@ public class PreguntasTests
         for (var r = 0; r < 2; r++)
         {
             j.LlegaAlTope().LlegaAlTope().Y(C.Asignar(Equipo.A)).Y(C.X()).Y(C.X()).Y(C.X())
-                .Y(C.Robo(null)).Y(C.Confirmar()).Y(C.Siguiente());
+                .Y(C.Robo(null)).Y(C.Siguiente());
         }
 
         j.LlegaAlTope();
