@@ -70,7 +70,7 @@ test('E2E_NAV_09_cierre_de_ronda_corregir_el_reparto_revelar_restantes_y_ajustar
   expect(sinMotivo.rechazo?.codigo).toBe('DatosInvalidos');
   await hub.cerrar();
   expect(staff.comun.b.puntos).toBe(46);
-  await staff.page.getByLabel('Motivo').fill('Ponche se contó al equipo equivocado');
+  await staff.page.getByLabel('Motivo').fill('Pavo se contó al equipo equivocado');
   await staff.tocar('GUARDAR AJUSTE');
   await expect.poll(() => staff.comun.b.puntos).toBe(56);
   await juego.verificar();

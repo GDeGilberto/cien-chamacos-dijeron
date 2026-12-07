@@ -7,24 +7,24 @@ test.describe('E2E-NAV-12 deshacer (R-DSH-01 a 04)', () => {
     await juego.empezar();
     const { staff, tablero, presentador } = juego;
     const p = juego.pregunta;
-    const ponche = p.respuestas[2]; // Ponche 12
+    const pavo = p.respuestas[2]; // Pavo 12
 
     await juego.marcarPrimero('A');
     await staff.responder(1);
     await staff.esperarFase('Control');
-    await juego.revelar(2, ponche.numero);
+    await juego.revelar(2, pavo.numero);
     expect(staff.comun.banco).toBe(30 + 16 + 12);
-    await tablero.verificarReveladas(['Ponche']);
+    await tablero.verificarReveladas(['Pavo']);
 
     // Deshacer: PONCHE vuelve a estar oculta, el banco baja y las tres pantallas avisan 3 s sin nombrar la respuesta.
     await staff.tocar('DESHACER');
     await juego.verificar();
     expect(staff.comun.banco).toBe(30 + 16);
-    expect(staff.estado.casillas[ponche.numero - 1].revelada).toBe(false);
-    expect(tablero.vigia.estado.casillas[ponche.numero - 1].texto).toBeNull();
+    expect(staff.estado.casillas[pavo.numero - 1].revelada).toBe(false);
+    expect(tablero.vigia.estado.casillas[pavo.numero - 1].texto).toBeNull();
     // La pantalla del tablero dice solo "Se deshizo la última acción" (R-DSH-04, ADR 0009).
     await expect(tablero.page.getByText('Se deshizo la última acción')).toBeVisible();
-    expect(await tablero.contiene('Ponche')).toBe(false);
+    expect(await tablero.contiene('Pavo')).toBe(false);
     for (const a of tablero.vigia.avisos) expect(a.texto).toBe('Se deshizo la última acción');
     expect(tablero.vigia.avisos.length).toBeGreaterThan(0);
     await expect(staff.page.getByText('Se deshizo').first()).toBeVisible();

@@ -1,6 +1,6 @@
 id,categoria,pregunta,respuesta1,puntos1,respuesta2,puntos2,respuesta3,puntos3,respuesta4,puntos4,respuesta5,puntos5,respuesta6,puntos6,respuesta7,puntos7,respuesta8,puntos8
-P01,Posada,Nombra algo que se come en una posada mexicana,Tamales,30,Buñuelos,16,Ponche,12,Pozole,10,Champurrado,8,Romeritos,4,,,,
-P02,Posada,Nombra algo que se rompe o se usa en una piñata,Palo,28,Venda en los ojos,22,Dulces,18,Fruta,12,Cacahuates,8,Colación,5,,,,
+P01,Posada,Nombra algo que se come en una posada mexicana,Tamales,30,Buñuelos,16,Pavo,12,Pozole,10,Bacalao,8,Romeritos,4,,,,
+P02,Posada,Nombra algo relacionado con una piñata,Palo,28,Venda en los ojos,22,Dulces,18,Fruta,12,Quien la sube y baja,8,Canto,5,,,,
 P03,Navidad,Nombra algo que se pone en el nacimiento,Niño Dios,32,Virgen María,20,San José,15,Pastores,11,Reyes Magos,9,Burrito,6,Heno,4,,
 P04,Familia,Nombra a un familiar que nunca falta en la cena de Navidad,La abuela,35,La tía,22,El primo,14,El tío,12,La suegra,9,El compadre,5,,,,
 P05,Navidad,Nombra algo que se cuelga en el árbol de Navidad,Esferas,34,Luces,25,Estrella,15,Series,10,Muñequitos,7,Moños,4,,,,
