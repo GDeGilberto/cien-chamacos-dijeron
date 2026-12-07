@@ -38,6 +38,19 @@ internal static class EndpointsDePreguntas
         grupo.MapDelete("/{id}", async (string id, BancoDePreguntas banco, CancellationToken ct) =>
             Respuesta(await banco.EliminarAsync(id, ct), creada: false));
 
+        // D-42: el orden manual y "revolver" reescriben el CSV con las mismas garantías (cerrojo, respaldo, escritura atómica).
+        grupo.MapPut("/orden", async (SolicitudDeOrden solicitud, BancoDePreguntas banco, HttpResponse respuesta, CancellationToken ct) =>
+        {
+            respuesta.Headers.CacheControl = "no-store";
+            return Orden(await banco.ReordenarAsync(solicitud?.Ids, ct));
+        });
+
+        grupo.MapPost("/revolver", async (BancoDePreguntas banco, HttpResponse respuesta, CancellationToken ct) =>
+        {
+            respuesta.Headers.CacheControl = "no-store";
+            return Orden(await banco.RevolverAsync(ct));
+        });
+
         grupo.MapPost("/importar", ImportarAsync);
 
         grupo.MapGet("/exportar", async (BancoDePreguntas banco, HttpResponse respuesta, CancellationToken ct) =>
@@ -100,6 +113,13 @@ internal static class EndpointsDePreguntas
         _ => Results.ValidationProblem(new Dictionary<string, string[]> { ["pregunta"] = [r.Motivo ?? "Pregunta inválida"] }),
     };
 
+    private static IResult Orden(ResultadoDeOrden r) => r.Estado switch
+    {
+        EstadoDeOrden.Ok => Results.Ok(new { preguntas = r.Preguntas.Select(Dto), total = r.Preguntas.Count, advertencia = r.Advertencia }),
+        EstadoDeOrden.Cambio => Results.Conflict(new { error = r.Motivo }),
+        _ => Results.ValidationProblem(new Dictionary<string, string[]> { ["ids"] = [r.Motivo ?? "Lista de ids inválida"] }),
+    };
+
     private static object Cuerpo(ResultadoDeEdicion r) => new { pregunta = Dto(r.Pregunta!), total = r.Total, advertencia = r.Advertencia };
 
     private static object Dto(Pregunta p) => new
@@ -112,3 +132,5 @@ internal static class EndpointsDePreguntas
 }
 
 internal sealed record SolicitudDePregunta(string? Categoria, string? Pregunta, IReadOnlyList<RespuestaEditable>? Respuestas);
+
+internal sealed record SolicitudDeOrden(IReadOnlyList<string>? Ids);

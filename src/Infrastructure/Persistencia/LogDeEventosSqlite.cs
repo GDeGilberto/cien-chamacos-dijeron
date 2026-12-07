@@ -108,4 +108,27 @@ public sealed class LogDeEventosSqlite(
         await using var db = await fabrica.CreateDbContextAsync(ct);
         return await db.Eventos.AnyAsync(e => e.PartidaId == partidaId && e.CommandId == commandId, ct);
     }
+
+    private static readonly string[] EventosQueAbrenPregunta = [nameof(RondaAbierta), nameof(DesempateAbierto), nameof(PreguntaCambiada)];
+
+    public async Task<IReadOnlyDictionary<string, int>> VecesJugadasAsync(CancellationToken ct)
+    {
+        await using var db = await fabrica.CreateDbContextAsync(ct);
+        var filas = await db.Eventos.AsNoTracking()
+            .Where(e => EventosQueAbrenPregunta.Contains(e.Tipo))
+            .Select(e => new { e.PartidaId, e.Tipo, e.Json })
+            .ToListAsync(ct);
+        return filas
+            .Select(f => (f.PartidaId, Id: serializador.Deserializar(f.Tipo, f.Json) switch
+            {
+                RondaAbierta r => r.PreguntaId,
+                DesempateAbierto d => d.PreguntaId,
+                PreguntaCambiada c => c.PreguntaId,
+                _ => null,
+            }))
+            .Where(x => x.Id is not null)
+            .Distinct()
+            .GroupBy(x => x.Id!)
+            .ToDictionary(g => g.Key, g => g.Count());
+    }
 }

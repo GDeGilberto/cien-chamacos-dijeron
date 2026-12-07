@@ -1,6 +1,6 @@
 import { inject, Injectable, InjectionToken } from '@angular/core';
 import { PartidaNueva, RolPantalla } from './contratos';
-import { CambioPregunta, ErrorApi, ListaPreguntas, ModoImportacion, PreguntaEditada, ResultadoImportacion } from './preguntas';
+import { CambioPregunta, ErrorApi, ListaPreguntas, ModoImportacion, PreguntaEditada, ResultadoImportacion, ResultadoOrden } from './preguntas';
 
 export type ResultadoPin = 'ok' | 'incorrecto' | 'bloqueado' | 'error';
 
@@ -22,6 +22,10 @@ export interface ApiJuego {
   importarPreguntas(csv: string, modo: ModoImportacion, aplicar: boolean): Promise<ResultadoImportacion>;
   /** GET /api/preguntas/exportar: el CSV como texto. */
   exportarPreguntas(): Promise<string>;
+  /** PUT /api/preguntas/orden (D-42): todos los ids en el orden nuevo. 400 si no son lista válida; 409 si el banco cambió. */
+  ordenarPreguntas(ids: string[]): Promise<ResultadoOrden>;
+  /** POST /api/preguntas/revolver (D-42): baraja todo el banco al azar. */
+  revolverPreguntas(): Promise<ResultadoOrden>;
 }
 
 export const API_JUEGO = new InjectionToken<ApiJuego>('ApiJuego');
@@ -96,6 +100,19 @@ export class ApiHttp implements ApiJuego {
 
   async exportarPreguntas(): Promise<string> {
     return (await this.pedir('/api/preguntas/exportar', { cache: 'no-store' })).text();
+  }
+
+  async ordenarPreguntas(ids: string[]): Promise<ResultadoOrden> {
+    const r = await this.pedir('/api/preguntas/orden', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids }),
+    });
+    return (await r.json()) as ResultadoOrden;
+  }
+
+  async revolverPreguntas(): Promise<ResultadoOrden> {
+    return (await (await this.pedir('/api/preguntas/revolver', { method: 'POST' })).json()) as ResultadoOrden;
   }
 
   /** Pide algo al servidor con la cookie del staff y lanza ErrorApi (con el motivo, si lo hay) si no sale bien. */

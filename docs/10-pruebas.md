@@ -102,3 +102,4 @@ npm run report                 # abre el reporte HTML
 - El job `e2e` de `.github/workflows/ci.yml` corre lo mismo en `ubuntu-latest` y sube `playwright-report` y `test-results` (capturas, trazas y log del servidor de las pruebas que fallan) como artefacto.
 - Escenarios extra: E2E-NAV-21 revisa que el tablero a 1280x720 y 1920x1080 no tenga recortes.
 - E2E-NAV-24 (D-41): el staff silencia, quita la música y baja el volumen del tablero desde «Más acciones»; el tablero recibe `audio` en su vista y el turno de la partida no cambia.
+- E2E-NAV-25 cubre el orden de las preguntas (D-42, D-43): subir/bajar y arrastrar con el CSV del servidor como prueba, revolver con confirmación, la partida con el aleatorio apagado y los permisos por rol. `Staff.crearPartida` de las pruebas apaga "Preguntas en orden aleatorio" por defecto, porque los escenarios dependen del orden del CSV.

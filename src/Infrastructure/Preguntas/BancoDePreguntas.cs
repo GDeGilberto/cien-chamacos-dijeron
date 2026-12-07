@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using CienChamacos.Application;
 using CienChamacos.Domain;
 using Microsoft.Extensions.Options;
 
@@ -27,6 +28,19 @@ public sealed record RespuestaEditable(string? Texto, decimal? Puntos);
 
 public sealed record ListaDePreguntas(IReadOnlyList<Pregunta> Preguntas, IReadOnlyList<ErrorCsv> Descartadas, string? Advertencia);
 
+public enum EstadoDeOrden
+{
+    Ok,
+
+    /// <summary>La lista que mandó el cliente no es una lista de ids válida (vacía, con repetidos o con ids vacíos).</summary>
+    Invalida,
+
+    /// <summary>El banco cambió desde que el cliente lo vio: no son exactamente los mismos ids.</summary>
+    Cambio,
+}
+
+public sealed record ResultadoDeOrden(EstadoDeOrden Estado, IReadOnlyList<Pregunta> Preguntas, string? Motivo, string? Advertencia);
+
 public sealed record ResultadoDeEdicion(EstadoDeEdicion Estado, Pregunta? Pregunta, string? Motivo, int Total, string? Advertencia);
 
 public sealed record ResultadoDeImportacion(
@@ -46,7 +60,7 @@ public sealed record ResultadoDeImportacion(
 /// la base de datos no se toca. Cada cambio se hace con el archivo bloqueado, guarda antes una copia con marca de tiempo y escribe
 /// a un temporal que se renombra encima (nadie ve un archivo a medias). Las partidas en curso conservan su copia (D-34).
 /// </summary>
-public sealed partial class BancoDePreguntas(IOptions<OpcionesDelJuego> opciones, TimeProvider tiempo)
+public sealed partial class BancoDePreguntas(IOptions<OpcionesDelJuego> opciones, TimeProvider tiempo, IAzar? azar = null)
 {
     public const string Encabezado = "id,categoria,pregunta,respuesta1,puntos1,respuesta2,puntos2,respuesta3,puntos3,respuesta4,puntos4,respuesta5,puntos5,respuesta6,puntos6,respuesta7,puntos7,respuesta8,puntos8";
 
@@ -147,6 +161,70 @@ public sealed partial class BancoDePreguntas(IOptions<OpcionesDelJuego> opciones
             actuales.RemoveAt(indice);
             await EscribirAsync(actuales, ct);
             return new ResultadoDeEdicion(EstadoDeEdicion.Ok, quitada, null, actuales.Count, AdvertenciaDeMinimo(actuales.Count));
+        }
+        finally
+        {
+            FuenteDePreguntasCsv.CerrojoDelArchivo.Release();
+        }
+    }
+
+    /// <summary>
+    /// D-42: guarda las preguntas en el orden que mandó el staff. Los ids deben ser exactamente los del banco (los mismos, sin
+    /// repetir ni faltar); si no, no se escribe nada. Es el orden en que el juego las usa cuando la partida no es al azar (D-43).
+    /// </summary>
+    public async Task<ResultadoDeOrden> ReordenarAsync(IReadOnlyList<string>? ids, CancellationToken ct)
+    {
+        if (ids is null || ids.Count == 0 || ids.Any(string.IsNullOrWhiteSpace))
+        {
+            return new ResultadoDeOrden(EstadoDeOrden.Invalida, [], "Falta la lista de ids en el orden nuevo", null);
+        }
+
+        if (ids.Count != ids.Distinct(StringComparer.OrdinalIgnoreCase).Count())
+        {
+            return new ResultadoDeOrden(EstadoDeOrden.Invalida, [], "La lista trae ids repetidos", null);
+        }
+
+        await FuenteDePreguntasCsv.CerrojoDelArchivo.WaitAsync(ct);
+        try
+        {
+            var actuales = (await LeerAsync(ct)).Preguntas;
+            var porId = actuales.ToDictionary(p => p.Id, StringComparer.OrdinalIgnoreCase);
+            if (ids.Count != porId.Count || ids.Any(id => !porId.ContainsKey(id.Trim())))
+            {
+                return new ResultadoDeOrden(EstadoDeOrden.Cambio, actuales, "El banco cambió: recarga la lista antes de ordenar", null);
+            }
+
+            var nuevo = ids.Select(id => porId[id.Trim()]).ToList();
+            await EscribirAsync(nuevo, ct);
+            return new ResultadoDeOrden(EstadoDeOrden.Ok, nuevo, null, AdvertenciaDeMinimo(nuevo.Count));
+        }
+        finally
+        {
+            FuenteDePreguntasCsv.CerrojoDelArchivo.Release();
+        }
+    }
+
+    /// <summary>D-42: baraja TODO el banco al azar (Fisher-Yates) y lo guarda. Con 2 o más preguntas el orden siempre cambia.</summary>
+    public async Task<ResultadoDeOrden> RevolverAsync(CancellationToken ct)
+    {
+        var elegido = azar ?? AzarCriptografico.Instancia;
+        await FuenteDePreguntasCsv.CerrojoDelArchivo.WaitAsync(ct);
+        try
+        {
+            var actuales = (await LeerAsync(ct)).Preguntas;
+            if (actuales.Count < 2)
+            {
+                return new ResultadoDeOrden(EstadoDeOrden.Ok, actuales, null, AdvertenciaDeMinimo(actuales.Count));
+            }
+
+            var nuevo = Barajador.Barajar(actuales, elegido);
+            for (var intento = 0; intento < 20 && nuevo.Select(p => p.Id).SequenceEqual(actuales.Select(p => p.Id)); intento++)
+            {
+                nuevo = Barajador.Barajar(actuales, elegido);
+            }
+
+            await EscribirAsync(nuevo, ct);
+            return new ResultadoDeOrden(EstadoDeOrden.Ok, nuevo, null, AdvertenciaDeMinimo(nuevo.Count));
         }
         finally
         {

@@ -196,4 +196,29 @@ describe('SimuladorJuego', () => {
     expect(r.rechazo?.codigo).toBe('EstadoInvalido');
   });
 
+  it('D-43: ordenAleatorio baraja la copia de la partida; sin el campo o en false respeta el orden del banco', () => {
+    const ids = (s: SimuladorJuego) => s.estadoActual!.preguntas.map((q) => q.id);
+    const original = ids(sim);
+    const otro = new SimuladorJuego();
+    otro.crearPartida({ ...PARTIDA_EJEMPLO, ordenAleatorio: false }, 'p2');
+    expect(ids(otro)).toEqual(original);
+
+    let distinto = false;
+    for (let i = 0; i < 5 && !distinto; i++) {
+      otro.crearPartida({ ...PARTIDA_EJEMPLO, ordenAleatorio: true }, `a${i}`);
+      distinto = ids(otro).join() !== original.join();
+      expect([...ids(otro)].sort()).toEqual([...original].sort());
+    }
+    expect(distinto).toBe(true);
+    otro.cerrar();
+  });
+
+  it('D-42: ordenar y revolver cambian el banco que usa la siguiente partida', () => {
+    const otro = new SimuladorJuego();
+    const ids = otro.banco.listar().preguntas.map((q) => q.id);
+    otro.banco.ordenar([...ids].reverse());
+    otro.crearPartida({ ...PARTIDA_EJEMPLO, ordenAleatorio: false }, 'p3');
+    expect(otro.estadoActual!.preguntas.map((q) => q.id)).toEqual([...ids].reverse());
+    otro.cerrar();
+  });
 });

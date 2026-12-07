@@ -75,9 +75,16 @@ export class Staff {
     await expect(this.page.getByRole('heading', { name: 'ENTRA CON TU PIN' })).toBeHidden();
   }
 
-  async crearPartida(a: EquipoNuevo = LOS_TAMALEROS, b: EquipoNuevo = LAS_POZOLERAS, multiplicadores?: number[]) {
+  /**
+   * Crea la partida desde la pantalla "Nueva partida". Las pruebas dependen del orden del CSV (las preguntas salen en el orden
+   * de la lista), así que por defecto apaga "Preguntas en orden aleatorio" (D-43); la app lo trae activado.
+   */
+  async crearPartida(a: EquipoNuevo = LOS_TAMALEROS, b: EquipoNuevo = LAS_POZOLERAS, multiplicadores?: number[], ordenAleatorio = false) {
     const p = this.page;
     await expect(p.getByRole('heading', { name: 'NUEVA PARTIDA' })).toBeVisible();
+    const interruptor = p.getByRole('switch', { name: 'Preguntas en orden aleatorio' });
+    await expect(interruptor).toBeChecked(); // activado por defecto
+    if (!ordenAleatorio) await interruptor.uncheck();
     await p.getByRole('textbox', { name: 'Nombre del equipo 1' }).fill(a.nombre);
     await p.locator('#integrantes1').fill(a.integrantes.join('\n'));
     await p.getByRole('textbox', { name: 'Nombre del equipo 2' }).fill(b.nombre);

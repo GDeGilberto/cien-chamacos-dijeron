@@ -22,6 +22,10 @@ public interface ILogDeEventos
 
     /// <summary>Si este commandId ya se procesó en la partida (idempotencia, ADR 0010).</summary>
     Task<bool> ComandoYaProcesadoAsync(string partidaId, Guid commandId, CancellationToken ct);
+
+    /// <summary>En cuántas partidas de este servidor salió cada pregunta (se abrió como ronda, desempate o reemplazo; D-43).
+    /// Solo lee el log: no hay tabla nueva. Las que nunca salieron no aparecen.</summary>
+    Task<IReadOnlyDictionary<string, int>> VecesJugadasAsync(CancellationToken ct);
 }
 
 /// <summary>El log no está en la versión que esperaba el actor: alguien más escribió en la partida.
@@ -75,7 +79,9 @@ public sealed record ResultadoComando(bool Aceptado, Rechazo? Rechazo, long Vers
 /// </summary>
 public interface IServicioDePartidas
 {
-    Task<string> CrearAsync(ConfigPartida config, CancellationToken ct);
+    /// <param name="ordenAleatorio">Si es true (D-43) la copia de preguntas de la partida se baraja al crearla; si es false queda
+    /// en el orden del CSV (la lista de Preguntas). Decide el servidor de la API: sin el campo en la petición es true.</param>
+    Task<string> CrearAsync(ConfigPartida config, bool ordenAleatorio, CancellationToken ct);
 
     Task<ResultadoComando> EnviarAsync(string partidaId, Comando comando, CancellationToken ct);
 

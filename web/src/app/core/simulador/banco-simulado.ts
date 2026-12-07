@@ -11,6 +11,7 @@ import {
   PreguntaEditada,
   PreguntaGuardada,
   ResultadoImportacion,
+  ResultadoOrden,
   validarBorrador,
 } from '../preguntas';
 import { PREGUNTAS_DEMO, PreguntaSim } from './preguntas-demo';
@@ -169,6 +170,27 @@ export class BancoSimulado {
     };
   }
 
+  /** D-42: los ids deben ser exactamente los del banco (400 si la lista no es válida, 409 si el banco cambió). */
+  ordenar(ids: string[]): ResultadoOrden {
+    if (!ids.length || ids.some((id) => !id.trim())) throw new ErrorApi(400, 'Falta la lista de ids en el orden nuevo');
+    if (new Set(ids.map((id) => id.toLowerCase())).size !== ids.length) throw new ErrorApi(400, 'La lista trae ids repetidos');
+    const porId = new Map(this.lista.map((q) => [q.id.toLowerCase(), q]));
+    if (ids.length !== porId.size || ids.some((id) => !porId.has(id.toLowerCase()))) {
+      throw new ErrorApi(409, 'El banco cambió: recarga la lista antes de ordenar');
+    }
+    this.lista = ids.map((id) => porId.get(id.toLowerCase())!);
+    return this.orden();
+  }
+
+  /** D-42: baraja todo (Fisher-Yates); con 2 o más preguntas el orden siempre cambia. */
+  revolver(azar: () => number = Math.random): ResultadoOrden {
+    const antes = this.lista.map((q) => q.id).join();
+    let nueva = barajar(this.lista, azar);
+    for (let i = 0; i < 20 && this.lista.length > 1 && nueva.map((q) => q.id).join() === antes; i++) nueva = barajar(this.lista, azar);
+    this.lista = nueva;
+    return this.orden();
+  }
+
   exportar(): string {
     const celda = (v: string) => {
       const s = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
@@ -182,6 +204,10 @@ export class BancoSimulado {
     return [cabecera.join(','), ...filas].join('\n') + '\n';
   }
 
+  private orden(): ResultadoOrden {
+    return { preguntas: this.lista.map(aGuardada), total: this.lista.length, advertencia: avisoDeMinimo(this.lista.length) };
+  }
+
   private cambio(q: PreguntaSim): CambioPregunta {
     return { pregunta: aGuardada(q), total: this.lista.length, advertencia: avisoDeMinimo(this.lista.length) };
   }
@@ -190,6 +216,16 @@ export class BancoSimulado {
     const numero = Math.max(0, ...this.lista.map((q) => Number(/(\d+)$/.exec(q.id)?.[1] ?? 0))) + 1;
     return `P${numero}`;
   }
+}
+
+/** Fisher-Yates sobre una copia. */
+export function barajar<T>(elementos: readonly T[], azar: () => number = Math.random): T[] {
+  const copia = [...elementos];
+  for (let i = copia.length - 1; i > 0; i--) {
+    const j = Math.floor(azar() * (i + 1));
+    [copia[i], copia[j]] = [copia[j], copia[i]];
+  }
+  return copia;
 }
 
 function motivoDe(e: ReturnType<typeof validarBorrador>): string | null {

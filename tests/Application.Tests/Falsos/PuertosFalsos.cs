@@ -101,6 +101,24 @@ public sealed class LogEnMemoria(Bitacora? bitacora = null) : ILogDeEventos
         }
     }
 
+    public Task<IReadOnlyDictionary<string, int>> VecesJugadasAsync(CancellationToken ct)
+    {
+        lock (_candado)
+        {
+            IReadOnlyDictionary<string, int> veces = _partidas.Values
+                .SelectMany(p => p.Eventos.Select(e => e switch
+                {
+                    RondaAbierta r => r.PreguntaId,
+                    DesempateAbierto d => d.PreguntaId,
+                    PreguntaCambiada c => c.PreguntaId,
+                    _ => null,
+                }).Where(id => id is not null).Distinct())
+                .GroupBy(id => id!)
+                .ToDictionary(g => g.Key, g => g.Count());
+            return Task.FromResult(veces);
+        }
+    }
+
     /// <summary>Simula que otro proceso escribió en el log (el actor queda desfasado).</summary>
     public void AgregarPorFuera(string partidaId, EventoJuego evento)
     {

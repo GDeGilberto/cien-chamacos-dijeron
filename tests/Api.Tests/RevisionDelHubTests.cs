@@ -129,7 +129,7 @@ public sealed class RevisionDelHubTests : IAsyncLifetime, IDisposable
 
         private sealed class Decorador(IServicioDePartidas real, ServicioEspia espia) : IServicioDePartidas
         {
-            public Task<string> CrearAsync(ConfigPartida config, CancellationToken ct) => real.CrearAsync(config, ct);
+            public Task<string> CrearAsync(ConfigPartida config, bool ordenAleatorio, CancellationToken ct) => real.CrearAsync(config, ordenAleatorio, ct);
 
             public Task<ResultadoComando> EnviarAsync(string partidaId, Comando comando, CancellationToken ct)
             {

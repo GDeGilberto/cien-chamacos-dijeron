@@ -27,7 +27,7 @@ public sealed class VigilanteDeConexionesTests : IAsyncLifetime, IDisposable
 
     public async Task InitializeAsync()
     {
-        _id = await _servicio.CrearAsync(Datos.Config, default);
+        _id = await _servicio.CrearAsync(Datos.Config, false, default);
         await _servicio.EnviarAsync(_id, new EmpezarPartida { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
     }
 

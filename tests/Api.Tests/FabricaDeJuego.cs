@@ -135,7 +135,8 @@ public sealed class FabricaDeJuego : WebApplicationFactory<Program>
         return cookie.Split(';')[0];
     }
 
-    public async Task<string> CrearPartidaAsync(string cookieStaff)
+    /// <summary>Las pruebas que dependen del orden del CSV piden <c>ordenAleatorio: false</c>; sin el campo el servidor baraja (D-43).</summary>
+    public async Task<string> CrearPartidaAsync(string cookieStaff, bool ordenAleatorio = false)
     {
         using var cliente = ClienteSinCookies();
         using var solicitud = new HttpRequestMessage(HttpMethod.Post, "/api/partidas")
@@ -144,6 +145,7 @@ public sealed class FabricaDeJuego : WebApplicationFactory<Program>
             {
                 equipoA = new { nombre = "Los Tamaleros", integrantes = new[] { "Luis", "Ana" } },
                 equipoB = new { nombre = "Las Pozoleras", integrantes = new[] { "Carmen", "Diana" } },
+                ordenAleatorio,
             }),
         };
         solicitud.Headers.Add("Cookie", cookieStaff);

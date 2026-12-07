@@ -43,6 +43,8 @@ public sealed class PreguntasApiTests : IDisposable
     [InlineData("PUT", "/api/preguntas/P1")]
     [InlineData("DELETE", "/api/preguntas/P1")]
     [InlineData("POST", "/api/preguntas/importar")]
+    [InlineData("PUT", "/api/preguntas/orden")]
+    [InlineData("POST", "/api/preguntas/revolver")]
     [InlineData("GET", "/api/preguntas/exportar")]
     public async Task Sin_sesion_el_tablero_da_401_y_nunca_ve_respuestas(string metodo, string url)
     {
@@ -58,6 +60,8 @@ public sealed class PreguntasApiTests : IDisposable
     [InlineData("PUT", "/api/preguntas/P1")]
     [InlineData("DELETE", "/api/preguntas/P1")]
     [InlineData("POST", "/api/preguntas/importar")]
+    [InlineData("PUT", "/api/preguntas/orden")]
+    [InlineData("POST", "/api/preguntas/revolver")]
     [InlineData("GET", "/api/preguntas/exportar")]
     public async Task El_presentador_da_403_y_no_ve_respuestas(string metodo, string url)
     {
@@ -109,6 +113,51 @@ public sealed class PreguntasApiTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, borrada.StatusCode);
         Assert.DoesNotContain("Nombra algo editado", await File.ReadAllTextAsync(Csv), StringComparison.Ordinal);
         Assert.Equal(3, Directory.GetFiles(_fabrica.CarpetaRespaldos, "preguntas-*.csv").Length);
+    }
+
+    [Fact]
+    public async Task D42_el_staff_ordena_y_revuelve_y_el_archivo_lo_refleja()
+    {
+        var cookie = await _fabrica.IniciarSesionAsync(Rol.Staff, FabricaDeJuego.PinStaff);
+        for (var i = 0; i < 3; i++)
+        {
+            using var c = await EnviarAsync(HttpMethod.Post, "/api/preguntas", cookie, Json(Cuerpo));
+            Assert.Equal(HttpStatusCode.Created, c.StatusCode);
+        }
+
+        using var orden = await EnviarAsync(HttpMethod.Put, "/api/preguntas/orden", cookie, Json("""{"ids":["P4","P2","P1","P3"]}"""));
+
+        Assert.Equal(HttpStatusCode.OK, orden.StatusCode);
+        Assert.Equal("no-store", orden.Headers.CacheControl?.ToString());
+        var cuerpo = await orden.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(["P4", "P2", "P1", "P3"], cuerpo.GetProperty("preguntas").EnumerateArray().Select(p => p.GetProperty("id").GetString()));
+        Assert.Equal(4, cuerpo.GetProperty("total").GetInt32());
+        Assert.Equal(["P4", "P2", "P1", "P3"], File.ReadAllLines(Csv).Skip(1).Select(l => l.Split(',')[0]));
+
+        using var revuelto = await EnviarAsync(HttpMethod.Post, "/api/preguntas/revolver", cookie);
+
+        Assert.Equal(HttpStatusCode.OK, revuelto.StatusCode);
+        var nuevo = File.ReadAllLines(Csv).Skip(1).Select(l => l.Split(',')[0]).ToArray();
+        Assert.NotEqual(["P4", "P2", "P1", "P3"], nuevo);
+        Assert.Equal(["P1", "P2", "P3", "P4"], nuevo.Order());
+    }
+
+    [Theory]
+    [InlineData("""{"ids":["P1","P1"]}""", HttpStatusCode.BadRequest)]
+    [InlineData("""{"ids":[]}""", HttpStatusCode.BadRequest)]
+    [InlineData("{}", HttpStatusCode.BadRequest)]
+    [InlineData("""{"ids":["P1","P9"]}""", HttpStatusCode.Conflict)]
+    [InlineData("""{"ids":["P2"]}""", HttpStatusCode.Conflict)]
+    public async Task D42_un_orden_que_no_son_los_mismos_ids_da_400_o_409_y_no_toca_el_archivo(string cuerpo, HttpStatusCode esperado)
+    {
+        var cookie = await _fabrica.IniciarSesionAsync(Rol.Staff, FabricaDeJuego.PinStaff);
+        using var c = await EnviarAsync(HttpMethod.Post, "/api/preguntas", cookie, Json(Cuerpo));
+        var antes = await File.ReadAllTextAsync(Csv);
+
+        using var r = await EnviarAsync(HttpMethod.Put, "/api/preguntas/orden", cookie, Json(cuerpo));
+
+        Assert.Equal(esperado, r.StatusCode);
+        Assert.Equal(antes, await File.ReadAllTextAsync(Csv));
     }
 
     [Fact]
