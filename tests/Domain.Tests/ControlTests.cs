@@ -338,6 +338,7 @@ public class BancoTests
         Assert.Equal(new Marcador(70, 0), j.Estado.Marcador);
         Assert.Equal(70, j.Estado.Banco);
         Assert.Equal(Equipo.A, j.Estado.Beneficiario);
+        Assert.Equal(Equipo.A, j.Staff.Beneficiario);
         Assert.DoesNotContain(j.Log, ev => ev is RepartoCorregido);
     }
 

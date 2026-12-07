@@ -142,7 +142,8 @@ public sealed class ContratosGoldenTests
         true,
         "Cara a cara: BUÑUELOS",
         "Se acabó el tiempo: ¿No está o Dar más tiempo?",
-        [new PreguntaLibreVista("P9", "Navidad", "Nombra algo que se regala en Navidad")]);
+        [new PreguntaLibreVista("P9", "Navidad", "Nombra algo que se regala en Navidad")],
+        Equipo.B);
 
     private static VistaPresentador Presentador() => new(
         Comun(),

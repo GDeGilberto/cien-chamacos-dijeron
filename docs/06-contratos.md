@@ -116,6 +116,7 @@ Ver `src/Domain/Vistas.cs`. Lo esencial:
 - `VistaTablero.casillas[i].texto` y `.puntos` son **null** si la casilla no está revelada. Al cerrar la ronda se revelan las restantes con su texto, y el tablero las muestra como "valen 0" (R-BAN-03).
 - `VistaTablero.pregunta` es null en el cara a cara hasta que el staff marca quién ganó el botón.
 - `VistaStaff.comandosPermitidos` dice qué botones mostrar. La pantalla no decide reglas. El servidor lo calcula preguntándole al motor si aceptaría cada comando, así que nunca contradice a `Decidir`.
+- `VistaStaff.beneficiario` (`"A" | "B" | null`): en `FinRonda`, el equipo al que el servidor repartió el banco; null en las demás fases. La pantalla lo usa para mostrarlo y para ofrecer `ConfirmarReparto` al otro equipo (R-BAN-02).
 - `VistaStaff.preguntasLibres` (`{ id, categoria, texto }[]`) trae las preguntas que se pueden elegir en `PreguntasAgotadas` (R-PRG-03); vacío en las demás fases. Si viene vacío en esa fase, se sigue con la hoja impresa.
 - `VistaComun.ronda` es null antes de EMPEZAR y trae `numero: 0` en la pantalla "Reglas" (D-28).
 - `VistaComun.reloj`: corriendo trae `venceEpochMs`; en pausa, `restanteMs` (null en la pausa recuperada); con un aviso de tiempo pendiente, `restanteMs: 0` (el tablero muestra 0:00).

@@ -147,7 +147,8 @@
           "categoria": "Navidad",
           "texto": "Nombra algo que se regala en Navidad"
         }
-      ]
+      ],
+      "beneficiario": "B"
     },
     "presentador": {
       "comun": {

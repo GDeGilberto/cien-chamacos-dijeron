@@ -33,7 +33,8 @@ public sealed class Proyector(IMotor motor) : IProyector
             permitidos.Contains(nameof(Deshacer)),
             estado.UltimaAccion,
             AvisoStaff(estado, libres.Count),
-            libres);
+            libres,
+            estado.Fase == Fase.FinRonda ? estado.Beneficiario : null);
     }
 
     public VistaPresentador Presentador(EstadoPartida estado, DateTimeOffset ahora)
