@@ -199,7 +199,7 @@ export class PantallaPreguntas implements OnInit, OnDestroy {
   }
 
   protected async revolver() {
-    if (this.revolviendo()) return;
+    if (this.revolviendo() || this.hayFiltro()) return;
     this.revolviendo.set(true);
     try {
       this.adoptar(await this.api.revolverPreguntas());

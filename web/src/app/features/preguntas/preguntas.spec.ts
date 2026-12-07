@@ -307,6 +307,14 @@ describe('PantallaPreguntas (D-40)', () => {
       expect(el.querySelector('[data-testid="confirmar-revolver"]')).toBeNull();
     });
 
+    it('con un filtro activo REVOLVER queda deshabilitado', async () => {
+      const { el, escribir, boton } = await montar();
+      expect(boton(t.revolver).disabled).toBe(false);
+      await escribir('#filtro-categoria', 'NAVIDAD');
+      expect(boton(t.revolver).disabled).toBe(true);
+      expect(el.querySelector('[data-testid="ayuda-orden"]')!.textContent).toContain('Quita el filtro para ordenar');
+    });
+
     it('si revolver falla lo dice y el orden no cambia', async () => {
       const api = new ApiSimulada(new SimuladorJuego());
       api.revolverPreguntas = async () => {

@@ -75,6 +75,7 @@ test.describe('E2E-NAV-24 Orden de las preguntas (D-42, D-43)', () => {
     // Con un filtro activo el arrastre se deshabilita y avisa.
     await page.getByLabel('Categoría', { exact: true }).selectOption('Navidad');
     await expect(page.getByTestId('ayuda-orden')).toHaveText('Quita el filtro para ordenar');
+    await expect(page.getByRole('button', { name: 'REVOLVER', exact: true })).toBeDisabled();
     await expect(page.locator('[data-asa="P03"]')).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Subir la pregunta P03' })).toBeDisabled();
     await page.getByLabel('Categoría', { exact: true }).selectOption('');

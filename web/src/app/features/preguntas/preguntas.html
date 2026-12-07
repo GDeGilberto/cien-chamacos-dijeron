@@ -47,7 +47,7 @@
           <app-boton-staff tipo="siguiente" (pulsar)="abrirEditor(null)">{{ t.agregar }}</app-boton-staff>
           <app-boton-staff tipo="secundario" (pulsar)="abrirImportar()">{{ t.importar }}</app-boton-staff>
           <app-boton-staff tipo="secundario" [esperando]="exportando()" (pulsar)="exportar()">{{ t.exportar }}</app-boton-staff>
-          <app-boton-staff tipo="secundario" [deshabilitado]="total() < 2 || guardandoOrden()" (pulsar)="confirmandoRevolver.set(true)">{{ t.revolver }}</app-boton-staff>
+          <app-boton-staff tipo="secundario" [deshabilitado]="total() < 2 || guardandoOrden() || hayFiltro()" (pulsar)="confirmandoRevolver.set(true)">{{ t.revolver }}</app-boton-staff>
         </div>
 
         @if (confirmandoRevolver()) {
