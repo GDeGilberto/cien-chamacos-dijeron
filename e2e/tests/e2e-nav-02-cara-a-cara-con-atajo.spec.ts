@@ -25,6 +25,10 @@ test('E2E_NAV_02_cara_a_cara_con_atajo_el_staff_marca_a_y_luis_dice_la_numero_1'
   expect(tablero.comun.reloj?.tipo).toBe('CaraACara');
   await expect(tablero.page.getByText(p.texto)).toBeVisible();
   await expect(tablero.page.getByText(/GANARON EL BOTÓN|RESPONDE LUIS/i)).toBeVisible();
+  // El rival del que ganó el botón se ve atenuado (y el ganador destacado); el banner lo dice con texto.
+  await expect(tablero.page.locator('.equipo.b')).toHaveClass(/atenuado/);
+  await expect(tablero.page.locator('.equipo.a')).toHaveClass(/destacado/);
+  await expect(tablero.page.locator('.equipo.a')).not.toHaveClass(/atenuado/);
   await juego.verificar();
 
   // Luis dice TAMALES (#1): atajo. Banco 30, control de A, B no contesta, sin reloj.

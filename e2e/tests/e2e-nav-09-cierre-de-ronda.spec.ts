@@ -45,7 +45,13 @@ test('E2E_NAV_09_cierre_de_ronda_corregir_el_reparto_revelar_restantes_y_ajustar
   expect(staff.comun.b.puntos).toBe(46);
   expect(staff.comun.a.puntos).toBe(0);
   expect(staff.comun.banco).toBe(0);
-  await expect(tablero.page.getByText('Respuestas que no salieron · valen 0')).toBeVisible();
+  // Fin de ronda con el tablero completo: 2 reveladas normales y el resto como faltantes ("NO SALIÓ"), sin chips.
+  const fin = tablero.page.locator('app-fin-ronda-tablero');
+  await expect(fin.locator('app-casilla')).toHaveCount(p.respuestas.length);
+  await expect(fin.locator('app-casilla.revelada')).toHaveCount(2);
+  await expect(fin.locator('app-casilla.faltante')).toHaveCount(sinRevelar.length);
+  await expect(fin.locator('.faltante-etiqueta')).toHaveText(sinRevelar.map(() => 'NO SALIÓ'));
+  await expect(fin.locator('.chips')).toHaveCount(0);
   for (const r of sinRevelar) await expect.poll(() => tablero.contiene(r.texto), { message: `el tablero ya muestra ${r.texto}` }).toBe(true);
   // Lo que se revela al cerrar vale 0 puntos en el mensaje del tablero.
   expect(casillasTablero().every((c) => c.texto !== null && c.puntos === 0)).toBe(true);
