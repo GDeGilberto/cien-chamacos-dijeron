@@ -1,0 +1,87 @@
+<header class="cabecera">
+  <a class="volver c-cuerpo" routerLink="/staff">← {{ t.volver }}</a>
+  <h1 class="c-titulo">{{ t.titulo }}</h1>
+</header>
+
+<p class="fijo c-cuerpo">{{ t.aviso }}</p>
+
+@if (aviso(); as a) {
+  <p class="resultado c-cuerpo" [class.error]="a.error" [attr.role]="a.error ? 'alert' : 'status'">{{ a.texto }}</p>
+}
+
+@switch (vista().tipo) {
+  @case ('editor') {
+    <app-editor-pregunta
+      [pregunta]="$any(vista()).pregunta"
+      [categorias]="categorias()"
+      (guardada)="guardada($event)"
+      (eliminada)="eliminada($event)"
+      (cancelar)="volver()"
+      (sesionVencida)="sesionVencida()"
+    />
+  }
+  @case ('importar') {
+    <app-importar-preguntas (importada)="importada($event)" (cancelar)="volver()" (sesionVencida)="sesionVencida()" />
+  }
+  @default {
+    @switch (estado()) {
+      @case ('cargando') {
+        <p class="c-cuerpo-grande vacio" role="status">{{ t.cargando }}</p>
+      }
+      @case ('error') {
+        <p class="c-cuerpo-grande vacio" role="alert">{{ t.errorCargar }}</p>
+        <app-boton-staff tipo="secundario" (pulsar)="cargar()">{{ t.reintentar }}</app-boton-staff>
+      }
+      @default {
+        <section class="resumen" aria-label="Resumen">
+          <p class="total c-subtitulo" data-testid="total">{{ t.total(total()) }}</p>
+          @if (pocas()) {
+            <p class="alerta c-cuerpo" role="status" data-testid="pocas">{{ t.pocas(total(), minimo()) }}</p>
+          }
+          @if (lista()!.descartadas.length) {
+            <p class="nota c-nota" data-testid="descartadas">{{ t.descartadas(lista()!.descartadas.length) }}</p>
+          }
+        </section>
+
+        <div class="acciones">
+          <app-boton-staff tipo="siguiente" (pulsar)="abrirEditor(null)">{{ t.agregar }}</app-boton-staff>
+          <app-boton-staff tipo="secundario" (pulsar)="abrirImportar()">{{ t.importar }}</app-boton-staff>
+          <app-boton-staff tipo="secundario" [esperando]="exportando()" (pulsar)="exportar()">{{ t.exportar }}</app-boton-staff>
+        </div>
+
+        <div class="filtros">
+          <label class="etiqueta c-nota" for="buscar">{{ t.buscar }}</label>
+          <input id="buscar" class="c-cuerpo-grande" type="search" autocomplete="off" [placeholder]="t.buscarPlaceholder" [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)" />
+          <label class="etiqueta c-nota" for="filtro-categoria">{{ t.categoria }}</label>
+          <select id="filtro-categoria" class="c-cuerpo-grande" [ngModel]="categoriaFiltro()" (ngModelChange)="categoriaFiltro.set($event)">
+            <option value="">{{ t.todas }}</option>
+            @for (c of categorias(); track c) {
+              <option [value]="c">{{ c }}</option>
+            }
+          </select>
+          @if (hayFiltro()) {
+            <p class="c-nota filtrado" role="status">{{ t.filtrado(visibles().length, total()) }}</p>
+          }
+        </div>
+
+        @if (total() === 0) {
+          <p class="c-cuerpo vacio">{{ t.vacio }}</p>
+        } @else if (visibles().length === 0) {
+          <p class="c-cuerpo vacio">{{ t.sinResultados }}</p>
+        } @else {
+          <ul class="lista" aria-label="Preguntas">
+            @for (p of visibles(); track p.id) {
+              <li>
+                <button type="button" class="item" [attr.data-id]="p.id" (click)="abrirEditor(p)">
+                  <span class="meta c-nota">{{ p.id }} · {{ p.categoria }} · {{ t.respuestasN(p.respuestas.length) }}</span>
+                  <span class="texto c-cuerpo-grande">{{ p.pregunta }}</span>
+                  <span class="top c-nota">{{ p.respuestas[0].texto }} ({{ p.respuestas[0].puntos }})</span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,118 @@
+<section class="editor" [attr.aria-labelledby]="'editor-titulo'">
+  <h2 id="editor-titulo" class="c-titulo">{{ pregunta() ? t.tituloEditar : t.tituloNueva }}</h2>
+  @if (pregunta(); as p) {
+    <p class="c-nota id">{{ p.id }}</p>
+  }
+
+  <div class="campo">
+    <label class="c-nota etiqueta" for="ed-categoria">{{ t.categoriaCampo }}</label>
+    <input
+      id="ed-categoria"
+      class="c-cuerpo-grande"
+      list="ed-categorias"
+      autocomplete="off"
+      [attr.maxlength]="maxCategoria + 20"
+      [placeholder]="t.categoriaEjemplo"
+      [ngModel]="borrador().categoria"
+      (ngModelChange)="setCategoria($event)"
+      [attr.aria-invalid]="errorCampo('categoria') ? 'true' : null"
+      [attr.aria-describedby]="errorCampo('categoria') ? 'ed-categoria-error' : null"
+    />
+    <datalist id="ed-categorias">
+      @for (c of categorias(); track c) {
+        <option [value]="c"></option>
+      }
+    </datalist>
+    @if (errorCampo('categoria'); as e) {
+      <p id="ed-categoria-error" class="error c-nota">{{ e }}</p>
+    }
+  </div>
+
+  <div class="campo">
+    <label class="c-nota etiqueta" for="ed-pregunta">{{ t.preguntaCampo }}</label>
+    <textarea
+      id="ed-pregunta"
+      class="c-cuerpo-grande"
+      rows="3"
+      [attr.maxlength]="maxPregunta + 50"
+      [placeholder]="t.preguntaEjemplo"
+      [ngModel]="borrador().pregunta"
+      (ngModelChange)="setPregunta($event)"
+      [attr.aria-invalid]="errorCampo('pregunta') ? 'true' : null"
+      [attr.aria-describedby]="errorCampo('pregunta') ? 'ed-pregunta-error' : null"
+    ></textarea>
+    @if (errorCampo('pregunta'); as e) {
+      <p id="ed-pregunta-error" class="error c-nota">{{ e }}</p>
+    }
+  </div>
+
+  <fieldset class="respuestas">
+    <legend class="c-rotulo">{{ t.respuestas }}</legend>
+    <p class="c-nota ayuda">{{ t.ayudaPuntos }}</p>
+    <ol class="filas">
+      @for (f of borrador().filas; track $index; let i = $index) {
+        <li class="fila">
+          <label class="solo-lectores" [for]="'ed-r-texto-' + i">{{ t.respuestaN(i + 1) }}</label>
+          <input
+            [id]="'ed-r-texto-' + i"
+            class="c-cuerpo texto"
+            autocomplete="off"
+            [placeholder]="t.respuestaN(i + 1)"
+            [ngModel]="f.texto"
+            (ngModelChange)="setFila(i, 'texto', $event)"
+            [attr.aria-invalid]="errores().filas[i] ? 'true' : null"
+            [attr.aria-describedby]="errores().filas[i] ? 'ed-r-error-' + i : null"
+          />
+          <label class="solo-lectores" [for]="'ed-r-puntos-' + i">{{ t.puntosN(i + 1) }}</label>
+          <input
+            [id]="'ed-r-puntos-' + i"
+            class="c-cuerpo puntos"
+            inputmode="numeric"
+            autocomplete="off"
+            [placeholder]="t.puntos"
+            [ngModel]="f.puntos"
+            (ngModelChange)="setFila(i, 'puntos', $event)"
+            [attr.aria-invalid]="errores().filas[i] ? 'true' : null"
+            [attr.aria-describedby]="errores().filas[i] ? 'ed-r-error-' + i : null"
+          />
+          <button type="button" class="quitar" [attr.aria-label]="t.quitarFila(i + 1)" [disabled]="borrador().filas.length <= minFilas" (click)="quitarFila(i)">×</button>
+          @if (errores().filas[i]; as e) {
+            <p [id]="'ed-r-error-' + i" class="error c-nota fila-error">{{ e }}</p>
+          }
+        </li>
+      }
+    </ol>
+    @for (g of generales(); track g) {
+      <p class="error c-nota" role="status">{{ g }}</p>
+    }
+    <div class="herramientas">
+      <button type="button" class="enlace c-cuerpo" [disabled]="borrador().filas.length >= maxFilas" (click)="agregarFila()">+ {{ t.agregarFila }}</button>
+      <button type="button" class="enlace c-cuerpo" (click)="ordenar()">{{ t.ordenar }}</button>
+    </div>
+  </fieldset>
+
+  @if (error(); as e) {
+    <p class="error c-cuerpo" role="alert">{{ e }}</p>
+  }
+
+  @if (confirmando()) {
+    <div class="confirmar" role="group" aria-labelledby="ed-eliminar-titulo">
+      <p id="ed-eliminar-titulo" class="c-subtitulo rojo">{{ t.eliminarTitulo }}</p>
+      <p class="c-cuerpo detalle">{{ t.eliminarDetalle }}</p>
+      @if (eliminando()) {
+        <app-boton-staff tipo="peligro" [esperando]="true">{{ t.eliminar }}</app-boton-staff>
+      } @else {
+        <app-boton-mantener [texto]="t.mantenerEliminar" (completar)="eliminar()" />
+      }
+      <app-boton-staff tipo="secundario" (pulsar)="confirmando.set(false)">{{ t.noEliminar }}</app-boton-staff>
+    </div>
+  } @else {
+    <div class="botones">
+      <app-boton-staff tipo="siguiente" [esperando]="guardando()" (pulsar)="guardar()">{{ t.guardar }}</app-boton-staff>
+      <app-boton-staff tipo="secundario" (pulsar)="cancelar.emit()">{{ t.cancelar }}</app-boton-staff>
+      @if (pregunta()) {
+        <app-boton-staff tipo="fantasma" (pulsar)="confirmando.set(true)">{{ t.eliminar }}</app-boton-staff>
+      }
+    </div>
+  }
+</section>

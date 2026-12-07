@@ -25,6 +25,13 @@ export const routes: Routes = [
   },
   { path: 'staff', loadComponent: pin, data: { rol: 'Staff' }, title: 'PIN · Staff' },
   {
+    path: 'staff/preguntas',
+    canMatch: [conSesion('Staff')],
+    loadComponent: () => import('./features/preguntas/preguntas').then((m) => m.PantallaPreguntas),
+    title: 'Preguntas · Cien Chamacos',
+  },
+  { path: 'staff/preguntas', loadComponent: pin, data: { rol: 'Staff' }, title: 'PIN · Staff' },
+  {
     path: 'presentador',
     canMatch: [conSesion('Presentador')],
     loadComponent: () => import('./features/presentador/presentador').then((m) => m.PantallaPresentador),

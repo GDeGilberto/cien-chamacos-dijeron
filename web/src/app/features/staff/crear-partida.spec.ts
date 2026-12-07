@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { API_JUEGO, ApiJuego } from '../../core/api-juego';
 import { PartidaNueva } from '../../core/contratos';
 import { TEXTOS } from '../../core/textos';
@@ -13,7 +14,7 @@ async function montar(falla = false) {
       return 'p9';
     },
   };
-  TestBed.configureTestingModule({ imports: [CrearPartida], providers: [{ provide: API_JUEGO, useValue: api }] });
+  TestBed.configureTestingModule({ imports: [CrearPartida], providers: [provideRouter([]), { provide: API_JUEGO, useValue: api }] });
   const f = TestBed.createComponent(CrearPartida);
   const ids: string[] = [];
   f.componentInstance.creada.subscribe((id) => ids.push(id));
@@ -37,6 +38,13 @@ async function montar(falla = false) {
 describe('CrearPartida', () => {
   it('separa integrantes por renglón o coma', () => {
     expect(integrantesDe('Luis\nAna, Beto\n\n ')).toEqual(['Luis', 'Ana', 'Beto']);
+  });
+
+  it('ofrece un enlace claro a la pantalla de preguntas (D-40)', async () => {
+    const { el } = await montar();
+    const enlace = el.querySelector('a.enlace')!;
+    expect(enlace.textContent).toContain(TEXTOS.staff.preguntasEnlace);
+    expect(enlace.getAttribute('href')).toBe('/staff/preguntas');
   });
 
   it('sin nombres de equipo el botón está deshabilitado', async () => {

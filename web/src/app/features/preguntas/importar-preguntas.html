@@ -1,0 +1,59 @@
+<section class="importar" aria-labelledby="imp-titulo">
+  <h2 id="imp-titulo" class="c-titulo">{{ t.importarTitulo }}</h2>
+  <p class="c-cuerpo ayuda">{{ t.importarAyuda }}</p>
+
+  <div class="campo">
+    <label class="c-nota etiqueta" for="imp-archivo">{{ t.archivo }}</label>
+    <input id="imp-archivo" class="c-cuerpo" type="file" accept=".csv,text/csv" (change)="elegir($event)" />
+  </div>
+
+  <fieldset class="modos">
+    <legend class="c-rotulo">{{ t.modo }}</legend>
+    <label class="modo c-cuerpo">
+      <input type="radio" name="modo" value="combinar" [checked]="modo() === 'combinar'" (change)="cambiarModo('combinar')" />
+      <span>{{ t.combinar }}<small class="c-nota">{{ t.combinarAyuda }}</small></span>
+    </label>
+    <label class="modo c-cuerpo">
+      <input type="radio" name="modo" value="reemplazar" [checked]="modo() === 'reemplazar'" (change)="cambiarModo('reemplazar')" />
+      <span>{{ t.reemplazar }}<small class="c-nota">{{ t.reemplazarAyuda }}</small></span>
+    </label>
+  </fieldset>
+
+  @if (trabajando()) {
+    <p class="c-cuerpo" role="status">{{ t.importando }}</p>
+  }
+
+  @if (previa(); as p) {
+    <div class="previa" role="region" aria-labelledby="imp-previa" data-testid="previa">
+      <h3 id="imp-previa" class="c-rotulo">{{ t.previa }}</h3>
+      <p class="c-cuerpo-grande" data-testid="validas">{{ t.resultadoValidas(p.validas) }}</p>
+      <p class="c-cuerpo-grande" [class.rojo]="p.invalidas > 0" data-testid="invalidas">{{ t.resultadoInvalidas(p.invalidas) }}</p>
+      <p class="c-cuerpo detalle">{{ t.resultadoDetalle(p.nuevas, p.actualizadas, p.totalResultante) }}</p>
+      @if (p.motivo; as m) {
+        <p class="c-cuerpo rojo" role="alert">{{ m }}</p>
+      }
+      @if (p.advertencia; as a) {
+        <p class="c-cuerpo alerta" role="status">{{ a }}</p>
+      }
+      @if (erroresVisibles().length) {
+        <ul class="errores" aria-label="Líneas inválidas">
+          @for (e of erroresVisibles(); track e.linea) {
+            <li class="c-nota">{{ t.lineaError(e.linea, e.mensaje) }}</li>
+          }
+        </ul>
+        @if (erroresOcultos() > 0) {
+          <p class="c-nota detalle">… y {{ erroresOcultos() }} más</p>
+        }
+      }
+    </div>
+  }
+
+  @if (error(); as e) {
+    <p class="c-cuerpo rojo" role="alert">{{ e }}</p>
+  }
+
+  <div class="botones">
+    <app-boton-staff tipo="siguiente" [esperando]="confirmando()" [deshabilitado]="!puedeConfirmar()" (pulsar)="confirmar()">{{ t.confirmarImportar }}</app-boton-staff>
+    <app-boton-staff tipo="secundario" (pulsar)="cancelar.emit()">{{ t.cancelar }}</app-boton-staff>
+  </div>
+</section>

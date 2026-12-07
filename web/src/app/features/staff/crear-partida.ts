@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { API_JUEGO } from '../../core/api-juego';
 import { PartidaNueva } from '../../core/contratos';
 import { TEXTOS } from '../../core/textos';
@@ -18,7 +19,7 @@ export function integrantesDe(texto: string): string[] {
 /** P-STF-02 Nueva partida: nombres de equipos e integrantes y multiplicadores (POST /api/partidas). */
 @Component({
   selector: 'app-crear-partida',
-  imports: [FormsModule, BotonStaff],
+  imports: [FormsModule, RouterLink, BotonStaff],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './crear-partida.html',
   styleUrl: './crear-partida.scss',
