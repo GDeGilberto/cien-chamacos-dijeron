@@ -29,6 +29,7 @@ public static class ServiciosDeInfraestructura
         services.TryAddSingleton(SerializadorDeEventos.DelDominio());
         services.AddSingleton<ILogDeEventos, LogDeEventosSqlite>();
         services.AddSingleton<IFuenteDePreguntas, FuenteDePreguntasCsv>();
+        services.AddSingleton<BancoDePreguntas>();
         services.AddSingleton<ServicioDeRespaldos>();
         // El callback se resuelve al vencer: el servicio de partidas depende de los relojes, no al revés.
         services.AddSingleton<IProgramadorDeRelojes>(sp => new ProgramadorDeRelojes(
