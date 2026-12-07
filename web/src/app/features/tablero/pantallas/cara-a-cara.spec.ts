@@ -42,6 +42,12 @@ describe('Cara a cara: el rival del ganador del botón se ve atenuado', () => {
     expect(el.querySelector('.equipo.b')!.classList).toContain('destacado');
   });
 
+  it('no muestra el texto "N RESPUESTAS EN EL TABLERO"', () => {
+    const el = montarCara(vistaDe(ESCENAS['responde']));
+    expect(el.textContent).not.toMatch(/RESPUESTAS EN EL TABLERO/);
+    expect(el.querySelector('.cuenta')).toBeNull();
+  });
+
   it('sin ganador del botón no se atenúa ninguno', () => {
     const v = vistaDe(ESCENAS['cara']);
     v.comun.primeroEnCara = null;

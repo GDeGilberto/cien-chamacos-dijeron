@@ -32,6 +32,16 @@ describe('Robo con tablero', () => {
     expect(el.querySelector('app-contador-x')).not.toBeNull();
   });
 
+  it('la pregunta usa la misma caja que la ronda y el cara a cara (categoría + texto)', () => {
+    const v = vistaDe(ESCENAS['robo']);
+    const f = TestBed.createComponent(RoboTablero);
+    f.componentRef.setInput('vista', v);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('.pregunta .categoria')!.textContent).toContain(v.pregunta!.categoria);
+    expect(el.querySelector('.pregunta .texto')!.textContent).toContain(v.pregunta!.texto);
+  });
+
   it('una oculta que llegara con texto por error no se pinta', () => {
     const v = vistaDe(ESCENAS['robo']);
     const oculta = v.casillas.find((c) => !c.revelada)!;
