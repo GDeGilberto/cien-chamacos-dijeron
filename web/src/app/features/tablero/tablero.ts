@@ -1,11 +1,24 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, OnInit, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  inject,
+  OnInit,
+  signal,
+  untracked,
+} from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { ConexionJuego } from '../../core/conexion-juego';
 import { Equipo, FalloVista, VistaTablero } from '../../core/contratos';
 import { PROVEEDORES_CONEXION } from '../../core/proveedores';
 import { SeguidorDePartida } from '../../core/seguidor-de-partida';
 import { TEXTOS } from '../../core/textos';
+import { ServicioSonido } from '../../core/sonido/servicio-sonido';
 import { Aviso } from '../../shared/ui/aviso';
+import { Confeti } from '../../shared/ui/confeti';
+import { ControlSonido } from '../../shared/ui/control-sonido';
 import { Escenario } from './escenario';
 import { CaraACaraTablero } from './pantallas/cara-a-cara';
 import { EmpateTablero } from './pantallas/empate';
@@ -45,7 +58,15 @@ const DESHACER_MS = 3000;
  * Avisos de la vista del tablero que ya cuenta la pantalla misma (fase, pausa, robo, ganador):
  * no se repiten en el letrero de abajo. Se muestran los anuncios ("¡Otra vez!", "Se deshizo…").
  */
-const AVISOS_YA_EN_PANTALLA = ['Pausa', 'Responde', '¡Robo', '¡Volado', 'Un momento', '¡Ganan', 'Partida terminada'];
+const AVISOS_YA_EN_PANTALLA = [
+  'Pausa',
+  'Responde',
+  '¡Robo',
+  '¡Volado',
+  'Un momento',
+  '¡Ganan',
+  'Partida terminada',
+];
 
 export function avisoParaLetrero(texto: string | null): string | null {
   if (!texto) return null;
@@ -85,6 +106,8 @@ export function pantallaPara(vista: VistaTablero | null, sinPartida: boolean): P
   imports: [
     Escenario,
     Aviso,
+    ControlSonido,
+    Confeti,
     EsperaTablero,
     PresentacionTablero,
     ReglasTablero,
@@ -103,16 +126,32 @@ export function pantallaPara(vista: VistaTablero | null, sinPartida: boolean): P
   host: { 'data-theme': 'tablero' },
   templateUrl: './tablero.html',
   styles: `
-    .aviso-abajo { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 20; max-width: 1500px; }
+    .aviso-abajo {
+      position: absolute;
+      left: 50%;
+      bottom: 40px;
+      transform: translateX(-50%);
+      z-index: 20;
+      max-width: 1500px;
+    }
     .banner-conexion {
-      position: absolute; top: 40px; right: 40px; z-index: 30; padding: 10px 24px; border: 3px solid var(--color-gold-500);
-      border-radius: 999px; background: var(--color-indigo-900); font: 700 28px/1.2 var(--fuente-texto); color: var(--color-gold-500);
+      position: absolute;
+      top: 40px;
+      right: 40px;
+      z-index: 30;
+      padding: 10px 24px;
+      border: 3px solid var(--color-gold-500);
+      border-radius: 999px;
+      background: var(--color-indigo-900);
+      font: 700 28px/1.2 var(--fuente-texto);
+      color: var(--color-gold-500);
     }
   `,
 })
 export class PantallaTablero implements OnInit {
   protected readonly conexion = inject(ConexionJuego);
   private readonly seguidor = inject(SeguidorDePartida);
+  private readonly sonido = inject(ServicioSonido);
   private readonly ruta = inject(ActivatedRoute);
   protected readonly t = TEXTOS.tablero;
 
@@ -124,7 +163,9 @@ export class PantallaTablero implements OnInit {
     const texto = avisoParaLetrero(v?.aviso ?? null);
     return texto === this.t.seDeshizo && this.deshacerVencido() === v ? null : texto;
   });
-  protected readonly pantalla = computed(() => pantallaPara(this.vista(), this.seguidor.partidaId() === ''));
+  protected readonly pantalla = computed(() =>
+    pantallaPara(this.vista(), this.seguidor.partidaId() === ''),
+  );
 
   /** Transiciones que la vista no trae como fase (P-TAB-07, P-TAB-13, P-TAB-16). */
   protected readonly inicioRonda = signal(false);
@@ -151,7 +192,9 @@ export class PantallaTablero implements OnInit {
       clearTimeout(temporizadores[clave]);
       temporizadores[clave] = setTimeout(quitar, ms);
     };
-    inject(DestroyRef).onDestroy(() => Object.values(temporizadores).forEach((t) => clearTimeout(t)));
+    inject(DestroyRef).onDestroy(() =>
+      Object.values(temporizadores).forEach((t) => clearTimeout(t)),
+    );
     // Cada vista nueva con "Se deshizo…" (otro Deshacer, o la misma tras reconectar) vuelve a contar 3 s.
     effect(() => {
       const v = this.vista();
@@ -164,18 +207,43 @@ export class PantallaTablero implements OnInit {
     effect(() => {
       const v = this.vista();
       untracked(() => {
+        this.sonido.alVer(v);
         if (!v) return;
         const antes = previa?.comun;
         const ahora = v.comun;
-        if (ahora.ronda && ahora.fase === 'CaraACara' && antes?.ronda?.numero !== ahora.ronda.numero && antes) {
-          mostrar('ronda', () => this.inicioRonda.set(true), () => this.inicioRonda.set(false), INICIO_RONDA_MS);
+        if (
+          ahora.ronda &&
+          ahora.fase === 'CaraACara' &&
+          antes?.ronda?.numero !== ahora.ronda.numero &&
+          antes
+        ) {
+          mostrar(
+            'ronda',
+            () => this.inicioRonda.set(true),
+            () => this.inicioRonda.set(false),
+            INICIO_RONDA_MS,
+          );
         }
-        if (antes && (antes.fase === 'CaraACara' || antes.fase === 'Desempate') && ahora.fase === 'Control') {
+        if (
+          antes &&
+          (antes.fase === 'CaraACara' || antes.fase === 'Desempate') &&
+          ahora.fase === 'Control'
+        ) {
           const equipo: Equipo = ahora.a.enControl ? 'A' : 'B';
-          mostrar('control', () => this.controlGanado.set(equipo), () => this.controlGanado.set(null), CONTROL_MS);
+          mostrar(
+            'control',
+            () => this.controlGanado.set(equipo),
+            () => this.controlGanado.set(null),
+            CONTROL_MS,
+          );
         }
         if (antes && ahora.xs > antes.xs) {
-          mostrar('x', () => this.xReciente.set(ahora.xs), () => this.xReciente.set(0), X_MS);
+          mostrar(
+            'x',
+            () => this.xReciente.set(ahora.xs),
+            () => this.xReciente.set(0),
+            X_MS,
+          );
         }
         if (falloVisto?.partida !== ahora.partidaId) {
           falloVisto = { partida: ahora.partidaId, id: v.fallo?.id ?? 0 };

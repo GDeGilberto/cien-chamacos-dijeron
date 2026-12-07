@@ -65,6 +65,12 @@
     <app-aviso class="aviso-abajo" variante="tablero" [aviso]="{ tipo: 'Reconectando', titulo: texto, detalle: null }" />
   }
 
+  @if (pantalla() === 'fin') {
+    <app-confeti />
+  }
+
+  <app-control-sonido />
+
   @if (conexion.reconectando()) {
     <p class="banner-conexion" role="status">{{ t.sinConexion }}</p>
   }

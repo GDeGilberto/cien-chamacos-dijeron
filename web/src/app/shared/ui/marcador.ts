@@ -1,4 +1,13 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 import { Equipo, EquipoVista } from '../../core/contratos';
 import { TEXTOS } from '../../core/textos';
 
@@ -24,7 +33,7 @@ import { TEXTOS } from '../../core/textos';
         <span class="estado">{{ staff.espera }}</span>
       }
     </div>
-    <span class="puntos">{{ equipo().puntos }}</span>
+    <span class="puntos">{{ mostrados() }}</span>
   `,
   styleUrl: './marcador.scss',
 })
@@ -39,6 +48,36 @@ export class Marcador {
   readonly atenuado = input(false);
   protected readonly textos = TEXTOS.tablero;
   protected readonly staff = TEXTOS.staff;
+  /** En el tablero los puntos suben número a número al repartir; en los demás, y con movimiento reducido, saltan directo. */
+  protected readonly mostrados = signal<number | null>(null);
+
+  constructor() {
+    let cuadro = 0;
+    inject(DestroyRef).onDestroy(() => cancelAnimationFrame(cuadro));
+    effect(() => {
+      const meta = this.equipo().puntos;
+      const animar =
+        this.variante() === 'tablero' &&
+        typeof matchMedia === 'function' &&
+        !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      untracked(() => {
+        cancelAnimationFrame(cuadro);
+        const desde = this.mostrados();
+        if (!animar || desde === null || desde === meta) {
+          this.mostrados.set(meta);
+          return;
+        }
+        const inicio = performance.now();
+        const dur = Math.min(1200, 300 + Math.abs(meta - desde) * 20);
+        const paso = (ahora: number) => {
+          const f = Math.min(1, (ahora - inicio) / dur);
+          this.mostrados.set(Math.round(desde + (meta - desde) * f));
+          if (f < 1) cuadro = requestAnimationFrame(paso);
+        };
+        cuadro = requestAnimationFrame(paso);
+      });
+    });
+  }
 
   /** "Los Tamaleros" → "TAMALEROS" en el celular, donde no cabe el artículo. */
   protected nombreCorto(): string {

@@ -43,7 +43,7 @@ Métricas del plan técnico (sección 14):
 - Traspaso de control al presentador ni "Retomar". Si el staff se cae, la partida espera en pausa.
 - Admin web, generación de preguntas con IA, ranking ni ronda de dinero.
 - Botones USB ni teclado para el cara a cara: el staff marca quién fue primero.
-- Sonido fino ni animaciones elaboradas.
+- Animaciones elaboradas. (El sonido sí entra: efectos y música sintetizados con Web Audio, solo en el tablero; ver `web/src/app/core/sonido`.)
 - HTTPS: va por HTTP en la red local del evento.
 
 **Nunca:**
