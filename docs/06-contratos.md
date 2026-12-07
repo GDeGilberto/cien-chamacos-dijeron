@@ -15,7 +15,7 @@ Versión Navidad. Los tipos viven en C# (`src/Domain/Comandos.cs`, `src/Domain/V
 | `POST` | `/api/sesion` | `{ rol: "Staff" \| "Presentador", pin: "1234" }` | `204` + cookie `cc_sesion` (HttpOnly, SameSite=Strict). `401` si el PIN es incorrecto. `429` (con `Retry-After`) tras 5 fallos en 1 minuto desde la misma IP, o tras 30 fallos en 10 minutos entre todas las IP para ese rol. Una cookie emitida con un PIN anterior deja de valer (`401`) |
 | `DELETE` | `/api/sesion` | — | `204` |
 | `GET` | `/api/partida/actual` | — | `{ partidaId }` o `404` |
-| `POST` | `/api/partidas` | `{ equipoA: { nombre, integrantes?[] }, equipoB: {…}, multiplicadores?: number[] }` | `201 { partidaId }`. Solo staff. Los integrantes son opcionales (R-CTL-02: sin ellos responde el equipo con su nombre); el nombre es obligatorio. Usa las preguntas del CSV |
+| `POST` | `/api/partidas` | `{ equipoA: { nombre, integrantes?[] }, equipoB: {…}, multiplicadores?: number[], ordenAleatorio?: boolean }` | `201 { partidaId }`. Solo staff. Los integrantes son opcionales (R-CTL-02: sin ellos responde el equipo con su nombre); el nombre es obligatorio. Usa las preguntas del CSV. `ordenAleatorio` (por defecto **`true`** si no viene, D-43): baraja la copia de preguntas de la partida al crearla (prefiere las que menos han salido en partidas anteriores); con `false` queda en el orden del CSV |
 | `GET` | `/salud` | — | `200 { estado: "ok" }` |
 | `GET` | `/ops/estado` | header `X-Ops-Clave` | `{ partidasActivas: [...] }` |
 | `POST` | `/ops/respaldo` | header `X-Ops-Clave` | `{ archivo }` (`VACUUM INTO`) |
@@ -25,7 +25,7 @@ Versión Navidad. Los tipos viven en C# (`src/Domain/Comandos.cs`, `src/Domain/V
 
 ## Preguntas (REST, solo Staff)
 
-Editan `preguntas.csv` (D-40). Piden la cookie de sesión del **Staff**: sin sesión `401`, con la del presentador `403`. Las respuestas llevan `Cache-Control: no-store`. Los cambios aplican desde la siguiente partida (D-34). Los textos y límites se validan con el mismo criterio del lector del CSV; un rechazo da `400` con `errors.pregunta`.
+Editan `preguntas.csv` (D-40). Piden la cookie de sesión del **Staff**: sin sesión `401`, con la del presentador `403`. Las respuestas llevan `Cache-Control: no-store`. Los cambios (también el orden, D-42) aplican desde la siguiente partida (D-34). Los textos y límites se validan con el mismo criterio del lector del CSV; un rechazo da `400` con `errors.pregunta`.
 
 | Método | Ruta | Cuerpo | Respuesta |
 |---|---|---|---|
@@ -34,10 +34,13 @@ Editan `preguntas.csv` (D-40). Piden la cookie de sesión del **Staff**: sin ses
 | `PUT` | `/api/preguntas/{id}` | igual que `POST` | `200 { pregunta, total, advertencia }`; `404` si no existe. El id no cambia |
 | `DELETE` | `/api/preguntas/{id}` | — | `200 { pregunta, total, advertencia }` (la pregunta quitada); `404` si no existe |
 | `POST` | `/api/preguntas/importar?modo=combinar\|reemplazar&aplicar=true\|false` | el CSV (`text/csv`, UTF-8, hasta 1 MiB; `413` si pasa) | `{ modo, aplicado, validas, invalidas, errores: [{ linea, mensaje }], nuevas, actualizadas, totalResultante, advertencia, motivo }`. Sin `aplicar=true` es solo vista previa y no cambia nada. `combinar` reemplaza por id y agrega las nuevas; `reemplazar` deja solo las válidas del archivo. Con 0 válidas no se aplica (`motivo`) |
+| `PUT` | `/api/preguntas/orden` | `{ ids: string[] }`: **todos** los ids del banco en el orden nuevo | `200 { preguntas, total, advertencia }` (el banco ya guardado, en ese orden). `400` (`errors.ids`) si la lista está vacía, tiene ids vacíos o repetidos; `409 { error }` si falta o sobra algún id (el banco cambió: recargar) y entonces no se escribe nada (D-42) |
+| `POST` | `/api/preguntas/revolver` | — | `200 { preguntas, total, advertencia }` con todo el banco barajado al azar (Fisher-Yates criptográfico; con 2 o más preguntas siempre cambia el orden) (D-42) |
 | `GET` | `/api/preguntas/exportar` | — | `200 text/csv` (`preguntas.csv`), mismo encabezado. Las celdas que empiezan con `=`, `+`, `-` o `@` salen con una comilla simple delante (anti inyección de fórmulas en Excel); lo guardado no cambia |
 
 - `advertencia` (texto o `null`) avisa de que quedan menos de 8 preguntas válidas (D-14); no impide guardar.
 - Límites: id 20, categoría 40, pregunta 200 y respuesta 80 caracteres; de 3 a 8 respuestas con puntos enteros positivos y sin repetir; 500 preguntas como máximo.
+- Ordenar y revolver reescriben el archivo con las mismas garantías que editar: cerrojo, copia de respaldo antes y escritura a un temporal que se renombra encima. Un id `orden` o `revolver` no se puede editar por `PUT`/`POST` con ese nombre de ruta (las rutas literales van primero).
 - Antes de cada cambio se copia `preguntas.csv` a `Juego__CarpetaRespaldos` como `preguntas-AAAAMMDD-HHmmss-fff-NN.csv` y se conservan las últimas 20 (`Juego__RespaldosDePreguntasAConservar`).
 
 ## Hub SignalR `/hub/juego`

@@ -39,6 +39,7 @@ P01,Posada,Nombra algo que se come en una posada mexicana,Tamales,30,Buñuelos,1
 - El orden en el archivo no importa: el servidor ordena por puntos y numera 1..N.
 - Una pregunta inválida se descarta y queda en el log del contenedor con su número de línea; las demás se usan.
 - El CSV se lee al crear cada partida: se puede corregir sin reiniciar. Las partidas en curso conservan su copia (D-34).
+- **El orden del archivo importa** (D-42, D-43): con *Preguntas en orden aleatorio* apagado en Nueva partida, las preguntas salen en el orden del archivo (rondas, 2 de reemplazo, 2 de desempate y lo que sobra para elegir a mano). Con el interruptor activado (lo normal) cada partida baraja su propia copia al crearse.
 - Longitudes máximas: id 20, categoría 40, pregunta 200 y respuesta 80 caracteres; hasta 500 preguntas. Para empezar una partida hacen falta al menos 8 preguntas válidas (D-14).
 
 ## Editar las preguntas desde el celular o la PC
@@ -48,6 +49,9 @@ Ya **no hace falta copiar el CSV a mano al homelab** (D-40). Entra como staff y 
 - **Agregar, editar, eliminar**: cada pregunta lleva categoría, la pregunta y de 3 a 8 respuestas con puntos enteros distintos. Eliminar pide mantener pulsado.
 - **Importar CSV**: elige el archivo, revisa la vista previa (cuántas son válidas, cuántas inválidas y el motivo de cada línea) y confirma. *Combinar por id* reemplaza las que ya existen y agrega las nuevas; *Reemplazar todo* deja solo las del archivo.
 - **Exportar CSV**: baja `preguntas.csv`. Las celdas que empiezan con `=`, `+`, `-` o `@` salen con una comilla simple delante para que Excel no las tome por fórmulas (si vuelves a importar ese archivo, quítala). El archivo baja con BOM UTF-8 para que Excel muestre bien los acentos.
+- **Ordenar**: cada fila tiene un asa (⋮⋮) para **arrastrarla**, su número de posición y botones ▲ ▼ (sirven con el dedo, el teclado y lectores de pantalla; en el asa también las flechas arriba y abajo). Hay que quitar los filtros para ordenar. El orden se guarda al instante en `preguntas.csv`; si el servidor lo rechaza, la lista vuelve a como estaba. Si el banco cambió desde otra pantalla (`409`), se recarga y hay que ordenar otra vez.
+- **REVOLVER**: baraja todo el banco al azar y lo guarda (pide confirmación; deja copia de respaldo). Avisa "Preguntas revueltas".
+- **Orden aleatorio por partida** (D-43): Nueva partida trae el interruptor "Preguntas en orden aleatorio" activado. Con él, la partida baraja **su copia** al crearse y prefiere las preguntas que menos han salido en partidas anteriores de este servidor (no se repiten hasta que ya salieron todas; entonces se vuelve a barajar todo). Con el interruptor apagado salen en el orden de la lista y no se salta ninguna. La partida guarda su copia ya barajada: un reinicio del servidor no cambia su orden.
 - Si quedan **menos de 8 preguntas válidas** la pantalla lo avisa (se puede guardar igual, pero no se podrá empezar una partida).
 - **Los cambios aplican desde la siguiente partida**; las partidas en curso no se alteran.
 - **Respaldos**: antes de cada cambio se copia el archivo a `/data/respaldos/preguntas-AAAAMMDD-HHmmss-fff-NN.csv` (se conservan las últimas 20; `Juego__RespaldosDePreguntasAConservar`). Para deshacer un cambio, copia ese respaldo sobre `/data/preguntas.csv` (se relee al crear la siguiente partida).
