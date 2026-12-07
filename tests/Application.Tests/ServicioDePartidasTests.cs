@@ -24,7 +24,7 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
     public async Task D_41_el_audio_del_staff_va_a_la_vista_sin_tocar_el_log_ni_la_version()
     {
         var servicio = Crear();
-        var id = await servicio.CrearAsync(Datos.Config, default);
+        var id = await servicio.CrearAsync(Datos.Config, false, default);
         await servicio.EnviarAsync(id, new EmpezarPartida { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
         var eventos = _log.Eventos(id).Count;
         var estado = (await servicio.EstadoAsync(id, default))!;
@@ -41,7 +41,7 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
     public async Task D_41_el_audio_solo_lo_manda_el_staff_y_con_volumen_de_0_a_100()
     {
         var servicio = Crear();
-        var id = await servicio.CrearAsync(Datos.Config, default);
+        var id = await servicio.CrearAsync(Datos.Config, false, default);
 
         var tablero = await servicio.EnviarAsync(id, new AjustarAudio(50, false, true) { CommandId = Guid.NewGuid(), Rol = Rol.Tablero }, default);
         var presentador = await servicio.EnviarAsync(id, new AjustarAudio(50, false, true) { CommandId = Guid.NewGuid(), Rol = Rol.Presentador }, default);
@@ -57,7 +57,7 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
     public async Task D_41_el_mismo_commandId_del_audio_se_aplica_una_vez()
     {
         var servicio = Crear();
-        var id = await servicio.CrearAsync(Datos.Config, default);
+        var id = await servicio.CrearAsync(Datos.Config, false, default);
         var comando = new AjustarAudio(30, false, true) { CommandId = Guid.NewGuid(), Rol = Rol.Staff };
 
         await servicio.EnviarAsync(id, comando, default);
