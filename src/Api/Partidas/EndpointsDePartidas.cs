@@ -49,12 +49,8 @@ internal static class EndpointsDePartidas
             errores[campo + ".nombre"] = ["Falta el nombre del equipo"];
         }
 
-        if (integrantes.Count == 0)
-        {
-            errores[campo + ".integrantes"] = ["Al menos un integrante"];
-        }
-
-        return string.IsNullOrEmpty(nombre) || integrantes.Count == 0 ? null : new EquipoConfig(nombre, integrantes);
+        // Los integrantes son opcionales: sin ellos responde el equipo con su nombre (R-CTL-02).
+        return string.IsNullOrEmpty(nombre) ? null : new EquipoConfig(nombre, integrantes);
     }
 }
 

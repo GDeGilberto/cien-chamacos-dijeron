@@ -329,6 +329,26 @@ public sealed class SesionYOperacionTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task Crear_partida_acepta_equipos_sin_integrantes()
+    {
+        var staff = await _fabrica.IniciarSesionAsync(Rol.Staff, FabricaDeJuego.PinStaff);
+        using var cliente = _fabrica.ClienteSinCookies();
+        using var solicitud = new HttpRequestMessage(HttpMethod.Post, "/api/partidas")
+        {
+            Content = JsonContent.Create(new
+            {
+                equipoA = new { nombre = "A", integrantes = Array.Empty<string>() },
+                equipoB = new { nombre = "B" },
+            }),
+        };
+        solicitud.Headers.Add("Cookie", staff);
+
+        using var respuesta = await cliente.SendAsync(solicitud);
+
+        Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
+    }
+
+    [Fact]
     public async Task Partida_actual_es_404_sin_partidas_y_luego_la_mas_reciente()
     {
         using var cliente = _fabrica.ClienteSinCookies();

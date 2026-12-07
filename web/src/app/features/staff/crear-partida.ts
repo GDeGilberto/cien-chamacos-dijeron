@@ -35,14 +35,8 @@ export class CrearPartida {
   protected readonly multiplicadores = signal<number[]>([...POR_DEFECTO]);
   protected readonly enviando = signal(false);
   protected readonly error = signal<string | null>(null);
-  /** El servidor pide nombre y al menos un integrante por equipo. */
-  protected readonly valido = computed(
-    () =>
-      !!this.nombreA().trim() &&
-      !!this.nombreB().trim() &&
-      integrantesDe(this.integrantesA()).length > 0 &&
-      integrantesDe(this.integrantesB()).length > 0,
-  );
+  /** El servidor pide solo el nombre de cada equipo; los integrantes son opcionales (sin ellos responde el equipo). */
+  protected readonly valido = computed(() => !!this.nombreA().trim() && !!this.nombreB().trim());
 
   protected cambiarRondas(delta: number) {
     this.multiplicadores.update((m) => {
