@@ -18,8 +18,8 @@ Cómo se corre el juego en el homelab (Linux amd64 con Docker). Decisiones en [A
 | Ruta | Contenido |
 |---|---|
 | `/data/juego.db` (+ `-wal`, `-shm`) | La base SQLite: partidas y log de eventos |
-| `/data/preguntas.csv` | Las preguntas de la noche |
-| `/data/respaldos/` | Respaldos `VACUUM INTO`; se conservan los **últimos 10** |
+| `/data/preguntas.csv` | Las preguntas de la noche. Se editan desde `/staff/preguntas` (ver abajo) |
+| `/data/respaldos/` | Respaldos `VACUUM INTO` (`juego-*.db`, los **últimos 10**) y copias de `preguntas.csv` (`preguntas-*.csv`, las **últimas 20**) |
 | `/data/llaves/` | Llaves de Data Protection que firman la cookie de sesión. Así el staff no tiene que volver a meter su PIN tras un reinicio |
 
 - Va en **disco local** del homelab. Nunca NFS ni una carpeta de Syncthing (SQLite en WAL se corrompe en red).
@@ -38,7 +38,21 @@ P01,Posada,Nombra algo que se come en una posada mexicana,Tamales,30,Buñuelos,1
 - Puntos enteros positivos y **sin repetir** dentro de una pregunta (D-08).
 - El orden en el archivo no importa: el servidor ordena por puntos y numera 1..N.
 - Una pregunta inválida se descarta y queda en el log del contenedor con su número de línea; las demás se usan.
-- El CSV se lee al crear cada partida: se puede corregir sin reiniciar.
+- El CSV se lee al crear cada partida: se puede corregir sin reiniciar. Las partidas en curso conservan su copia (D-34).
+- Longitudes máximas: id 20, categoría 40, pregunta 200 y respuesta 80 caracteres; hasta 500 preguntas. Para empezar una partida hacen falta al menos 8 preguntas válidas (D-14).
+
+## Editar las preguntas desde el celular o la PC
+
+Ya **no hace falta copiar el CSV a mano al homelab** (D-40). Entra como staff y abre **`/staff/preguntas`** (en **Nueva partida** hay un enlace "Preguntas"; también puedes escribir la dirección). Lo que ves ahí es lo que el servidor tiene en `/data/preguntas.csv`.
+
+- **Agregar, editar, eliminar**: cada pregunta lleva categoría, la pregunta y de 3 a 8 respuestas con puntos enteros distintos. Eliminar pide mantener pulsado.
+- **Importar CSV**: elige el archivo, revisa la vista previa (cuántas son válidas, cuántas inválidas y el motivo de cada línea) y confirma. *Combinar por id* reemplaza las que ya existen y agrega las nuevas; *Reemplazar todo* deja solo las del archivo.
+- **Exportar CSV**: baja `preguntas.csv`. Las celdas que empiezan con `=`, `+`, `-` o `@` salen con una comilla simple delante para que Excel no las tome por fórmulas (si vuelves a importar ese archivo, quítala). El archivo baja con BOM UTF-8 para que Excel muestre bien los acentos.
+- Si quedan **menos de 8 preguntas válidas** la pantalla lo avisa (se puede guardar igual, pero no se podrá empezar una partida).
+- **Los cambios aplican desde la siguiente partida**; las partidas en curso no se alteran.
+- **Respaldos**: antes de cada cambio se copia el archivo a `/data/respaldos/preguntas-AAAAMMDD-HHmmss-fff-NN.csv` (se conservan las últimas 20; `Juego__RespaldosDePreguntasAConservar`). Para deshacer un cambio, copia ese respaldo sobre `/data/preguntas.csv` (se relee al crear la siguiente partida).
+- Al guardar desde la pantalla, el archivo se reescribe completo (mismo encabezado, UTF-8 sin BOM): las líneas inválidas que tuviera se pierden del archivo, pero quedan en el respaldo. La pantalla las cuenta ("El archivo tiene N líneas inválidas").
+- Salir de `/staff` en plena partida desconecta al staff y activa la pausa automática (R-PAU-04). Edita las preguntas entre partidas, o desde otro celular.
 
 ## Primera instalación
 
@@ -52,6 +66,8 @@ sudo chown -R 1654:1654 data
 ```
 
 Abre `http://<ip-del-homelab>:<JUEGO_PUERTO>/` desde un dispositivo en el router del evento.
+
+El CSV de la primera instalación es solo el punto de partida: después las preguntas se ven y se editan desde /staff/preguntas, sin copiar archivos (ver *Editar las preguntas desde el celular o la PC*).
 
 ## Actualizar
 
@@ -234,7 +250,7 @@ Edita `PIN_STAFF` o `PIN_PRESENTADOR` en `deploy/.env` y `docker compose -f depl
 | `update.sh` dice que hay partidas activas | Termina la partida desde el celular del staff, o espera a que acabe |
 | `429` al meter el PIN aunque sea el correcto | Se agotó el límite del rol (30 fallos en 10 minutos entre todas las IP, M2). Espera `Retry-After` (hasta 10 min) |
 | Log del contenedor: "No hay PIN de staff" | Falta `PIN_STAFF` en `deploy/.env`; corrígelo y `docker compose -f deploy/compose.yaml up -d juego` |
-| Log: "línea N ... se descarta" | Corrige esa línea de `data/preguntas.csv`; se relee al crear la siguiente partida |
+| Log: "línea N ... se descarta" | Corrígela desde `/staff/preguntas` (o en `data/preguntas.csv`); se relee al crear la siguiente partida |
 
 ## Configuración
 
@@ -245,7 +261,8 @@ Todo se puede poner en `deploy/.env` como variable de entorno (`Juego__Clave=val
 | `PIN_STAFF`, `PIN_PRESENTADOR` | vacío | PIN de cada rol (también `Juego__PinStaff`, `Juego__PinPresentador`). Vacío = nadie entra con ese rol |
 | `OPS_CLAVE` | vacío | Clave de `/ops/*` (también `Juego__OpsClave`) |
 | `Juego__GraciaStaffSegundos` | 10 | Gracia antes de la pausa automática (R-PAU-04) |
-| `Juego__RespaldosAConservar` | 10 | Respaldos que se guardan |
+| `Juego__RespaldosAConservar` | 10 | Respaldos de la base que se guardan |
+| `Juego__RespaldosDePreguntasAConservar` | 20 | Copias de `preguntas.csv` que se guardan antes de cada edición (D-40) |
 | `Juego__OrigenesPermitidos__0` | — | Orígenes extra para el hub y los POST (por defecto, solo el mismo host) |
 | `Juego__ProxiesConocidos__0` | — | IP de Caddy; de ahí se acepta `X-Forwarded-For` |
 | `Juego__RedesDeProxy` | `172.16.0.0/12` | Subredes (CIDR, separadas por coma) de las que también se acepta `X-Forwarded-For`: la de las redes puente de Docker, donde vive Caddy si corre en otro contenedor. Vacío = solo `ProxiesConocidos`. Si la LAN del evento usara direcciones `172.16–31.x.x`, cámbialo a la red exacta de Docker (`docker network inspect`), o un invitado podría falsear su IP y saltarse el límite de intentos del PIN |
