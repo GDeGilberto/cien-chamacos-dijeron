@@ -136,7 +136,7 @@ Un `commandId` repetido no es error: devuelve el mismo resultado que la primera 
 
 Ver `src/Domain/Vistas.cs`. Lo esencial:
 
-- `VistaTablero.casillas[i].texto` y `.puntos` son **null** si la casilla no está revelada. En `FinRonda`, cada restante que el staff muestra (`RevelarRestante`) llega con `revelada: false`, su `texto` y `puntos: 0`, y el tablero la pinta como "NO SALIÓ"; mientras el staff no la muestre sigue en null (R-BAN-03, D-38).
+- `VistaTablero.casillas[i].texto` y `.puntos` son **null** si la casilla no está revelada. En `FinRonda`, cada restante que el staff muestra (`RevelarRestante`) llega con `revelada: false`, su `texto` y `puntos: 0`, y el tablero la pinta apagada, sin etiqueta; mientras el staff no la muestre sigue en null (R-BAN-03, D-38).
 - `VistaTablero.fallo` (`{ id, tipo, equipo } | null`): el último fallo de la partida, para animar la X grande (D-39). `tipo` es `CaraACara` ("No está"), `Turno` (X del equipo en control) o `Robo` (el rival no acertó; llega ya con la fase en `FinRonda`); `equipo` es el que falló. `id` solo crece (también después de Deshacer), así que la pantalla anima solo un `id` que no había visto: la primera vista que recibe, o una reconexión con el mismo `id`, no la repite. Es null al abrir una ronda o el desempate. No lleva texto de respuestas (ADR 0009). El tablero anima `CaraACara` y `Robo`; la X de turno ya sale del contador `xs`.
 - `VistaTablero.pregunta` es null en el cara a cara hasta que el staff marca quién ganó el botón.
 - `VistaStaff.comandosPermitidos` dice qué botones mostrar. La pantalla no decide reglas. El servidor lo calcula preguntándole al motor si aceptaría cada comando, así que nunca contradice a `Decidir`.

@@ -8,7 +8,7 @@ import { RejillaRespuestas } from './rejilla-respuestas';
 /**
  * P-TAB-18 Fin de ronda. Antes de que el staff confirme el reparto se ve el banco;
  * al confirmar, el marcador cambia y se anuncia quién se lo llevó. Se ve el tablero completo: las reveladas
- * normales y las que faltaron ("NO SALIÓ"), que el servidor manda con texto y 0 puntos al cerrar (R-BAN-03).
+ * normales y las que faltaron (apagadas, sin etiqueta), que el servidor manda con texto y 0 puntos al cerrar (R-BAN-03).
  */
 @Component({
   selector: 'app-fin-ronda-tablero',
