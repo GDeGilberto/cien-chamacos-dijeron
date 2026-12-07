@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
+import { Equipo } from '../../core/contratos';
 import { Marcador } from '../../shared/ui/marcador';
 import { AccionesStaff } from './acciones-staff';
 
@@ -11,8 +12,8 @@ import { AccionesStaff } from './acciones-staff';
     @if (acciones.comun(); as c) {
       @if (!compacta()) {
       <div class="marcador">
-        <app-marcador [equipo]="c.a" lado="A" variante="celular" [apagado]="apagado()" />
-        <app-marcador [equipo]="c.b" lado="B" variante="celular" [apagado]="apagado()" />
+        <app-marcador [equipo]="c.a" lado="A" variante="celular" [apagado]="apagado()" [turno]="activo() === 'A'" [atenuado]="activo() === 'B'" />
+        <app-marcador [equipo]="c.b" lado="B" variante="celular" [apagado]="apagado()" [turno]="activo() === 'B'" [atenuado]="activo() === 'A'" />
       </div>
       }
       @if (acciones.vista()?.pregunta; as p) {
@@ -41,4 +42,15 @@ export class CabeceraStaff {
   /** Sin marcador: solo la fila de la pregunta (cara a cara, donde el espacio vertical escasea). */
   readonly compacta = input(false);
   protected readonly verPregunta = signal(true);
+  /**
+   * Equipo que actua ahora (el otro se ve en gris): en el robo, el ladron; en el cara a cara, el del boton;
+   * en el resto, el que tiene el control. Sin equipo claro (p. ej. elegir control) ninguno se atenua.
+   */
+  protected readonly activo = computed<Equipo | null>(() => {
+    const c = this.acciones.comun();
+    if (!c) return null;
+    if (c.fase === 'Robo') return c.a.enControl ? 'B' : c.b.enControl ? 'A' : null;
+    if (c.fase === 'CaraACara' || c.fase === 'Desempate') return c.primeroEnCara;
+    return c.a.enControl ? 'A' : c.b.enControl ? 'B' : null;
+  });
 }

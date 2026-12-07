@@ -34,7 +34,10 @@ import { RejillaRespuestas } from './rejilla-respuestas';
     </div>
     <p class="quien">{{ ladron().nombre }} · {{ t.unaSolaOportunidad }}</p>
     @if (vista().pregunta; as p) {
-      <p class="pregunta">{{ t.pregunta }}: {{ p.texto }}</p>
+      <div class="pregunta">
+        <p class="categoria">{{ p.categoria }}</p>
+        <p class="texto">{{ p.texto }}</p>
+      </div>
     }
     <app-rejilla-respuestas [casillas]="vista().casillas" [compacta]="true" [animar]="false" />
     <div class="pie">
@@ -67,7 +70,13 @@ import { RejillaRespuestas } from './rejilla-respuestas';
     }
     .reloj ::ng-deep .cifra { font-size: 100px !important; line-height: 1 !important; color: #fff !important; }
     .quien { flex: none; text-align: center; font: 400 48px/1.2 var(--fuente-titulo); text-transform: uppercase; }
-    .pregunta { flex: none; text-align: center; font: 400 36px/1.2 var(--fuente-titulo); text-transform: uppercase; color: var(--color-blue-200); }
+    /* Misma caja que la pregunta de la ronda y del cara a cara (borde dorado, fondo de pregunta, categoria + texto). */
+    .pregunta {
+      display: flex; flex: none; flex-direction: column; align-items: center; gap: 2px; padding: 8px 48px 10px;
+      border: 5px solid var(--color-gold-500); border-radius: 24px; background: var(--efecto-pregunta); text-align: center;
+    }
+    .categoria { font: 700 24px/1.3 var(--fuente-texto); color: var(--color-gold-500); text-transform: uppercase; }
+    .texto { font: 400 46px/1.15 var(--fuente-titulo); color: #fff; text-transform: uppercase; }
     .pie { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 30px; height: 140px; margin-top: 6px; }
     .banco {
       display: flex; flex-direction: column; align-items: center; justify-content: center; width: 460px; height: 136px; border: 4px solid var(--color-gold-300);

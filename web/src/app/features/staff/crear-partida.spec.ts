@@ -39,10 +39,25 @@ describe('CrearPartida', () => {
     expect(integrantesDe('Luis\nAna, Beto\n\n ')).toEqual(['Luis', 'Ana', 'Beto']);
   });
 
-  it('sin nombres ni integrantes el botón está deshabilitado', async () => {
+  it('sin nombres de equipo el botón está deshabilitado', async () => {
     const { el } = await montar();
     const boton = [...el.querySelectorAll('app-boton-staff button')].find((b) => b.textContent?.includes(TEXTOS.staff.crearPartida));
     expect((boton as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('los integrantes son opcionales: con solo los nombres se puede crear', async () => {
+    const { f, el, escribir, crear, creadas } = await montar();
+    escribir('input:0', 'Los Tamaleros');
+    escribir('input:1', 'Las Pozoleras');
+    f.detectChanges();
+    await f.whenStable();
+    f.detectChanges();
+    const boton = [...el.querySelectorAll('app-boton-staff button')].find((b) => b.textContent?.includes(TEXTOS.staff.crearPartida));
+    expect((boton as HTMLButtonElement).disabled).toBe(false);
+    crear();
+    await f.whenStable();
+    expect(creadas[0].equipoA).toEqual({ nombre: 'Los Tamaleros', integrantes: [] });
+    expect(creadas[0].equipoB).toEqual({ nombre: 'Las Pozoleras', integrantes: [] });
   });
 
   it('manda equipos, integrantes y multiplicadores, y avisa el id creado', async () => {

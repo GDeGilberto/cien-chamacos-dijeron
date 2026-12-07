@@ -15,7 +15,7 @@ Versión Navidad. Los tipos viven en C# (`src/Domain/Comandos.cs`, `src/Domain/V
 | `POST` | `/api/sesion` | `{ rol: "Staff" \| "Presentador", pin: "1234" }` | `204` + cookie `cc_sesion` (HttpOnly, SameSite=Strict). `401` si el PIN es incorrecto. `429` (con `Retry-After`) tras 5 fallos en 1 minuto desde la misma IP, o tras 30 fallos en 10 minutos entre todas las IP para ese rol. Una cookie emitida con un PIN anterior deja de valer (`401`) |
 | `DELETE` | `/api/sesion` | — | `204` |
 | `GET` | `/api/partida/actual` | — | `{ partidaId }` o `404` |
-| `POST` | `/api/partidas` | `{ equipoA: { nombre, integrantes[] }, equipoB: {…}, multiplicadores?: number[] }` | `201 { partidaId }`. Solo staff. Usa las preguntas del CSV |
+| `POST` | `/api/partidas` | `{ equipoA: { nombre, integrantes?[] }, equipoB: {…}, multiplicadores?: number[] }` | `201 { partidaId }`. Solo staff. Los integrantes son opcionales (R-CTL-02: sin ellos responde el equipo con su nombre); el nombre es obligatorio. Usa las preguntas del CSV |
 | `GET` | `/salud` | — | `200 { estado: "ok" }` |
 | `GET` | `/ops/estado` | header `X-Ops-Clave` | `{ partidasActivas: [...] }` |
 | `POST` | `/ops/respaldo` | header `X-Ops-Clave` | `{ archivo }` (`VACUUM INTO`) |
