@@ -26,6 +26,14 @@ describe('detectarCues', () => {
     expect(detectarCues(vistaEn(12), vistaEn(13))).toContain('robo');
   });
 
+  it('suena el buzzer cuando aparece un fallo nuevo (robo fallado o "No está"), y no al repetir el mismo id', () => {
+    const base = vistaEn(7);
+    const conFallo: VistaTablero = { ...base, fallo: { id: 5, tipo: 'Robo', equipo: 'B' } };
+    expect(detectarCues(base, conFallo)).toContain('x');
+    expect(detectarCues(conFallo, { ...conFallo })).not.toContain('x');
+    expect(detectarCues(conFallo, { ...conFallo, fallo: { id: 6, tipo: 'CaraACara', equipo: 'A' } })).toContain('x');
+  });
+
   it('suena el acierto cuando se revela una casilla en la ronda', () => {
     const base = vistaEn(7);
     const mas: VistaTablero = {

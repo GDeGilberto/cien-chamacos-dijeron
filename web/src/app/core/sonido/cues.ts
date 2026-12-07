@@ -33,9 +33,11 @@ export function detectarCues(antes: VistaTablero | null, ahora: VistaTablero | n
     cues.push('inicioRonda');
   if (!a.primeroEnCara && n.primeroEnCara && (n.fase === 'CaraACara' || n.fase === 'Desempate'))
     cues.push('boton');
-  // Equivocarse: sube el contador de X o el intento del cara a cara/desempate es "no está".
+  // Equivocarse (buzzer): el servidor marca cada fallo con un id que solo crece (D-39: X de turno, "No está" en el
+  // cara a cara y robo fallado). Se conservan también el contador de X y el intento "no está" por si la vista no trae `fallo`.
   const fallosCara = (v: VistaTablero) => v.comun.intentos.filter((i) => i.noEsta).length;
-  if (n.xs > a.xs || fallosCara(ahora) > fallosCara(antes)) cues.push('x');
+  const idFallo = (v: VistaTablero) => v.fallo?.id ?? 0;
+  if (idFallo(ahora) > idFallo(antes) || n.xs > a.xs || fallosCara(ahora) > fallosCara(antes)) cues.push('x');
   if (n.pausa && !a.pausa) cues.push('pausa');
   if (n.fase === 'Robo' && a.fase !== 'Robo') cues.push('robo');
   if (n.fase !== 'FinRonda' && reveladas(ahora) > reveladas(antes) && n.xs <= a.xs)
