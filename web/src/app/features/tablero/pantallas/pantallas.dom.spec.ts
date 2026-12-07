@@ -72,14 +72,17 @@ describe('Fin de ronda con tablero', () => {
     expect(el.querySelector('.chips')).toBeNull();
   });
 
-  it('sin restantes no hay faltantes ni etiquetas: las ocultas siguen sin texto', () => {
+  it('con el reparto automático la escena de fin ya trae las restantes: salen como faltantes con NO SALIÓ', () => {
     const v = vistaDe(ESCENAS['fin']);
     const f = TestBed.createComponent(FinRondaTablero);
     f.componentRef.setInput('vista', v);
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
-    expect(el.querySelectorAll('app-casilla.faltante').length).toBe(0);
-    expect(el.textContent).not.toContain(TEXTOS.tablero.noSalio);
+    const sinSalir = v.casillas.filter((c) => !c.revelada).length;
+    expect(sinSalir).toBeGreaterThan(0);
+    expect(el.querySelectorAll('app-casilla.faltante').length).toBe(sinSalir);
+    expect(el.querySelectorAll('.faltante-etiqueta').length).toBe(sinSalir);
+    expect(el.textContent).toContain(TEXTOS.tablero.noSalio);
     expect(el.querySelectorAll('app-casilla').length).toBe(v.casillas.length);
   });
 });
