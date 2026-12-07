@@ -72,3 +72,22 @@ describe('Cara a cara: el rival del ganador del botón se ve atenuado', () => {
     expect(el.querySelector('.equipo.b')!.classList).not.toContain('atenuado');
   });
 });
+
+describe('Cara a cara: la pregunta depende del ojo del staff (D-45)', () => {
+  it('sin pregunta en la vista muestra la caja oculta y no la pregunta', () => {
+    const v = vistaDe(ESCENAS['responde']);
+    expect(v.pregunta).toBeNull(); // por defecto el servidor no la manda
+    const el = montarCara(v);
+    expect(el.querySelector('.pregunta.oculta')).not.toBeNull();
+    expect(el.querySelector('.pregunta .texto')).toBeNull();
+  });
+
+  it('con la pregunta en la vista (ojo encendido) muestra categoría y texto', () => {
+    const v = vistaDe(ESCENAS['responde']);
+    v.pregunta = { categoria: 'Navidad', texto: 'Nombra algo que se come en una posada' };
+    const el = montarCara(v);
+    expect(el.querySelector('.pregunta.oculta')).toBeNull();
+    expect(el.querySelector('.pregunta .texto')!.textContent).toContain('posada');
+    expect(el.querySelector('.pregunta .categoria')!.textContent).toContain('Navidad');
+  });
+});

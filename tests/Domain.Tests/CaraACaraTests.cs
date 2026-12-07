@@ -3,7 +3,7 @@ namespace CienChamacos.Domain.Tests;
 public class CaraACaraTests
 {
     [Fact]
-    public void R_CAC_01_marcar_primero_abre_la_respuesta_de_A_con_R5_y_revela_la_pregunta()
+    public void R_CAC_01_marcar_primero_abre_la_respuesta_de_A_con_R5()
     {
         var j = Juego.EnRonda1();
         Assert.Null(j.Tablero.Pregunta);
@@ -16,7 +16,7 @@ public class CaraACaraTests
         Assert.Equal(Equipo.A, e.CaraACara.Primero);
         Assert.Equal("Luis", j.Tablero.Comun.A.JugadorEnTurno);
         Assert.Equal(Equipo.A, j.Tablero.Comun.PrimeroEnCara);
-        Assert.NotNull(j.Tablero.Pregunta);
+        Assert.Null(j.Tablero.Pregunta); // en el cara a cara la pregunta solo va al tablero con el ojo (D-45)
         Assert.Equal(TipoReloj.CaraACara, e.Reloj!.Tipo);
         Assert.Equal(j.EnSegundo(5), e.Reloj.Vence);
         Assert.Contains(new OrdenReloj(Motor.R5, e.Reloj.Generacion, j.EnSegundo(5)), j.Ultima.Relojes);

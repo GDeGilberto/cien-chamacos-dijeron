@@ -49,11 +49,14 @@ public sealed record Tiempos(
 
 /// <summary>Configuración fija de una partida.</summary>
 /// <param name="Multiplicadores">Uno por ronda; por defecto ×1, ×1, ×2, ×3 (R-GEN-01).</param>
+/// <param name="ModoManualInicial">Si la partida nace con el modo manual activo, sin relojes (R-GEN-04, D-44). Se guarda en la
+/// configuración de la partida, que es parte del log; las partidas guardadas antes no traen el campo y siguen con relojes.</param>
 public sealed record ConfigPartida(
     EquipoConfig A,
     EquipoConfig B,
     IReadOnlyList<int> Multiplicadores,
-    Tiempos Tiempos)
+    Tiempos Tiempos,
+    bool ModoManualInicial = false)
 {
     public static IReadOnlyList<int> MultiplicadoresPorDefecto { get; } = [1, 1, 2, 3];
 

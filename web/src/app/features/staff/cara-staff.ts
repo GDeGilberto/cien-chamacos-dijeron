@@ -48,7 +48,6 @@ export class CaraStaff {
     const e = this.responde();
     return e ? (this.a.equipo(e).jugadorEnTurno ?? this.a.nombre(e)) : '';
   });
-  protected readonly respuestaUno = computed(() => this.a.vista()?.casillas.find((c) => c.numero === 1) ?? null);
 
   protected readonly marcado = signal<Equipo | null>(null);
 

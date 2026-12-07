@@ -57,7 +57,7 @@ public class DesempateTests
 
         j.LlegaAlTope();
         Assert.Equal(PasoCara.Sorteo, j.Estado.CaraACara!.Paso);
-        Assert.Equal([nameof(LanzarMoneda), nameof(Pausar), nameof(Deshacer), nameof(CambiarModoManual), nameof(TerminarPartida)],
+        Assert.Equal([nameof(LanzarMoneda), nameof(Pausar), nameof(Deshacer), nameof(CambiarModoManual), nameof(AlternarPreguntaEnTablero), nameof(TerminarPartida)],
             j.Staff.ComandosPermitidos);
         Assert.Equal("¡Volado!", j.Tablero.Aviso);
     }

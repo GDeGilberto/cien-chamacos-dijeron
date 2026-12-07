@@ -84,6 +84,8 @@ export interface EstadoSim {
   pausa: TipoPausa | null;
   ganador: Equipo | null;
   modoManual: boolean;
+  /** Ojo de la pregunta: el tablero la muestra en el cara a cara y el desempate (D-45). Nace oculta con cada pregunta. */
+  preguntaEnTablero: boolean;
   /** Reparto automático al cerrar la ronda (R-BAN-02): a quién se dio el banco; el staff puede corregirlo. */
   reparto: { beneficiario: Equipo } | null;
   turnoId: number;
@@ -108,6 +110,7 @@ const NO_DESHACIBLES: TipoComando[] = [
   'Pausar',
   'Reanudar',
   'CambiarModoManual',
+  'AlternarPreguntaEnTablero',
   'AjustarAudio',
   'Deshacer',
   'ConfirmarReparto',
@@ -120,7 +123,15 @@ const NO_DESHACIBLES: TipoComando[] = [
 ];
 
 /** No cuentan como acción: conservan el Deshacer que había. Mostrar restantes tampoco cambia el turnoId (D-23, D-38). */
-const SIN_ACCION: TipoComando[] = ['Pausar', 'Reanudar', 'CambiarModoManual', 'AjustarAudio', 'RevelarRestante', 'RevelarRestantes'];
+const SIN_ACCION: TipoComando[] = [
+  'Pausar',
+  'Reanudar',
+  'CambiarModoManual',
+  'AlternarPreguntaEnTablero',
+  'AjustarAudio',
+  'RevelarRestante',
+  'RevelarRestantes',
+];
 const SIN_TURNO_NUEVO: TipoComando[] = SIN_ACCION;
 
 /** Lo que ve el staff mientras no haya tocado el sonido (igual que AudioVista.Inicial en C#). */
@@ -158,7 +169,8 @@ export function crearEstado(partidaId: string, nueva: PartidaNueva, preguntas = 
     reloj: null,
     pausa: null,
     ganador: null,
-    modoManual: false,
+    modoManual: nueva.modoManual ?? true, // D-44: sin relojes por defecto
+    preguntaEnTablero: false,
     reparto: null,
     anuncio: null,
     turnoId: 1,
@@ -227,6 +239,7 @@ function abrirCara(e: EstadoSim, pregunta: number, ciclo = 1, topes = 0) {
   e.pasoControl = null;
   e.reloj = null;
   e.reparto = null;
+  e.preguntaEnTablero = false; // D-45: cada pregunta nace oculta en el tablero
   e.cara = { paso: 'EsperandoBoton', primero: null, puntosPrimero: null, ciclo, topes };
   e.intentos = [];
 }
@@ -361,6 +374,7 @@ export function permitidos(e: EstadoSim): TipoComando[] {
   if (e.modoManual && !lista.includes('AsignarControl') && e.fase !== 'Preparando') lista.push('AsignarControl');
   if (e.modoManual && !lista.includes('AjustarMarcador') && e.fase !== 'Preparando') lista.push('AjustarMarcador');
   if (puedeDeshacer(e)) lista.push('Deshacer');
+  if (enCara(e) && preguntaActual(e)) lista.push('AlternarPreguntaEnTablero');
   lista.push('Pausar', 'CambiarModoManual', 'TerminarPartida');
   return lista;
 }
@@ -420,6 +434,7 @@ function deshacer(estado: EstadoSim, ahora: number): EstadoSim {
   const e: EstadoSim = structuredClone({ ...estado.anterior!, anterior: null });
   e.pausa = estado.pausa;
   e.modoManual = estado.modoManual;
+  e.preguntaEnTablero = estado.preguntaEnTablero; // el ojo no se deshace (D-45)
   e.audio = estado.audio; // el sonido no es de la partida: no se deshace (D-41)
   e.fallos = estado.fallos; // el id de fallo no se reutiliza (D-39)
   e.ultimoFallo = estado.ultimoFallo;
@@ -670,6 +685,10 @@ function aplicar(e: EstadoSim, tipo: TipoComando, payload: PayloadsComando[TipoC
       e.audio = { volumen: a.volumen, silenciado: a.silenciado, musica: a.musica };
       return null;
     }
+    case 'AlternarPreguntaEnTablero':
+      if (!enCara(e) || preguntaActual(e) === null) return 'La pregunta solo se muestra en el cara a cara o el desempate';
+      e.preguntaEnTablero = !e.preguntaEnTablero;
+      return null;
     case 'CambiarModoManual': {
       const { activo } = payload as PayloadsComando['CambiarModoManual'];
       e.modoManual = activo;
@@ -790,8 +809,8 @@ function casillas(e: EstadoSim, ocultar: boolean): CasillaVista[] {
 function preguntaVista(e: EstadoSim, paraTablero: boolean) {
   const q = preguntaActual(e);
   if (!q) return null;
-  // El tablero solo muestra la pregunta cuando ya se leyó (después de MarcarPrimero).
-  if (paraTablero && enCara(e) && (e.cara?.paso === 'EsperandoBoton' || !e.cara)) return null;
+  // D-45: en el cara a cara y el desempate el tablero la muestra solo si el staff tocó el ojo.
+  if (paraTablero && enCara(e) && !e.preguntaEnTablero) return null;
   return { categoria: q.categoria, texto: q.texto };
 }
 
@@ -843,6 +862,7 @@ export function vistaStaff(e: EstadoSim): VistaStaff {
     beneficiario: e.fase === 'FinRonda' ? (e.reparto?.beneficiario ?? null) : null,
     restantesPorMostrar: pendientes(e),
     audio: e.audio ?? AUDIO_INICIAL,
+    preguntaEnTablero: !!preguntaVista(e, true),
   };
 }
 

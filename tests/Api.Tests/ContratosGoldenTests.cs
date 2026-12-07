@@ -147,7 +147,8 @@ public sealed class ContratosGoldenTests
         [new PreguntaLibreVista("P9", "Navidad", "Nombra algo que se regala en Navidad")],
         Equipo.B,
         [2],
-        new AudioVista(40, false, true));
+        new AudioVista(40, false, true),
+        true);
 
     private static VistaPresentador Presentador() => new(
         Comun(),

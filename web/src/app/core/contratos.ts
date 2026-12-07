@@ -156,6 +156,7 @@ export interface AudioVista {
 
 export interface VistaTablero {
   comun: VistaComun;
+  /** En el cara a cara y el desempate solo viene si el staff la mostró con el ojo (D-45); en las rondas, siempre. */
   pregunta: PreguntaVista | null;
   casillas: CasillaVista[];
   aviso: string | null;
@@ -180,6 +181,8 @@ export interface VistaStaff {
   restantesPorMostrar: number[];
   /** Sonido del tablero: lo último que mandó el staff, o los valores de arranque (D-41). */
   audio: AudioVista;
+  /** Si el tablero muestra ahora la pregunta; en el cara a cara y el desempate lo cambia el ojo (D-45). */
+  preguntaEnTablero: boolean;
 }
 
 export interface VistaPresentador {
@@ -220,6 +223,8 @@ export interface PayloadsComando {
   SiguienteRonda: Record<string, never>;
   TerminarPartida: Record<string, never>;
   CambiarModoManual: { activo: boolean };
+  /** El ojo de la pregunta: muestra u oculta en el tablero la pregunta del cara a cara y el desempate (D-45). */
+  AlternarPreguntaEnTablero: Record<string, never>;
   MarcarPrimero: { equipo: Equipo };
   OtraVez: Record<string, never>;
   ResponderCara: { numero: number | null };
@@ -288,6 +293,8 @@ export interface PartidaNueva {
   multiplicadores?: number[];
   /** D-43: baraja la copia de preguntas de la partida al crearla. Sin el campo el servidor usa true. */
   ordenAleatorio?: boolean;
+  /** D-44: la partida nace sin relojes. Sin el campo el servidor usa true; con false nace con relojes. */
+  modoManual?: boolean;
 }
 
 export interface PartidaCreada {

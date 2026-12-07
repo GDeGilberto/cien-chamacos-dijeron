@@ -166,7 +166,8 @@
         "volumen": 40,
         "silenciado": false,
         "musica": true
-      }
+      },
+      "preguntaEnTablero": true
     },
     "presentador": {
       "comun": {
@@ -404,6 +405,12 @@
       "payload": {
         "activo": true
       }
+    },
+    {
+      "tipo": "AlternarPreguntaEnTablero",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {}
     },
     {
       "tipo": "TerminarPartida",

@@ -15,7 +15,7 @@ Versión Navidad. Los tipos viven en C# (`src/Domain/Comandos.cs`, `src/Domain/V
 | `POST` | `/api/sesion` | `{ rol: "Staff" \| "Presentador", pin: "1234" }` | `204` + cookie `cc_sesion` (HttpOnly, SameSite=Strict). `401` si el PIN es incorrecto. `429` (con `Retry-After`) tras 5 fallos en 1 minuto desde la misma IP, o tras 30 fallos en 10 minutos entre todas las IP para ese rol. Una cookie emitida con un PIN anterior deja de valer (`401`) |
 | `DELETE` | `/api/sesion` | — | `204` |
 | `GET` | `/api/partida/actual` | — | `{ partidaId }` o `404` |
-| `POST` | `/api/partidas` | `{ equipoA: { nombre, integrantes?[] }, equipoB: {…}, multiplicadores?: number[], ordenAleatorio?: boolean }` | `201 { partidaId }`. Solo staff. Los integrantes son opcionales (R-CTL-02: sin ellos responde el equipo con su nombre); el nombre es obligatorio. Usa las preguntas del CSV. `ordenAleatorio` (por defecto **`true`** si no viene, D-43): baraja la copia de preguntas de la partida al crearla (prefiere las que menos han salido en partidas anteriores); con `false` queda en el orden del CSV |
+| `POST` | `/api/partidas` | `{ equipoA: { nombre, integrantes?[] }, equipoB: {…}, multiplicadores?: number[], ordenAleatorio?: boolean, modoManual?: boolean }` | `201 { partidaId }`. Solo staff. Los integrantes son opcionales (R-CTL-02: sin ellos responde el equipo con su nombre); el nombre es obligatorio. Usa las preguntas del CSV. `ordenAleatorio` (por defecto **`true`** si no viene, D-43): baraja la copia de preguntas de la partida al crearla (prefiere las que menos han salido en partidas anteriores); con `false` queda en el orden del CSV. `modoManual` (por defecto **`true`** si no viene, D-44): la partida nace sin relojes; con `false` nace con relojes. Se guarda en la configuración de la partida |
 | `GET` | `/salud` | — | `200 { estado: "ok" }` |
 | `GET` | `/ops/estado` | header `X-Ops-Clave` | `{ partidasActivas: [...] }` |
 | `POST` | `/ops/respaldo` | header `X-Ops-Clave` | `{ archivo }` (`VACUUM INTO`) |
@@ -101,6 +101,7 @@ Todos los manda el **staff**, salvo `RelojVencido` (sistema). El presentador es 
 | `ElegirPregunta` | `{ preguntaId }` | PreguntasAgotadas | R-PRG-03 |
 | `LanzarMoneda` | — | Desempate · Sorteo | R-DES-03 |
 | `CambiarModoManual` | `{ activo }` | No terminal | R-GEN-04 |
+| `AlternarPreguntaEnTablero` | — | CaraACara y Desempate con pregunta abierta. Sin acción deshacible ni cambio de `turnoId` | D-45 |
 | `ConfirmarReparto` | `{ equipo: "A" \| "B" }` | FinRonda, con un equipo distinto del beneficiario actual (corrección; sin equipo → `EstadoInvalido`) | R-BAN-02, D-36 |
 | `AjustarMarcador` | `{ equipo, puntos, motivo }` | FinRonda (o no terminal en modo manual) | R-BAN-04, R-GEN-04 |
 | `AjustarAudio` | `{ volumen (0 a 100), silenciado, musica }` | Partida no terminal. No pasa por el motor ni va al log; sin `turnoId` | D-41 |
@@ -138,7 +139,8 @@ Ver `src/Domain/Vistas.cs`. Lo esencial:
 
 - `VistaTablero.casillas[i].texto` y `.puntos` son **null** si la casilla no está revelada. En `FinRonda`, cada restante que el staff muestra (`RevelarRestante`) llega con `revelada: false`, su `texto` y `puntos: 0`, y el tablero la pinta apagada, sin etiqueta; mientras el staff no la muestre sigue en null (R-BAN-03, D-38).
 - `VistaTablero.fallo` (`{ id, tipo, equipo } | null`): el último fallo de la partida, para animar la X grande (D-39). `tipo` es `CaraACara` ("No está"), `Turno` (X del equipo en control) o `Robo` (el rival no acertó; llega ya con la fase en `FinRonda`); `equipo` es el que falló. `id` solo crece (también después de Deshacer), así que la pantalla anima solo un `id` que no había visto: la primera vista que recibe, o una reconexión con el mismo `id`, no la repite. Es null al abrir una ronda o el desempate. No lleva texto de respuestas (ADR 0009). El tablero anima `CaraACara` y `Robo`; la X de turno ya sale del contador `xs`.
-- `VistaTablero.pregunta` es null en el cara a cara hasta que el staff marca quién ganó el botón.
+- `VistaTablero.pregunta` es null en el cara a cara y el desempate mientras el staff no la muestre con el ojo (`AlternarPreguntaEnTablero`, D-45); desde que se gana el control (`Control`, `Robo`, `FinRonda`) llega siempre. Nunca trae respuestas sin revelar.
+- `VistaStaff.preguntaEnTablero` (`boolean`): si el tablero muestra ahora la pregunta. Con el ojo del staff, solo cambia en el cara a cara y el desempate (D-45). La pregunta del staff (`VistaStaff.pregunta`) siempre viene.
 - `VistaStaff.comandosPermitidos` dice qué botones mostrar. La pantalla no decide reglas. El servidor lo calcula preguntándole al motor si aceptaría cada comando, así que nunca contradice a `Decidir`.
 - `VistaStaff.beneficiario` (`"A" | "B" | null`): en `FinRonda`, el equipo al que el servidor repartió el banco; null en las demás fases. La pantalla lo usa para mostrarlo y para ofrecer `ConfirmarReparto` al otro equipo (R-BAN-02).
 - `VistaStaff.restantesPorMostrar` (`number[]`): en `FinRonda`, los números de las respuestas que faltaron y el tablero aún no muestra; vacío en las demás fases o si no faltó ninguna. Con la lista vacía, `SiguienteRonda` está permitido (D-38).
@@ -147,7 +149,7 @@ Ver `src/Domain/Vistas.cs`. Lo esencial:
 - `VistaComun.ronda` es null antes de EMPEZAR y trae `numero: 0` en la pantalla "Reglas" (D-28).
 - `VistaComun.reloj`: corriendo trae `venceEpochMs`; en pausa, `restanteMs` (null en la pausa recuperada); con un aviso de tiempo pendiente, `restanteMs: 0` (el tablero muestra 0:00).
 - `VistaComun.ciclo`: ciclo del cara a cara o del desempate (1, 2 o 3); null fuera del cara a cara.
-- `VistaComun.modoManual`: true si está el modo manual (R-GEN-04): no hay relojes ni avisos de tiempo.
+- `VistaComun.modoManual`: true si está el modo manual (R-GEN-04): no hay relojes ni avisos de tiempo. Las partidas nuevas nacen con él en `true` (D-44).
 - `VistaComun.preguntaDesempate`: 1 o 2 durante el desempate (también en el sorteo y al terminar por desempate); null fuera de él.
 - `VistaComun.ahoraEpochMs`: hora del servidor al proyectar la vista. El cliente calcula `desfase = ahoraEpochMs - Date.now()` al recibirla y anima el reloj con `venceEpochMs - (Date.now() + desfase)`. Cambia en cada vista, pero no cuenta como cambio: si solo cambió la hora, el servidor no manda vista nueva ni sube el `seq`.
 - `VistaComun.intentos` (`{ equipo, jugador, noEsta, numero, texto, puntos }[]`): lo ya dicho en el cara a cara actual, en orden (primero y rival). `numero`, `texto` y `puntos` solo vienen si esa respuesta está revelada; con "No está", `noEsta: true` y los tres en null. Va a las tres vistas, también al tablero, porque nunca lleva texto oculto. Se vacía al empezar un ciclo nuevo o al ganarse el control; en el desempate queda a la vista al terminar.

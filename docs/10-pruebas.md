@@ -78,6 +78,7 @@ Usan la [partida de ejemplo](03-reglas-del-juego.md#3-partida-de-ejemplo): Los T
 | E2E-NAV-18 | **Terminar partida** a la mitad, también desde una pausa | R-FIN-02 | Estado "Abandonada", marcador guardado, sin ganador |
 | E2E-NAV-19 | **Preguntas agotadas:** se piden más reemplazos de los reservados | R-CAC-09, R-PRG-03 | Pausa y elección manual; la elegida no se repite en la partida |
 | E2E-NAV-20 | **Modo manual:** una ronda completa sin relojes automáticos | R-GEN-04 | No aparece ningún reloj ni aviso ni el botón "YA REPITIÓ"; Repetida y Revelar funcionan de inmediato; el resto funciona igual |
+| E2E-NAV-26 | **Ojo de la pregunta y modo manual por defecto:** en el cara a cara la pregunta no está en el tablero hasta que el staff toca el ojo; la partida nueva nace sin relojes | D-44, D-45 | El tablero no recibe la pregunta por defecto, la recibe al tocar el ojo y la pierde al tocarlo otra vez; en el staff siempre se ve; sin relojes hasta activarlos en "Más acciones"; en 360×640 sigue habiendo lugar para responder |
 
 Los E2E-NAV-14 y 15 también se repiten a mano en el hardware real durante el ensayo.
 

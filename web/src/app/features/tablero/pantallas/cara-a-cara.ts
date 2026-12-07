@@ -18,7 +18,8 @@ export function staffEligeControl(c: VistaComun): boolean {
 
 /**
  * P-TAB-08 a P-TAB-13: cara a cara (y el duelo del desempate).
- * La pregunta solo aparece cuando el staff marca quién ganó el botón (antes llega null).
+ * La pregunta solo aparece si el staff la muestra con el ojo de su celular (D-45); mientras tanto llega null y se ve la caja
+ * "? ? ? ?" con "lee la pregunta".
  */
 @Component({
   selector: 'app-cara-a-cara-tablero',

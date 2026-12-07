@@ -66,14 +66,17 @@ export class Juego {
     return this.presentador;
   }
 
-  /** Staff + tablero + presentador, con la partida de ejemplo ya creada y en la pantalla "lista para empezar". */
+  /**
+   * Staff + tablero + presentador, con la partida de ejemplo ya creada y en la pantalla "lista para empezar".
+   * Las partidas nuevas nacen en modo manual (D-44): como la mayoría de las pruebas dependen de los relojes, aquí se activan
+   * por defecto; `relojes: false` deja el modo manual de arranque. */
   async prepararPartida(
-    opciones: { presentador?: boolean; a?: EquipoNuevo; b?: EquipoNuevo; multiplicadores?: number[]; staffCortable?: boolean; viewportTablero?: { width: number; height: number }; ordenAleatorio?: boolean } = {},
+    opciones: { presentador?: boolean; a?: EquipoNuevo; b?: EquipoNuevo; multiplicadores?: number[]; staffCortable?: boolean; viewportTablero?: { width: number; height: number }; ordenAleatorio?: boolean; relojes?: boolean } = {},
   ) {
     await this.abrirStaff(true, { cortable: opciones.staffCortable });
     await this.abrirTablero(opciones.viewportTablero);
     if (opciones.presentador !== false) await this.abrirPresentador();
-    await this.staff.crearPartida(opciones.a ?? LOS_TAMALEROS, opciones.b ?? LAS_POZOLERAS, opciones.multiplicadores, opciones.ordenAleatorio);
+    await this.staff.crearPartida(opciones.a ?? LOS_TAMALEROS, opciones.b ?? LAS_POZOLERAS, opciones.multiplicadores, opciones.ordenAleatorio, opciones.relojes ?? true);
     await this.sincronizar();
   }
 

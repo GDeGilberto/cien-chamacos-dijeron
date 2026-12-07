@@ -28,6 +28,10 @@ public sealed record TerminarPartida : Comando;
 /// <summary>Modo manual de respaldo: sin relojes automáticos (R-GEN-04).</summary>
 public sealed record CambiarModoManual(bool Activo) : Comando;
 
+/// <summary>El ojo de la pregunta: muestra u oculta en el tablero la pregunta del cara a cara o del desempate (D-45).
+/// Solo en esas fases; no es una acción deshacible ni cambia el turno.</summary>
+public sealed record AlternarPreguntaEnTablero : Comando;
+
 /// <summary>Sonido del tablero, mandado desde el celular del staff (D-41). Volumen 0 a 100. No es parte de la partida:
 /// no pasa por el motor, no genera eventos ni se guarda en el log; el servidor solo lo recuerda en memoria y lo pone en la vista.</summary>
 public sealed record AjustarAudio(int Volumen, bool Silenciado, bool Musica) : Comando;

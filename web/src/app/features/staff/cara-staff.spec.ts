@@ -1,21 +1,79 @@
-﻿import { ESCENAS } from '../../core/simulador/simulador';
+﻿import { VistaTablero } from '../../core/contratos';
+import { ESCENAS, SimuladorJuego } from '../../core/simulador/simulador';
 import { montarPantalla, simuladorEn } from '../../pantallas.testing';
 import { PantallaStaff } from './staff';
 
+const tablero = (sim: SimuladorJuego) => sim.vista('Tablero').payload as VistaTablero;
+
 describe('CaraStaff: paso responde', () => {
-  it('muestra la pregunta (ocultable con el ojo) sin el marcador de equipos', async () => {
+  it('muestra la pregunta siempre visible y sin el marcador de equipos', async () => {
     const sim = simuladorEn(ESCENAS['responde']);
-    const { f, el, conexion } = await montarPantalla(PantallaStaff, sim);
+    const { el, conexion } = await montarPantalla(PantallaStaff, sim);
     try {
       const texto = conexion.vista<'Staff'>()!.pregunta?.texto ?? '';
       expect(texto).not.toBe('');
       expect(el.querySelector('app-lista-respuestas')).not.toBeNull();
-      const pregunta = el.querySelector('app-cabecera-staff .pregunta')!;
-      expect(pregunta.textContent).toContain(texto);
+      expect(el.querySelector('app-cabecera-staff .pregunta')!.textContent).toContain(texto);
       expect(el.querySelector('app-cabecera-staff .marcador')).toBeNull();
-      el.querySelector<HTMLButtonElement>('app-cabecera-staff .ojo')!.click();
-      f.detectChanges();
-      expect(el.querySelector('app-cabecera-staff .pregunta')!.textContent).not.toContain(texto);
+      expect(el.textContent).not.toContain('SOLO TÚ');
+    } finally {
+      sim.cerrar();
+    }
+  });
+
+  it('el ojo muestra la pregunta en el tablero sin ocultarla en el staff (D-45)', async () => {
+    const sim = simuladorEn(ESCENAS['responde']);
+    const { f, el, conexion } = await montarPantalla(PantallaStaff, sim);
+    try {
+      const texto = conexion.vista<'Staff'>()!.pregunta?.texto ?? '';
+      const ojo = () => el.querySelector<HTMLButtonElement>('app-cabecera-staff .ojo')!;
+      expect(ojo().getAttribute('role')).toBe('switch');
+      expect(ojo().getAttribute('aria-pressed')).toBe('false');
+      expect(ojo().textContent).toContain('No se ve en el tablero');
+      expect(tablero(sim).pregunta).toBeNull();
+
+      ojo().click();
+      await vi.waitFor(() => {
+        f.detectChanges();
+        expect(ojo().getAttribute('aria-pressed')).toBe('true');
+      });
+      expect(ojo().textContent).toContain('Visible en el tablero');
+      expect(tablero(sim).pregunta?.texto).toBe(texto);
+      expect(el.querySelector('app-cabecera-staff .pregunta')!.textContent).toContain(texto);
+
+      ojo().click();
+      await vi.waitFor(() => {
+        f.detectChanges();
+        expect(ojo().getAttribute('aria-pressed')).toBe('false');
+      });
+      expect(tablero(sim).pregunta).toBeNull();
+      expect(el.querySelector('app-cabecera-staff .pregunta')!.textContent).toContain(texto);
+    } finally {
+      sim.cerrar();
+    }
+  });
+
+  it('en la ronda (control) no hay ojo: el tablero ya ve la pregunta', async () => {
+    const sim = simuladorEn(ESCENAS['ronda']);
+    const { el } = await montarPantalla(PantallaStaff, sim);
+    try {
+      expect(el.querySelector('app-cabecera-staff .ojo')).toBeNull();
+      expect(tablero(sim).pregunta).not.toBeNull();
+    } finally {
+      sim.cerrar();
+    }
+  });
+});
+
+describe('CaraStaff: paso botón', () => {
+  it('muestra la pregunta grande y ya no la línea de la respuesta #1', async () => {
+    const sim = simuladorEn(ESCENAS['cara']);
+    const { el, conexion } = await montarPantalla(PantallaStaff, sim);
+    try {
+      const texto = conexion.vista<'Staff'>()!.pregunta?.texto ?? '';
+      expect(el.querySelector('app-cabecera-staff .pregunta.enorme')!.textContent).toContain(texto);
+      expect(el.textContent).not.toContain('SOLO TÚ');
+      expect(el.querySelector('.tarjeta')).toBeNull();
     } finally {
       sim.cerrar();
     }

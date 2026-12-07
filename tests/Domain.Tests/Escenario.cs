@@ -35,11 +35,13 @@ internal static class Datos
     public static ConfigPartida Config(
         IReadOnlyList<int>? multiplicadores = null,
         IReadOnlyList<string>? a = null,
-        IReadOnlyList<string>? b = null) => new(
+        IReadOnlyList<string>? b = null,
+        bool modoManualInicial = false) => new(
         new EquipoConfig(Tamaleros, a ?? ["Luis", "Ana", "Beto"]),
         new EquipoConfig(Pozoleras, b ?? ["Carmen", "Diana", "Elena"]),
         multiplicadores ?? ConfigPartida.MultiplicadoresPorDefecto,
-        Tiempos.PorDefecto);
+        Tiempos.PorDefecto,
+        modoManualInicial);
 }
 
 /// <summary>Comandos del staff con commandId nuevo (los demás roles, con <c>with { Rol = … }</c>).</summary>
@@ -52,6 +54,7 @@ internal static class C
     public static EmpezarPartida Empezar() => new() { CommandId = NuevoId(), Rol = Rol.Staff };
     public static SiguienteRonda Siguiente() => new() { CommandId = NuevoId(), Rol = Rol.Staff };
     public static TerminarPartida Terminar() => new() { CommandId = NuevoId(), Rol = Rol.Staff };
+    public static AlternarPreguntaEnTablero Ojo() => new() { CommandId = NuevoId(), Rol = Rol.Staff };
     public static CambiarModoManual Manual(bool activo) => new(activo) { CommandId = NuevoId(), Rol = Rol.Staff };
     public static MarcarPrimero Primero(Equipo e) => new(e) { CommandId = NuevoId(), Rol = Rol.Staff };
     public static OtraVez OtraVez() => new() { CommandId = NuevoId(), Rol = Rol.Staff };

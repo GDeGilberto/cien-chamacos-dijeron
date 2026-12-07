@@ -25,7 +25,7 @@ public sealed partial class Motor
     private static bool CambiaTurno(EventoJuego evento) => evento is not (
         AccionRegistrada or RelojIniciado or RelojCancelado or TiempoVencido or MasTiempoDado
         or YaRepetiMarcado or RepetidaAnotada or MarcadorAjustado or RestanteRevelada
-        or ModoManualCambiado or MonedaLanzada or ParejaRotada or TopeAlcanzado);
+        or ModoManualCambiado or PreguntaEnTableroCambiada or MonedaLanzada or ParejaRotada or TopeAlcanzado);
 
     private static bool EsDeReloj(EventoJuego evento) => evento is RelojIniciado or RelojCancelado;
 
@@ -52,6 +52,7 @@ public sealed partial class Motor
             AvisoPendiente = false,
             PasoControl = x.Activo ? SinEspera(e.PasoControl) : e.PasoControl, // en manual no hay "Ya repetí" (R-GEN-04)
         },
+        PreguntaEnTableroCambiada x => e with { PreguntaEnTablero = x.Visible },
         PrimeroMarcado x => Cara(e, c => c with { Paso = PasoCara.RespondePrimero, Primero = x.Equipo }) with
         {
             PreguntaMostrada = true,
@@ -146,6 +147,7 @@ public sealed partial class Motor
         Reveladas = [],
         CaraACara = new CaraACaraEstado(PasoCara.EsperandoBoton, null, [], 1),
         PreguntaMostrada = false,
+        PreguntaEnTablero = false,
         AvisoPendiente = false,
         MasTiempoUsado = false,
     };
@@ -248,6 +250,7 @@ public sealed partial class Motor
             Fallos = e.Fallos,
             UltimoFallo = e.UltimoFallo, // el id no se reutiliza: tras deshacer una X, la siguiente tiene otro id (D-39)
             ModoManual = e.ModoManual,
+            PreguntaEnTablero = e.PreguntaEnTablero, // el ojo no se deshace (D-45)
             Pausa = null,
             AntesDeUltimaAccion = null,
             UltimaAccion = null,
