@@ -70,7 +70,7 @@ Todos los manda el **staff**, salvo `RelojVencido` (sistema). El presentador es 
 | `OtraVez` | — | CaraACara, Desempate | R-CAC-02, R-CAC-11 |
 | `ResponderCara` | `{ numero: number \| null }` | CaraACara · Responde*, Desempate | R-CAC-03 a 06, 08 |
 | `RepetidaCara` | — | CaraACara · Responde* | R-CAC-07 |
-| `YaRepeti` | — | Control · EsperaYaRepeti | R-CTL-03 |
+| `YaRepeti` | — | Control · EsperaYaRepeti (nunca en modo manual: ahí el paso no existe) | R-CTL-03, R-GEN-04 |
 | `Revelar` | `{ numero }` | Control · Respondiendo (o EsperaYaRepeti, D-25) | R-CTL-01, 08 |
 | `MarcarX` | — | Control (cualquier subestado, D-25) | R-CTL-07 |
 | `MarcarRepetida` | — | Control · Respondiendo | R-CTL-06 |
@@ -81,10 +81,11 @@ Todos los manda el **staff**, salvo `RelojVencido` (sistema). El presentador es 
 | `ElegirPregunta` | `{ preguntaId }` | PreguntasAgotadas | R-PRG-03 |
 | `LanzarMoneda` | — | Desempate · Sorteo | R-DES-03 |
 | `CambiarModoManual` | `{ activo }` | No terminal | R-GEN-04 |
-| `ConfirmarReparto` | `{ equipo?: "A" \| "B" }` | FinRonda | R-BAN-02 |
-| `RevelarRestantes` | — | FinRonda | R-BAN-03 |
-| `AjustarMarcador` | `{ equipo, puntos, motivo }` | FinRonda · Repartida (o no terminal en modo manual) | R-BAN-04, R-GEN-04 |
-| `SiguienteRonda` | — | Preparando ya empezada, o FinRonda ya confirmado | R-GEN-01 |
+| `ConfirmarReparto` | `{ equipo: "A" \| "B" }` | FinRonda, con un equipo distinto del beneficiario actual (corrección; sin equipo → `EstadoInvalido`) | R-BAN-02, D-36 |
+| `AjustarMarcador` | `{ equipo, puntos, motivo }` | FinRonda (o no terminal en modo manual) | R-BAN-04, R-GEN-04 |
+| `SiguienteRonda` | — | Preparando ya empezada, o FinRonda (ya repartida por el servidor) | R-GEN-01 |
+
+`RevelarRestantes` ya no existe (D-36): el servidor reparte y revela las restantes solo al cerrar la ronda.
 | `Pausar` / `Reanudar` | — | No terminal, con la primera ronda ya abierta. `Pausar` con rol `Sistema` = pausa automática (D-21) | R-PAU-01 a 05 |
 | `Deshacer` | — | Ronda abierta | R-DSH-01 a 04 |
 | `TerminarPartida` | — | No terminal | R-FIN-02 |

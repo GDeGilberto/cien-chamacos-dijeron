@@ -75,9 +75,9 @@ stateDiagram-v2
   CaraACara --> Control: gana el control (R-CAC-05, 06, 12)
   Control --> Control: acierto / X 1-2 / repetida
   Control --> Robo: 3.ª X (R-CTL-07)
-  Control --> FinRonda: todas reveladas (R-CTL-08)
-  Robo --> FinRonda: responde o vence (R-ROB-04, 05)
-  FinRonda --> CaraACara: ConfirmarReparto + SiguienteRonda
+  Control --> FinRonda: todas reveladas; el servidor reparte (R-CTL-08, R-BAN-02)
+  Robo --> FinRonda: responde o vence; el servidor reparte el banco al cerrar (R-ROB-04, 05, R-BAN-02)
+  FinRonda --> CaraACara: SiguienteRonda (ConfirmarReparto solo corrige)
   FinRonda --> Desempate: última ronda empatada (R-DES-01)
   FinRonda --> Terminada: última ronda (R-FIN-01)
   Desempate --> Terminada: resuelto o volado (R-DES-03)

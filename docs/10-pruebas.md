@@ -63,10 +63,10 @@ Usan la [partida de ejemplo](03-reglas-del-juego.md#3-partida-de-ejemplo): Los T
 | E2E-NAV-03 | **El rival supera:** Luis dice BUÑUELOS, Carmen dice PONCHE | R-CAC-05, R-CAC-10 | Banco 40, control B; las tres pantallas coinciden |
 | E2E-NAV-04 | **"Otra vez" y ciclos:** el staff toca "Otra vez"; luego fallan los dos | R-CAC-02, R-CAC-08 | Misma pregunta; ciclo 2 con Ana vs Diana; el presentador ve "ciclo 2 de 3" |
 | E2E-NAV-05 | **Turno con reloj:** "Ya repetí", vence el R5, aviso, "Dar más tiempo", Repetida | R-CTL-03 a 06 | El aviso no marca X; "Dar más tiempo" solo una vez; Repetida no suma X |
-| E2E-NAV-06 | **Todas reveladas:** A revela las 6 con 2 X | R-CTL-08, R-BAN-01, R-BAN-02 | Banco 100 al confirmar; marcador 100 – 0; no hay robo |
-| E2E-NAV-07 | **Robo acertado:** banco 70, 3.ª X, B dice POZOLE | R-CTL-07, R-ROB-01, R-ROB-04 | Tablero "¡ROBO!" con R10; banco 82 propuesto para B |
-| E2E-NAV-08 | **Robo fallado con reloj vencido:** vence el R10, el staff marca "Falló" | R-ROB-02, R-ROB-05 | Aviso al staff sin decisión automática; banco 70 para A |
-| E2E-NAV-09 | **Cierre de ronda:** corregir el reparto, revelar restantes y ajustar marcador | R-BAN-02 a 04 | Las restantes no suman; el ajuste exige motivo y queda en el log |
+| E2E-NAV-06 | **Todas reveladas:** A revela las 6 con 2 X | R-CTL-08, R-BAN-01, R-BAN-02 | Banco 100; el servidor reparte solo: marcador 100 – 0 sin confirmar; no hay robo |
+| E2E-NAV-07 | **Robo acertado:** banco 70, 3.ª X, B dice POZOLE | R-CTL-07, R-ROB-01, R-ROB-04 | Tablero "¡ROBO!" con R10; banco 82 repartido solo a B |
+| E2E-NAV-08 | **Robo fallado con reloj vencido:** vence el R10, el staff marca "Falló" | R-ROB-02, R-ROB-05 | Aviso al staff sin decisión automática; banco 70 repartido solo a A |
+| E2E-NAV-09 | **Corregir y ajustar:** corregir el reparto automático (dos toques) y ajustar el marcador | R-BAN-02 a 04 | Las restantes llegan solas con 0 y no suman; corregir mueve el banco al otro equipo; el ajuste exige motivo y queda en el log |
 | E2E-NAV-10 | **Partida de 4 rondas:** multiplicadores ×1, ×1, ×2, ×3 y ganador | R-GEN-01, R-FIN-01 | Marcador final correcto en las tres pantallas; pantalla de ganador |
 | E2E-NAV-11 | **Empate y desempate:** 200 – 200, desempate y, si llega al tope, sorteo | R-DES-01 a 03 | El desempate no cambia el marcador; gana quien gana el duelo o la moneda |
 | E2E-NAV-12 | **Deshacer:** deshacer la 3.ª X con el R10 corriendo; intentar deshacer tras vencer un reloj | R-DSH-01 a 04 | Vuelve a 2 X sin robo; aviso de 3 s en las tres pantallas; tras un reloj vencido se rechaza |
@@ -77,7 +77,7 @@ Usan la [partida de ejemplo](03-reglas-del-juego.md#3-partida-de-ejemplo): Los T
 | E2E-NAV-17 | **Doble toque:** el staff manda dos veces `MarcarX` con el mismo `commandId` y uno con `turnoId` viejo | R-GEN-03 | Una sola X; el viejo se rechaza como `TurnoObsoleto` |
 | E2E-NAV-18 | **Terminar partida** a la mitad, también desde una pausa | R-FIN-02 | Estado "Abandonada", marcador guardado, sin ganador |
 | E2E-NAV-19 | **Preguntas agotadas:** se piden más reemplazos de los reservados | R-CAC-09, R-PRG-03 | Pausa y elección manual; la elegida no se repite en la partida |
-| E2E-NAV-20 | **Modo manual:** una ronda completa sin relojes automáticos | Modo manual (sin ID, ver D-17) | No aparece ningún reloj ni aviso; el resto funciona igual |
+| E2E-NAV-20 | **Modo manual:** una ronda completa sin relojes automáticos | R-GEN-04 | No aparece ningún reloj ni aviso ni el botón "YA REPITIÓ"; Repetida y Revelar funcionan de inmediato; el resto funciona igual |
 
 Los E2E-NAV-14 y 15 también se repiten a mano en el hardware real durante el ensayo.
 

@@ -28,8 +28,8 @@ Términos del juego y técnicos. Las reglas están en [03-reglas-del-juego.md](0
 | **"No está"** | La respuesta dicha no está en el tablero |
 | **Robo** | Tras la 3.ª X, el otro equipo da una sola respuesta en 10 s para llevarse el banco (R-ROB) |
 | **Banco** | Puntos en juego de la ronda: suma de reveladas × multiplicador. Lo calcula el servidor (R-BAN-01) |
-| **Reparto** | Al cerrar la ronda, el banco pasa al marcador de un equipo. El staff lo confirma o lo corrige (R-BAN-02) |
-| **Ajuste de marcador** | Corrección de un reparto ya confirmado, con motivo, registrada en el log (R-BAN-04) |
+| **Reparto** | Al cerrar la ronda el servidor pasa el banco al marcador de un equipo. El staff solo puede corregir a quién (R-BAN-02) |
+| **Ajuste de marcador** | Corrección del marcador de una ronda ya repartida, con motivo, registrada en el log (R-BAN-04) |
 | **Marcador** | Puntos acumulados de cada equipo en la partida |
 | **Desempate** | Cara a cara extra si hay empate al final. Solo decide al ganador (R-DES) |
 | **Sorteo** | Moneda animada si el desempate llega al tope de 2 preguntas (R-DES-03) |
