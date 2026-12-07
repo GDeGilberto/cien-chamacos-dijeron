@@ -26,15 +26,10 @@ export type VarianteCasilla = 'tablero' | 'compacta' | 'cara' | 'celular' | 'lis
         @if (valeCero()) {
           <span class="cero-etiqueta">{{ valeCeroTexto }}</span>
         }
-        @if (esFaltante()) {
-          <span class="faltante-etiqueta">{{ noSalioTexto }}</span>
-        }
         @if (casilla().revelada && variante() === 'celular') {
           <img class="palomita" src="/assets/iconos/palomita.svg" alt="" width="22" height="22" />
         }
-        @if (!esFaltante()) {
-          <span class="puntos">{{ casilla().puntos }}</span>
-        }
+        <span class="puntos">{{ casilla().puntos }}</span>
       </div>
     } @else {
       <div class="cara oculta">
@@ -59,7 +54,6 @@ export class Casilla {
   readonly animar = input(true);
 
   protected readonly valeCeroTexto = TEXTOS.tablero.valeCero;
-  protected readonly noSalioTexto = TEXTOS.tablero.noSalio;
   /** Staff y presentador ven todo: ahí "vale 0" sí se deduce de los puntos. En el tablero solo manda `faltante`. */
   protected readonly valeCero = computed(
     () => (this.variante() === 'celular' || this.variante() === 'lista') && this.casilla().texto !== null && this.casilla().puntos === 0,
