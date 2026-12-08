@@ -136,3 +136,36 @@ describe('Marcador del staff: equipo en turno y equipo en espera (gris)', () => 
     }
   });
 });
+
+describe('Toast de control al terminar el cara a cara', () => {
+  const textoToast = (el: HTMLElement) => el.querySelector('app-aviso.t-Control')?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
+
+  it('al asignar el control sale «SE QUEDAN CON EL CONTROL» con el nombre del equipo y no estaba antes', async () => {
+    const sim = simuladorEn('elige-control');
+    const { f, el, conexion } = await montarPantalla(PantallaStaff, sim);
+    try {
+      expect(textoToast(el)).toBeNull(); // no sale por cargar la pantalla
+      const comun = () => conexion.vista<'Staff'>()!.comun;
+      expect(comun().fase).toBe('CaraACara');
+      const nombreA = comun().a.nombre;
+      await conexion.enviar('AsignarControl', { equipo: 'A' });
+      await vi.waitFor(() => {
+        f.detectChanges();
+        expect(comun().fase).toBe('Control');
+        expect(textoToast(el)).toContain(`${nombreA.toUpperCase()} SE QUEDAN CON EL CONTROL`);
+      });
+    } finally {
+      sim.cerrar();
+    }
+  });
+
+  it('si se carga la pantalla con la ronda ya en juego no sale el toast', async () => {
+    const sim = simuladorEn(ESCENAS['ronda']);
+    const { el } = await montarPantalla(PantallaStaff, sim);
+    try {
+      expect(textoToast(el)).toBeNull();
+    } finally {
+      sim.cerrar();
+    }
+  });
+});

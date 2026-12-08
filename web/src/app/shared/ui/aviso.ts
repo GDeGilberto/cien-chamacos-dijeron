@@ -19,6 +19,8 @@ import { AvisoPantalla } from '../../core/conexion-juego';
       animation: entra var(--motion-base) ease-out both;
     }
     :host(.t-Deshacer), :host(.t-Reconectando) { border-color: var(--color-gold-500); }
+    :host(.t-Control) { border-color: var(--color-green-500); }
+    :host(.t-Control) .titulo { color: var(--color-green-500); }
     :host(.t-Deshacer) .titulo, :host(.t-Reconectando) .titulo { color: var(--color-gold-500); }
     .titulo { font: 800 16px/1.3 var(--fuente-texto); text-transform: uppercase; }
     .detalle { margin-top: 4px; font: 700 16px/1.35 var(--fuente-texto); color: var(--color-blue-200); }
@@ -38,6 +40,6 @@ import { AvisoPantalla } from '../../core/conexion-juego';
   `,
 })
 export class Aviso {
-  readonly aviso = input.required<Omit<AvisoPantalla, 'tipo'> & { tipo: AvisoPantalla['tipo'] | 'Reconectando' }>();
+  readonly aviso = input.required<Omit<AvisoPantalla, 'tipo'> & { tipo: AvisoPantalla['tipo'] | 'Reconectando' | 'Control' }>();
   readonly variante = input<'celular' | 'tablero' | 'presentador' | 'toast'>('celular');
 }
