@@ -34,7 +34,7 @@ public sealed record AlternarPreguntaEnTablero : Comando;
 
 /// <summary>Sonido del tablero, mandado desde el celular del staff (D-41). Volumen 0 a 100. No es parte de la partida:
 /// no pasa por el motor, no genera eventos ni se guarda en el log; el servidor solo lo recuerda en memoria y lo pone en la vista.</summary>
-public sealed record AjustarAudio(int Volumen, bool Silenciado, bool Musica) : Comando;
+public sealed record AjustarAudio(int Volumen, bool Silenciado, bool Musica, bool Efectos = true) : Comando;
 
 // ---------- Cara a cara (R-CAC-*) ----------
 

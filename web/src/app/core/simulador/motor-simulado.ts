@@ -135,7 +135,7 @@ const SIN_ACCION: TipoComando[] = [
 const SIN_TURNO_NUEVO: TipoComando[] = SIN_ACCION;
 
 /** Lo que ve el staff mientras no haya tocado el sonido (igual que AudioVista.Inicial en C#). */
-export const AUDIO_INICIAL: AudioVista = { volumen: 70, silenciado: false, musica: true };
+export const AUDIO_INICIAL: AudioVista = { volumen: 70, silenciado: false, musica: true, efectos: true };
 
 export function crearEstado(partidaId: string, nueva: PartidaNueva, preguntas = PREGUNTAS_DEMO): EstadoSim {
   return {
@@ -682,7 +682,7 @@ function aplicar(e: EstadoSim, tipo: TipoComando, payload: PayloadsComando[TipoC
     case 'AjustarAudio': {
       const a = payload as PayloadsComando['AjustarAudio'];
       if (a.volumen < 0 || a.volumen > 100) return 'El volumen va de 0 a 100';
-      e.audio = { volumen: a.volumen, silenciado: a.silenciado, musica: a.musica };
+      e.audio = { volumen: a.volumen, silenciado: a.silenciado, musica: a.musica, efectos: a.efectos ?? true };
       return null;
     }
     case 'AlternarPreguntaEnTablero':

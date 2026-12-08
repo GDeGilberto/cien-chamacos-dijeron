@@ -30,7 +30,7 @@ export class AccionesStaff {
   }
 
   /** Cambia una parte del sonido del tablero y conserva el resto (D-41). */
-  ajustarAudio(cambio: Partial<{ volumen: number; silenciado: boolean; musica: boolean }>) {
+  ajustarAudio(cambio: Partial<{ volumen: number; silenciado: boolean; musica: boolean; efectos: boolean }>) {
     const actual = this.audio();
     if (!actual) return null;
     return this.enviar('AjustarAudio', { ...actual, ...cambio });

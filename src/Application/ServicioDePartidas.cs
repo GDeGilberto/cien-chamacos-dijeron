@@ -206,7 +206,7 @@ public sealed partial class ServicioDePartidas(
 
         try
         {
-            await publicador.AjustarAudioAsync(actor.PartidaId, new AudioVista(audio.Volumen, audio.Silenciado, audio.Musica), actor.Estado, _vida.Token);
+            await publicador.AjustarAudioAsync(actor.PartidaId, new AudioVista(audio.Volumen, audio.Silenciado, audio.Musica, audio.Efectos), actor.Estado, _vida.Token);
         }
 #pragma warning disable CA1031 // Es solo sonido: si no se pudo publicar, la pantalla se pone al día en la siguiente vista.
         catch (Exception ex)

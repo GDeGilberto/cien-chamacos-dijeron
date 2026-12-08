@@ -37,6 +37,8 @@ export class Sintetizador {
   private compas = 0;
   private volumen = 0.7;
   private silenciado = false;
+  /** Efectos (aciertos, X, aplausos) aparte de la música: se pueden apagar solos. */
+  private efectosActivos = true;
   private musicaBaja = false;
 
   /** Debe llamarse dentro de un gesto del usuario (política de autoplay). Devuelve si quedó listo. */
@@ -54,9 +56,10 @@ export class Sintetizador {
     return this.ctx.state === 'running';
   }
 
-  ajustar(volumen: number, silenciado: boolean) {
+  ajustar(volumen: number, silenciado: boolean, efectos = true) {
     this.volumen = volumen;
     this.silenciado = silenciado;
+    this.efectosActivos = efectos;
     this.aplicarVolumen();
   }
 
@@ -64,7 +67,7 @@ export class Sintetizador {
     if (!this.ctx) return;
     const base = this.silenciado ? 0 : this.volumen;
     const t = this.ctx.currentTime;
-    this.efectos.gain.setTargetAtTime(base, t, 0.02);
+    this.efectos.gain.setTargetAtTime(this.efectosActivos ? base : 0, t, 0.02);
     // La música siempre queda por debajo de los efectos.
     this.musica.gain.setTargetAtTime(base * (this.musicaBaja ? 0.12 : 0.3), t, 0.15);
   }

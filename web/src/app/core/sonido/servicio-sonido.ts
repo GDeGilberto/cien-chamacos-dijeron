@@ -10,6 +10,7 @@ interface Preferencias {
   volumen: number;
   silenciado: boolean;
   musica: boolean;
+  efectos: boolean;
 }
 
 function leer(): Preferencias {
@@ -19,9 +20,10 @@ function leer(): Preferencias {
       volumen: typeof p.volumen === 'number' ? Math.min(1, Math.max(0, p.volumen)) : 0.7,
       silenciado: p.silenciado === true,
       musica: p.musica !== false,
+      efectos: p.efectos !== false,
     };
   } catch {
-    return { volumen: 0.7, silenciado: false, musica: true };
+    return { volumen: 0.7, silenciado: false, musica: true, efectos: true };
   }
 }
 
@@ -36,6 +38,7 @@ export class ServicioSonido {
   readonly volumen = signal(this.inicial.volumen);
   readonly silenciado = signal(this.inicial.silenciado);
   readonly musica = signal(this.inicial.musica);
+  readonly efectos = signal(this.inicial.efectos);
   readonly listo = signal(false);
   /** Lo que se ve en el control: apagado si está en silencio o con volumen 0. */
   readonly suena = computed(() => this.listo() && !this.silenciado() && this.volumen() > 0);
@@ -59,9 +62,10 @@ export class ServicioSonido {
         volumen: this.volumen(),
         silenciado: this.silenciado(),
         musica: this.musica(),
+        efectos: this.efectos(),
       };
       untracked(() => {
-        this.motor.ajustar(prefs.volumen, prefs.silenciado);
+        this.motor.ajustar(prefs.volumen, prefs.silenciado, prefs.efectos);
         try {
           localStorage.setItem(CLAVE, JSON.stringify(prefs));
         } catch {
@@ -78,7 +82,7 @@ export class ServicioSonido {
     const ok = await this.motor.activar();
     this.listo.set(ok);
     if (ok) {
-      this.motor.ajustar(this.volumen(), this.silenciado());
+      this.motor.ajustar(this.volumen(), this.silenciado(), this.efectos());
       if (this.musica()) this.motor.iniciarMusica();
       this.motor.reproducir('inicioRonda');
     }
@@ -90,6 +94,10 @@ export class ServicioSonido {
 
   alternarMusica() {
     this.musica.update((m) => !m);
+  }
+
+  alternarEfectos() {
+    this.efectos.update((e) => !e);
   }
 
   ajustarVolumen(v: number) {
@@ -104,11 +112,12 @@ export class ServicioSonido {
   private aplicarDelStaff(audio: AudioVista | null | undefined) {
     if (!audio) return;
     const previo = this.audioDelStaff;
-    if (previo && previo.volumen === audio.volumen && previo.silenciado === audio.silenciado && previo.musica === audio.musica) return;
+    if (previo && previo.volumen === audio.volumen && previo.silenciado === audio.silenciado && previo.musica === audio.musica && (previo.efectos ?? true) === (audio.efectos ?? true)) return;
     this.audioDelStaff = audio;
     this.volumen.set(Math.min(1, Math.max(0, audio.volumen / 100)));
     this.silenciado.set(audio.silenciado);
     this.musica.set(audio.musica);
+    this.efectos.set(audio.efectos ?? true);
   }
 
   /** El tablero llama esto con cada vista nueva. */

@@ -133,6 +133,9 @@ label {
   flex-direction: column;
   gap: 6px;
 }
+.volumen.apagado {
+  opacity: var(--opacity-disabled);
+}
 .volumen input {
   width: 100%;
   min-height: 44px;

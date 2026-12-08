@@ -104,7 +104,7 @@ Todos los manda el **staff**, salvo `RelojVencido` (sistema). El presentador es 
 | `AlternarPreguntaEnTablero` | — | CaraACara y Desempate con pregunta abierta. Sin acción deshacible ni cambio de `turnoId` | D-45 |
 | `ConfirmarReparto` | `{ equipo: "A" \| "B" }` | FinRonda, con un equipo distinto del beneficiario actual (corrección; sin equipo → `EstadoInvalido`) | R-BAN-02, D-36 |
 | `AjustarMarcador` | `{ equipo, puntos, motivo }` | FinRonda (o no terminal en modo manual) | R-BAN-04, R-GEN-04 |
-| `AjustarAudio` | `{ volumen (0 a 100), silenciado, musica }` | Partida no terminal. No pasa por el motor ni va al log; sin `turnoId` | D-41 |
+| `AjustarAudio` | `{ volumen (0 a 100), silenciado, musica, efectos }` | Partida no terminal. No pasa por el motor ni va al log; sin `turnoId` | D-41 |
 | `RevelarRestante` | `{ numero }` | FinRonda, con esa respuesta sin salir y aún sin mostrar (si no → `DatosInvalidos`) | R-BAN-03, D-38 |
 | `RevelarRestantes` | — | FinRonda, con al menos una por mostrar (si no falta ninguna → `EstadoInvalido`) | R-BAN-03, D-38 |
 | `SiguienteRonda` | — | Preparando ya empezada, o FinRonda ya repartida y con todas las restantes mostradas (con alguna por mostrar → `EstadoInvalido`) | R-GEN-01, D-38 |
@@ -144,7 +144,7 @@ Ver `src/Domain/Vistas.cs`. Lo esencial:
 - `VistaStaff.comandosPermitidos` dice qué botones mostrar. La pantalla no decide reglas. El servidor lo calcula preguntándole al motor si aceptaría cada comando, así que nunca contradice a `Decidir`.
 - `VistaStaff.beneficiario` (`"A" | "B" | null`): en `FinRonda`, el equipo al que el servidor repartió el banco; null en las demás fases. La pantalla lo usa para mostrarlo y para ofrecer `ConfirmarReparto` al otro equipo (R-BAN-02).
 - `VistaStaff.restantesPorMostrar` (`number[]`): en `FinRonda`, los números de las respuestas que faltaron y el tablero aún no muestra; vacío en las demás fases o si no faltó ninguna. Con la lista vacía, `SiguienteRonda` está permitido (D-38).
-- `VistaTablero.audio` y `VistaStaff.audio` (`{ volumen, silenciado, musica } | null`): el sonido del tablero que fijó el staff con `AjustarAudio` (D-41). En el tablero es null si nunca se tocó (usa sus preferencias locales); en el staff siempre trae valores (de arranque: 70, false, true). Vive solo en memoria del servidor.
+- `VistaTablero.audio` y `VistaStaff.audio` (`{ volumen, silenciado, musica, efectos } | null`): el sonido del tablero que fijó el staff con `AjustarAudio` (D-41). En el tablero es null si nunca se tocó (usa sus preferencias locales); en el staff siempre trae valores (de arranque: 70, false, true, true). Vive solo en memoria del servidor.
 - `VistaStaff.preguntasLibres` (`{ id, categoria, texto }[]`) trae las preguntas que se pueden elegir en `PreguntasAgotadas` (R-PRG-03); vacío en las demás fases. Si viene vacío en esa fase, se sigue con la hoja impresa.
 - `VistaComun.ronda` es null antes de EMPEZAR y trae `numero: 0` en la pantalla "Reglas" (D-28).
 - `VistaComun.reloj`: corriendo trae `venceEpochMs`; en pausa, `restanteMs` (null en la pausa recuperada); con un aviso de tiempo pendiente, `restanteMs: 0` (el tablero muestra 0:00).

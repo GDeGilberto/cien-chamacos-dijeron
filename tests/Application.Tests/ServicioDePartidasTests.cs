@@ -29,11 +29,11 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
         var eventos = _log.Eventos(id).Count;
         var estado = (await servicio.EstadoAsync(id, default))!;
 
-        var r = await servicio.EnviarAsync(id, new AjustarAudio(40, true, false) { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
+        var r = await servicio.EnviarAsync(id, new AjustarAudio(40, true, false, false) { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
 
         Assert.True(r.Aceptado);
         Assert.Equal(eventos, _log.Eventos(id).Count);
-        Assert.Equal(new AudioVista(40, true, false), Assert.Single(_publicador.Audios));
+        Assert.Equal(new AudioVista(40, true, false, false), Assert.Single(_publicador.Audios));
         Assert.Equal(estado.Version, (await servicio.EstadoAsync(id, default))!.Version);
     }
 

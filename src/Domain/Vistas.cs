@@ -51,12 +51,12 @@ public sealed record VistaComun(
 public sealed record FalloVista(long Id, TipoFallo Tipo, Equipo Equipo);
 
 /// <summary>Sonido del tablero que fijó el staff (D-41). Volumen 0 a 100. Va en la vista del tablero y del staff; no es parte de la partida.</summary>
-public sealed record AudioVista(int Volumen, bool Silenciado, bool Musica)
+public sealed record AudioVista(int Volumen, bool Silenciado, bool Musica, bool Efectos = true)
 {
     public const int VolumenInicial = 70;
 
     /// <summary>Lo que ve el staff mientras no haya tocado nada: la configuración de arranque del tablero.</summary>
-    public static AudioVista Inicial { get; } = new(VolumenInicial, false, true);
+    public static AudioVista Inicial { get; } = new(VolumenInicial, false, true, true);
 }
 
 /// <summary>Proyector. La pregunta solo aparece cuando ya se leyó (después de MarcarPrimero).

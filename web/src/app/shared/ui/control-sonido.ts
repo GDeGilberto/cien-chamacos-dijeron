@@ -29,6 +29,14 @@ import { ServicioSonido } from '../../core/sonido/servicio-sonido';
         >
           🎵 {{ s.musica() ? 'sí' : 'no' }}
         </button>
+        <button
+          type="button"
+          [attr.aria-pressed]="s.efectos()"
+          aria-label="Efectos de sonido"
+          (click)="s.alternarEfectos()"
+        >
+          🔔 {{ s.efectos() ? 'sí' : 'no' }}
+        </button>
         <input
           type="range"
           min="0"

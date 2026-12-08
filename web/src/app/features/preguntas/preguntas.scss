@@ -140,6 +140,11 @@ input::placeholder {
 .detalle {
   color: var(--text-secondary);
 }
+.acciones-boton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 .ayuda-orden {
   margin: 0;
   color: var(--text-secondary);
