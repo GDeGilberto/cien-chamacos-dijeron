@@ -34,7 +34,20 @@
       }
       @default {
         <section class="resumen" aria-label="Resumen">
-          <p class="total c-subtitulo" data-testid="total">{{ t.total(total()) }}</p>
+          <div class="barra">
+            <p class="total c-subtitulo" data-testid="total">{{ t.total(total()) }}</p>
+            <app-boton-staff tipo="secundario" [deshabilitado]="total() < 2 || guardandoOrden() || hayFiltro()" (pulsar)="confirmandoRevolver.set(true)">
+              <span class="acciones-boton">
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+                  <rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="2" />
+                  <circle cx="8.5" cy="8.5" r="1.6" fill="currentColor" /><circle cx="15.5" cy="8.5" r="1.6" fill="currentColor" />
+                  <circle cx="12" cy="12" r="1.6" fill="currentColor" />
+                  <circle cx="8.5" cy="15.5" r="1.6" fill="currentColor" /><circle cx="15.5" cy="15.5" r="1.6" fill="currentColor" />
+                </svg>
+                {{ t.revolver }}
+              </span>
+            </app-boton-staff>
+          </div>
           @if (pocas()) {
             <p class="alerta c-cuerpo" role="status" data-testid="pocas">{{ t.pocas(total(), minimo()) }}</p>
           }
@@ -51,7 +64,6 @@
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
             </span>
           </app-boton-staff>
-          <app-boton-staff tipo="secundario" [deshabilitado]="total() < 2 || guardandoOrden() || hayFiltro()" (pulsar)="confirmandoRevolver.set(true)">{{ t.revolver }}</app-boton-staff>
         </div>
 
         @if (menuAcciones()) {
