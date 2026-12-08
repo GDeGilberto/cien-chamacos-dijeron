@@ -145,6 +145,7 @@ export const TEXTOS = {
     yaRepeti: 'YA REPITIÓ LA PREGUNTA · INICIAR 5 s',
     marcarX: 'MARCAR X',
     deshacer: 'DESHACER',
+    seQuedanConElControl: (equipo: string) => `${equipo.toUpperCase()} SE QUEDAN CON EL CONTROL`,
     masAcciones: 'Más acciones',
     ultimo: (accion: string) => `Último: ${accion}`,
     robo: (equipo: string) => `ROBO · ${equipo} · 1 RESPUESTA`,

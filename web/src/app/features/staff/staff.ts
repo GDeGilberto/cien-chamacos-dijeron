@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import { ConexionJuego } from '../../core/conexion-juego';
+import { ConexionJuego, DURACION_AVISO_MS } from '../../core/conexion-juego';
 import { PROVEEDORES_CONEXION } from '../../core/proveedores';
 import { SeguidorDePartida } from '../../core/seguidor-de-partida';
 import { TEXTOS } from '../../core/textos';
@@ -115,6 +115,10 @@ export class PantallaStaff implements OnInit {
   protected readonly avisoManual = signal(false);
   private manualAnterior: boolean | null = null;
   private temporizadorAviso: ReturnType<typeof setTimeout> | undefined;
+  /** Toast al quedarse un equipo con el control al terminar el cara a cara (no al recargar con la ronda ya en juego). */
+  protected readonly avisoControl = signal<string | null>(null);
+  private faseAnterior: string | null = null;
+  private temporizadorControl: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     vigilarPermiso('Staff');
@@ -132,7 +136,27 @@ export class PantallaStaff implements OnInit {
       }
       this.manualAnterior = encendido;
     });
-    this.destruccion.onDestroy(() => clearTimeout(this.temporizadorAviso));
+    effect(() => {
+      const c = this.a.comun();
+      if (!c) return;
+      const fase = c.fase;
+      if (fase === 'Control' && this.faseAnterior === 'CaraACara') {
+        const equipo = c.a.enControl ? c.a : c.b.enControl ? c.b : null;
+        if (equipo) {
+          this.avisoControl.set(this.t.seQuedanConElControl(equipo.nombre));
+          clearTimeout(this.temporizadorControl);
+          this.temporizadorControl = setTimeout(() => this.avisoControl.set(null), DURACION_AVISO_MS);
+        }
+      } else if (fase !== 'Control') {
+        clearTimeout(this.temporizadorControl);
+        this.avisoControl.set(null);
+      }
+      this.faseAnterior = fase;
+    });
+    this.destruccion.onDestroy(() => {
+      clearTimeout(this.temporizadorAviso);
+      clearTimeout(this.temporizadorControl);
+    });
   }
 
   ngOnInit(): void {
