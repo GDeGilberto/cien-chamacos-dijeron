@@ -127,6 +127,7 @@ test.describe('E2E-NAV-23 Pantalla de preguntas (D-40)', () => {
     expect(csvDelServidor(juego)).not.toContain('P13,');
 
     // Exportar baja el CSV con el encabezado de siempre.
+    await page.getByRole('button', { name: 'Acciones', exact: true }).click();
     const [descarga] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exportar CSV' }).click()]);
     const exportado = readFileSync((await descarga.path())!, 'utf8').replace(/^﻿/, '');
     expect(exportado.startsWith('id,categoria,pregunta,respuesta1,puntos1,')).toBe(true);
@@ -170,6 +171,8 @@ test.describe('E2E-NAV-23 Pantalla de preguntas (D-40)', () => {
       'N3,Importada,"Con coma, y comillas ""dobles""",A,30,B,20,C,10',
     ].join('\n');
 
+    await page.getByRole('button', { name: 'Acciones', exact: true }).click();
+
     await page.getByRole('button', { name: 'Importar CSV' }).click();
     await page.locator('#imp-archivo').setInputFiles({ name: 'nuevas.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf8') });
 
@@ -191,6 +194,7 @@ test.describe('E2E-NAV-23 Pantalla de preguntas (D-40)', () => {
     expect(respaldos(juego)).toHaveLength(1);
 
     // Reemplazar todo con solo 2 válidas: se permite, pero avisa del mínimo (D-14).
+    await page.getByRole('button', { name: 'Acciones', exact: true }).click();
     await page.getByRole('button', { name: 'Importar CSV' }).click();
     await page.locator('#imp-archivo').setInputFiles({ name: 'nuevas.csv', mimeType: 'text/csv', buffer: Buffer.from(csv, 'utf8') });
     await page.getByText('Reemplazar todo').click();

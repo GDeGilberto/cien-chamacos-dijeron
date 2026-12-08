@@ -152,6 +152,8 @@ export interface AudioVista {
   volumen: number;
   silenciado: boolean;
   musica: boolean;
+  /** Efectos de sonido (aciertos, X, aplausos); el silencio general los apaga junto con la música. */
+  efectos: boolean;
 }
 
 export interface VistaTablero {
@@ -247,7 +249,7 @@ export interface PayloadsComando {
   RevelarRestantes: Record<string, never>;
   AjustarMarcador: { equipo: Equipo; puntos: number; motivo: string };
   /** Sonido del tablero desde el celular del staff (D-41). No pasa por el motor ni se guarda en el log; no lleva turnoId. */
-  AjustarAudio: { volumen: number; silenciado: boolean; musica: boolean };
+  AjustarAudio: { volumen: number; silenciado: boolean; musica: boolean; efectos: boolean };
   Pausar: Record<string, never>;
   Reanudar: Record<string, never>;
   Deshacer: Record<string, never>;

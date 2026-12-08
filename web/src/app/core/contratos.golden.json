@@ -75,7 +75,8 @@
       "audio": {
         "volumen": 40,
         "silenciado": false,
-        "musica": true
+        "musica": true,
+        "efectos": false
       }
     },
     "staff": {
@@ -165,7 +166,8 @@
       "audio": {
         "volumen": 40,
         "silenciado": false,
-        "musica": true
+        "musica": true,
+        "efectos": false
       },
       "preguntaEnTablero": true
     },
@@ -425,7 +427,8 @@
       "payload": {
         "volumen": 40,
         "silenciado": false,
-        "musica": true
+        "musica": true,
+        "efectos": false
       }
     },
     {

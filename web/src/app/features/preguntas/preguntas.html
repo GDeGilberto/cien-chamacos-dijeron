@@ -45,10 +45,23 @@
 
         <div class="acciones">
           <app-boton-staff tipo="siguiente" (pulsar)="abrirEditor(null)">{{ t.agregar }}</app-boton-staff>
-          <app-boton-staff tipo="secundario" (pulsar)="abrirImportar()">{{ t.importar }}</app-boton-staff>
-          <app-boton-staff tipo="secundario" [esperando]="exportando()" (pulsar)="exportar()">{{ t.exportar }}</app-boton-staff>
+          <app-boton-staff tipo="secundario" (pulsar)="menuAcciones.set(true)">
+            <span class="acciones-boton">
+              {{ t.acciones }}
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            </span>
+          </app-boton-staff>
           <app-boton-staff tipo="secundario" [deshabilitado]="total() < 2 || guardandoOrden() || hayFiltro()" (pulsar)="confirmandoRevolver.set(true)">{{ t.revolver }}</app-boton-staff>
         </div>
+
+        @if (menuAcciones()) {
+          <app-acciones-preguntas
+            (importar)="importarDesdeAcciones()"
+            (exportar)="exportarDesdeAcciones()"
+            (plantilla)="descargarPlantilla()"
+            (cerrar)="menuAcciones.set(false)"
+          />
+        }
 
         @if (confirmandoRevolver()) {
           <div class="confirmar" role="group" aria-labelledby="revolver-titulo" data-testid="confirmar-revolver">
@@ -81,7 +94,7 @@
 
         @if (total() > 1) {
           <p id="ayuda-orden" class="c-nota ayuda-orden" [class.sin-filtro]="!hayFiltro()" role="status" data-testid="ayuda-orden">
-            {{ hayFiltro() ? t.quitaElFiltro : t.ordenAyuda }}
+            {{ ayudaOrden() }}
           </p>
         }
         <p class="solo-lectores" aria-live="polite" data-testid="anuncio">{{ anuncio() }}</p>
@@ -99,7 +112,6 @@
                   class="asa"
                   [attr.data-asa]="p.id"
                   [disabled]="!puedeOrdenar()"
-                  [attr.title]="hayFiltro() ? t.quitaElFiltro : null"
                   [attr.aria-label]="t.asa(p.pregunta, posiciones().get(p.id) ?? 0)"
                   aria-describedby="ayuda-orden"
                   (pointerdown)="alPresionarAsa($event, p.id)"

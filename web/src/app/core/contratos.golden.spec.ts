@@ -63,7 +63,7 @@ void RECHAZOS;
 
 /** Campos del payload de cada comando (opcionales incluidos). */
 const PAYLOADS = {
-  EmpezarPartida: [], SiguienteRonda: [], TerminarPartida: [], CambiarModoManual: ['activo'], AlternarPreguntaEnTablero: [], AjustarAudio: ['volumen', 'silenciado', 'musica'], MarcarPrimero: ['equipo'],
+  EmpezarPartida: [], SiguienteRonda: [], TerminarPartida: [], CambiarModoManual: ['activo'], AlternarPreguntaEnTablero: [], AjustarAudio: ['volumen', 'silenciado', 'musica', 'efectos'], MarcarPrimero: ['equipo'],
   OtraVez: [], ResponderCara: ['numero'], RepetidaCara: [], AsignarControl: ['equipo'], ElegirPregunta: ['preguntaId'],
   LanzarMoneda: [], YaRepeti: [], Revelar: ['numero'], MarcarX: [], MarcarRepetida: [], DarMasTiempo: [],
   ResponderRobo: ['numero'], RepetidaRobo: [], ConfirmarReparto: ['equipo'], RevelarRestante: ['numero'], RevelarRestantes: [],

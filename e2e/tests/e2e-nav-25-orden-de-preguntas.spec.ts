@@ -60,6 +60,7 @@ test.describe('E2E-NAV-25 Orden de las preguntas (D-42, D-43)', () => {
     expect(await idsEnPantalla(page)).toEqual(idsDelCsv(juego));
 
     // El CSV exportado trae el mismo orden y el mismo contenido.
+    await page.getByRole('button', { name: 'Acciones', exact: true }).click();
     const [descarga] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Exportar CSV' }).click()]);
     const exportado = readFileSync((await descarga.path())!, 'utf8').replace(/^﻿/, '').split('\n').slice(1).filter((l) => l.trim());
     expect(exportado.map((l) => l.split(',')[0])).toEqual(idsDelCsv(juego));
@@ -70,7 +71,7 @@ test.describe('E2E-NAV-25 Orden de las preguntas (D-42, D-43)', () => {
     await expect(page.locator('.item').first()).toHaveAttribute('data-id', 'P03');
   });
 
-  test('E2E_NAV_25_arrastrar_el_asa_con_el_mouse_ordena_y_con_filtro_no_se_puede', async ({ juego }) => {
+  test('E2E_NAV_25_arrastrar_el_asa_con_el_mouse_ordena_y_con_filtro_ordena_dentro_de_lo_visible', async ({ juego }) => {
     // Pantalla alta: las filas quedan a la vista (cerca del borde, arrastrar desplaza la página).
     const page = await abrirPreguntas(juego, { width: 390, height: 1800 });
     const asa = page.locator('[data-asa="P01"]');
@@ -83,11 +84,20 @@ test.describe('E2E-NAV-25 Orden de las preguntas (D-42, D-43)', () => {
     await page.mouse.up();
     await expect.poll(() => idsDelCsv(juego).slice(0, 3)).toEqual(['P02', 'P03', 'P01']);
 
-    // Con un filtro activo el arrastre se deshabilita y avisa.
+    // Con un filtro se ordena dentro de lo visible: las demás preguntas conservan su lugar y REVOLVER sigue apagado.
     await page.locator('.chip[data-categoria="Navidad"]').click();
-    await expect(page.getByTestId('ayuda-orden')).toHaveText('Quita el filtro para ordenar');
+    await expect(page.getByTestId('ayuda-orden')).toHaveText('Arrastra el asa para ordenar dentro de Navidad. Las preguntas de otras categorías no se mueven.');
     await expect(page.getByRole('button', { name: 'REVOLVER', exact: true })).toBeDisabled();
-    await expect(page.locator('[data-asa="P03"]')).toBeDisabled();
+    const visibles = await page.locator('.item').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset['id']!));
+    expect(visibles.length).toBeGreaterThan(1);
+    const [primera, segunda] = visibles;
+    const asaPrimera = page.locator(`[data-asa="${primera}"]`);
+    await expect(asaPrimera).toBeEnabled();
+    const antes = idsDelCsv(juego);
+    const esperado = antes.map((id) => (id === primera ? segunda : id === segunda ? primera : id));
+    await asaPrimera.focus();
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(() => idsDelCsv(juego)).toEqual(esperado);
     await page.locator('.chip[data-categoria=""]').click();
     await expect(page.locator('[data-asa="P03"]')).toBeEnabled();
   });

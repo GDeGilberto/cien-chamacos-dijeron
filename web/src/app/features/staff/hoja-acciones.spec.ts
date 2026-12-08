@@ -60,7 +60,38 @@ describe('Hoja de más acciones (P-STF-20/21)', () => {
         f.detectChanges();
         expect(silencio.getAttribute('aria-checked')).toBe('true');
       });
-      expect(sim.estadoActual!.audio).toEqual({ volumen: 70, silenciado: true, musica: true });
+      expect(sim.estadoActual!.audio).toEqual({ volumen: 70, silenciado: true, musica: true, efectos: true });
+    } finally {
+      sim.cerrar();
+    }
+  });
+
+  it('el silencio general deshabilita música, efectos y volumen; sin silencio los controla por separado', async () => {
+    const { f, sim, hoja } = await abrirHoja(ESCENAS['ronda']);
+    try {
+      const interruptor = (texto: string) => [...hoja()!.querySelectorAll('[role="switch"]')].find((b) => b.textContent?.includes(texto)) as HTMLButtonElement;
+      const volumen = () => hoja()!.querySelector<HTMLInputElement>('#sonido-volumen')!;
+      expect(interruptor(t.sonidoMusica).disabled).toBe(false);
+      expect(interruptor(t.sonidoEfectos).disabled).toBe(false);
+      expect(volumen().disabled).toBe(false);
+
+      interruptor(t.sonidoEfectos).click(); // los efectos se apagan solos, la música sigue
+      await vi.waitFor(() => {
+        f.detectChanges();
+        expect(interruptor(t.sonidoEfectos).getAttribute('aria-checked')).toBe('false');
+      });
+      expect(sim.estadoActual!.audio).toEqual({ volumen: 70, silenciado: false, musica: true, efectos: false });
+
+      interruptor(t.sonidoSilencio).click();
+      await vi.waitFor(() => {
+        f.detectChanges();
+        expect(interruptor(t.sonidoMusica).disabled).toBe(true);
+      });
+      expect(interruptor(t.sonidoEfectos).disabled).toBe(true);
+      expect(volumen().disabled).toBe(true);
+      // Lo que estaba prendido o apagado se conserva para cuando se quite el silencio.
+      expect(interruptor(t.sonidoMusica).getAttribute('aria-checked')).toBe('true');
+      expect(interruptor(t.sonidoEfectos).getAttribute('aria-checked')).toBe('false');
     } finally {
       sim.cerrar();
     }

@@ -14,16 +14,17 @@ function vista(audio: VistaTablero['audio']): VistaTablero {
 describe('ServicioSonido: lo que fija el staff (D-41)', () => {
   it('aplica el audio del staff una vez por cambio y deja mover el volumen a mano entre cambios', () => {
     const s = TestBed.inject(ServicioSonido);
-    s.alVer(vista({ volumen: 30, silenciado: true, musica: false }));
+    s.alVer(vista({ volumen: 30, silenciado: true, musica: false, efectos: false }));
     expect(s.volumen()).toBeCloseTo(0.3);
     expect(s.silenciado()).toBe(true);
     expect(s.musica()).toBe(false);
+    expect(s.efectos()).toBe(false);
 
     s.ajustarVolumen(0.9); // a mano en el tablero
-    s.alVer(vista({ volumen: 30, silenciado: true, musica: false })); // misma orden del staff: no la repite
+    s.alVer(vista({ volumen: 30, silenciado: true, musica: false, efectos: false })); // misma orden del staff: no la repite
     expect(s.volumen()).toBeCloseTo(0.9);
 
-    s.alVer(vista({ volumen: 50, silenciado: false, musica: true })); // otra orden: sí manda
+    s.alVer(vista({ volumen: 50, silenciado: false, musica: true, efectos: true })); // otra orden: sí manda
     expect(s.volumen()).toBeCloseTo(0.5);
     expect(s.silenciado()).toBe(false);
   });

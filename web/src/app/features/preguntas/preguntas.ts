@@ -6,15 +6,17 @@ import { CambioPregunta, coincide, ListaPreguntas, PreguntaGuardada, ResultadoIm
 import { TEXTOS } from '../../core/textos';
 import { BotonStaff } from '../../shared/ui/boton-staff';
 import { Toast } from '../../shared/ui/toast';
+import { AccionesPreguntas } from './acciones-preguntas';
 import { EditorPregunta } from './editor-pregunta';
 import { ImportarPreguntas } from './importar-preguntas';
+import { PLANTILLA_CSV } from './plantilla-csv';
 
 type Vista = { tipo: 'lista' } | { tipo: 'editor'; pregunta: PreguntaGuardada | null } | { tipo: 'importar' };
 
 /** `/staff/preguntas` (D-40): ver, agregar, editar, eliminar, importar y exportar las preguntas del juego. Solo staff. */
 @Component({
   selector: 'app-preguntas',
-  imports: [FormsModule, RouterLink, BotonStaff, Toast, EditorPregunta, ImportarPreguntas],
+  imports: [FormsModule, RouterLink, BotonStaff, Toast, EditorPregunta, ImportarPreguntas, AccionesPreguntas],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { 'data-theme': 'staff' },
   templateUrl: './preguntas.html',
@@ -37,6 +39,8 @@ export class PantallaPreguntas implements OnInit, OnDestroy {
   /** Resultado de la última acción (guardar, eliminar, importar, exportar). */
   protected readonly aviso = signal<{ texto: string; error: boolean } | null>(null);
   protected readonly exportando = signal(false);
+  /** Hoja de Acciones abierta (P-STF-53): importar, exportar y descargar plantilla. */
+  protected readonly menuAcciones = signal(false);
   /** Hay un cambio de orden viajando al servidor (D-42): mientras tanto no se ordena. */
   protected readonly guardandoOrden = signal(false);
   protected readonly confirmandoRevolver = signal(false);
@@ -60,8 +64,14 @@ export class PantallaPreguntas implements OnInit, OnDestroy {
     return this.preguntas().filter((p) => (!cats.length || cats.includes(p.categoria)) && coincide(p, this.busqueda()));
   });
   protected readonly hayFiltro = computed(() => !!this.busqueda().trim() || this.categoriasFiltro().length > 0);
-  /** Solo se ordena la lista completa: con un filtro los lugares no son contiguos (D-42). */
-  protected readonly puedeOrdenar = computed(() => !this.hayFiltro() && this.total() > 1 && !this.guardandoOrden() && !this.revolviendo());
+  /** Se ordena lo que se ve: con un filtro, las preguntas visibles se reacomodan entre los lugares que ya ocupaban (D-42). */
+  protected readonly puedeOrdenar = computed(() => this.visibles().length > 1 && !this.guardandoOrden() && !this.revolviendo());
+  /** Texto de ayuda sobre el orden: dentro de la categoría elegida o de lo que muestra el filtro. */
+  protected readonly ayudaOrden = computed(() => {
+    if (!this.hayFiltro()) return this.t.ordenAyuda;
+    const cats = this.categoriasFiltro();
+    return cats.length === 1 && !this.busqueda().trim() ? this.t.ordenaEnCategoria(cats[0]) : this.t.ordenaEnFiltro;
+  });
   /** Posición real de cada pregunta en el banco (la que verá el juego), aunque la lista esté filtrada. */
   protected readonly posiciones = computed(() => new Map(this.preguntas().map((p, i) => [p.id, i + 1])));
 
@@ -125,18 +135,37 @@ export class PantallaPreguntas implements OnInit, OnDestroy {
     await this.cargar();
   }
 
+  /** Baja un CSV al equipo. El BOM hace que Excel abra bien los acentos; el lector del servidor lo ignora al importar. */
+  private descargar(csv: string, nombre: string) {
+    const url = URL.createObjectURL(new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' }));
+    const enlace = document.createElement('a');
+    enlace.href = url;
+    enlace.download = nombre;
+    enlace.click();
+    URL.revokeObjectURL(url);
+  }
+
+  protected descargarPlantilla() {
+    this.menuAcciones.set(false);
+    this.descargar(PLANTILLA_CSV, 'plantilla-preguntas.csv');
+    this.aviso.set({ texto: this.t.plantillaLista, error: false });
+  }
+
+  protected importarDesdeAcciones() {
+    this.menuAcciones.set(false);
+    this.abrirImportar();
+  }
+
+  protected async exportarDesdeAcciones() {
+    this.menuAcciones.set(false);
+    await this.exportar();
+  }
+
   protected async exportar() {
     if (this.exportando()) return;
     this.exportando.set(true);
     try {
-      const csv = await this.api.exportarPreguntas();
-      // El BOM hace que Excel abra bien los acentos; el lector del servidor lo ignora al importar.
-      const url = URL.createObjectURL(new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' }));
-      const enlace = document.createElement('a');
-      enlace.href = url;
-      enlace.download = 'preguntas.csv';
-      enlace.click();
-      URL.revokeObjectURL(url);
+      this.descargar(await this.api.exportarPreguntas(), 'preguntas.csv');
       this.aviso.set({ texto: this.t.exportada, error: false });
     } catch (e) {
       if (this.esDeSesion(e)) return this.sesionVencida();
@@ -151,12 +180,12 @@ export class PantallaPreguntas implements OnInit, OnDestroy {
   /** Mueve una pregunta `delta` lugares (teclado sobre el asa). */
   protected async mover(id: string, delta: number) {
     if (!this.puedeOrdenar()) return;
-    const actual = this.preguntas();
-    const de = actual.findIndex((p) => p.id === id);
-    const a = Math.min(actual.length - 1, Math.max(0, de + delta));
+    const vistas = this.visibles();
+    const de = vistas.findIndex((p) => p.id === id);
+    const a = Math.min(vistas.length - 1, Math.max(0, de + delta));
     if (de < 0 || de === a) return;
     const anterior = this.lista()!;
-    this.ponerOrden(moverElemento(actual, de, a));
+    this.ponerOrden(reacomodar(this.preguntas(), moverElemento(vistas, de, a)));
     await this.guardarOrden(anterior, id, 'teclado');
   }
 
@@ -189,9 +218,10 @@ export class PantallaPreguntas implements OnInit, OnDestroy {
         break;
       }
     }
-    const de = this.preguntas().findIndex((p) => p.id === a.id);
+    const vistas = this.visibles();
+    const de = vistas.findIndex((p) => p.id === a.id);
     if (destino === de || destino < 0) return;
-    this.ponerOrden(moverElemento(this.preguntas(), de, destino));
+    this.ponerOrden(reacomodar(this.preguntas(), moverElemento(vistas, de, destino)));
     this.cdr.detectChanges(); // el DOM ya tiene que estar en su lugar para el siguiente movimiento
   }
 
@@ -312,6 +342,20 @@ export class PantallaPreguntas implements OnInit, OnDestroy {
     const estado = (e as { estado?: number } | null)?.estado;
     return estado === 401 || estado === 403;
   }
+}
+
+/**
+ * Con un filtro solo se ven algunas preguntas: `nuevoOrden` es ese subconjunto ya reordenado y se coloca en los
+ * mismos lugares que ocupaba en el banco. Las preguntas que no se ven no cambian de posición.
+ */
+function reacomodar(todas: readonly PreguntaGuardada[], nuevoOrden: readonly PreguntaGuardada[]): PreguntaGuardada[] {
+  const ids = new Set(nuevoOrden.map((p) => p.id));
+  const copia = [...todas];
+  let i = 0;
+  todas.forEach((p, lugar) => {
+    if (ids.has(p.id)) copia[lugar] = nuevoOrden[i++];
+  });
+  return copia;
 }
 
 function moverElemento<T>(lista: readonly T[], de: number, a: number): T[] {

@@ -6,6 +6,7 @@ import { ApiSimulada } from '../../core/simulador/api-simulada';
 import { SimuladorJuego } from '../../core/simulador/simulador';
 import { TEXTOS } from '../../core/textos';
 import { MANTENER_MS } from '../../shared/ui/boton-mantener';
+import { PLANTILLA_CSV, ENCABEZADO_CSV } from './plantilla-csv';
 import { PantallaPreguntas } from './preguntas';
 
 const t = TEXTOS.preguntas;
@@ -166,6 +167,50 @@ describe('PantallaPreguntas (D-40)', () => {
     expect(el.textContent).toContain(t.guardada('P4'));
   });
 
+  describe('Acciones (P-STF-53)', () => {
+    it('agrupa importar, exportar y descargar plantilla en una hoja', async () => {
+      const { el, tocar, estable } = await montar();
+      expect(el.querySelector('app-acciones-preguntas')).toBeNull();
+      expect([...el.querySelectorAll('button')].some((b) => b.textContent?.trim() === t.importar)).toBe(false); // ya no está suelto
+      await tocar(t.acciones);
+      const hoja = el.querySelector('app-acciones-preguntas')!;
+      expect(hoja.textContent).toContain(t.importar);
+      expect(hoja.textContent).toContain(t.exportar);
+      expect(hoja.textContent).toContain(t.plantilla);
+      hoja.querySelector<HTMLButtonElement>('[data-accion="importar"]')!.click();
+      await estable();
+      expect(el.querySelector('app-acciones-preguntas')).toBeNull();
+      expect(el.querySelector('app-importar-preguntas')).not.toBeNull();
+    });
+
+    it('descargar plantilla baja el CSV de ejemplo y avisa cómo usarlo', async () => {
+      const { el, tocar, estable } = await montar();
+      const crear = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:plantilla');
+      vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+      const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+      try {
+        await tocar(t.acciones);
+        el.querySelector<HTMLButtonElement>('[data-accion="plantilla"]')!.click();
+        await estable();
+        expect(clic).toHaveBeenCalledOnce();
+        const blob = crear.mock.calls[0][0] as Blob;
+        expect(await blob.text()).toContain(PLANTILLA_CSV);
+        expect(el.textContent).toContain(t.plantillaLista);
+        expect(el.querySelector('app-acciones-preguntas')).toBeNull();
+      } finally {
+        vi.restoreAllMocks();
+      }
+    });
+
+    it('la plantilla tiene el encabezado del servidor y se importa sin errores', async () => {
+      const api = new ApiSimulada(new SimuladorJuego());
+      expect((await api.exportarPreguntas()).split(/\r?\n/)[0]).toBe(ENCABEZADO_CSV);
+      const previa = await api.importarPreguntas(PLANTILLA_CSV, 'combinar', false);
+      expect(previa.validas).toBe(2);
+      expect(previa.invalidas).toBe(0);
+    });
+  });
+
   describe('eliminar', () => {
     beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
     afterEach(() => vi.useRealTimers());
@@ -259,13 +304,37 @@ describe('PantallaPreguntas (D-40)', () => {
       el.remove();
     });
 
-    it('con un filtro no se puede ordenar y avisa "Quita el filtro para ordenar"', async () => {
-      const { el, chip } = await montar();
-      await chip('NAVIDAD');
-      expect(el.querySelector('[data-testid="ayuda-orden"]')!.textContent).toContain('Quita el filtro para ordenar');
-      expect([...el.querySelectorAll<HTMLButtonElement>('.asa')].every((b) => b.disabled)).toBe(true);
-      await chip('');
+    it('con un filtro se ordena dentro de lo visible y las demás conservan su lugar', async () => {
+      const { el, chip, estable, items } = await montar();
+      expect(items()).toEqual(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8']);
+      await chip('NAVIDAD'); // P2, P7 y P8
+      expect(el.querySelector('[data-testid="ayuda-orden"]')!.textContent).toContain(t.ordenaEnCategoria('NAVIDAD'));
       expect([...el.querySelectorAll<HTMLButtonElement>('.asa')].every((b) => !b.disabled)).toBe(true);
+
+      await teclear(el, 'P2', 'ArrowDown', estable); // P2 pasa debajo de P7
+      await vi.waitFor(() => expect(items()).toEqual(['P7', 'P2', 'P8']));
+      await chip('');
+      expect(items()).toEqual(['P1', 'P7', 'P3', 'P4', 'P5', 'P6', 'P2', 'P8']); // solo cambiaron los lugares de P2 y P7
+
+      await chip('NAVIDAD');
+      await teclear(el, 'P8', 'ArrowUp', estable);
+      await teclear(el, 'P8', 'ArrowUp', estable);
+      await chip('');
+      expect(items()).toEqual(['P1', 'P8', 'P3', 'P4', 'P5', 'P6', 'P7', 'P2']);
+    });
+
+    it('con una búsqueda también se ordena solo lo que coincide y la ayuda no nombra una categoría', async () => {
+      const { el, escribir, items } = await montar();
+      await escribir('#buscar', 'navidad');
+      expect(el.querySelector('[data-testid="ayuda-orden"]')!.textContent).toContain(t.ordenaEnFiltro);
+      expect(items().length).toBeGreaterThan(1);
+      expect([...el.querySelectorAll<HTMLButtonElement>('.asa')].every((b) => !b.disabled)).toBe(true);
+    });
+
+    it('un filtro con una sola pregunta no ofrece ordenar', async () => {
+      const { el, escribir } = await montar();
+      await escribir('#buscar', 'pinata');
+      expect([...el.querySelectorAll<HTMLButtonElement>('.asa')].every((b) => b.disabled)).toBe(true);
     });
 
     it('si el servidor rechaza el orden vuelve a como estaba y lo dice', async () => {
@@ -342,7 +411,7 @@ describe('PantallaPreguntas (D-40)', () => {
       expect(boton(t.revolver).disabled).toBe(false);
       await chip('NAVIDAD');
       expect(boton(t.revolver).disabled).toBe(true);
-      expect(el.querySelector('[data-testid="ayuda-orden"]')!.textContent).toContain('Quita el filtro para ordenar');
+      expect(el.querySelector('[data-testid="ayuda-orden"]')!.textContent).toContain(t.ordenaEnCategoria('NAVIDAD'));
     });
 
     it('el toast se cierra con su botón y se descarta solo', async () => {
