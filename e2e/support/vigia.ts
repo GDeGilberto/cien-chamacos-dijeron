@@ -24,6 +24,8 @@ export interface Comun {
   modoManual: boolean;
   preguntaDesempate: number | null;
   ahoraEpochMs: number;
+  /** R-CAC-13: muerte súbita de la ronda; null en cualquier otro momento. */
+  muerteSubita: { habla: 'A' | 'B'; ciclo: number; deCiclos: number | null } | null;
   intentos: { equipo: string; jugador: string; noEsta: boolean; numero: number | null; texto: string | null; puntos: number | null }[];
 }
 export interface Vista {

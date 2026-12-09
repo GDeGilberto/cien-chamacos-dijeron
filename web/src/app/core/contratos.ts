@@ -22,7 +22,7 @@ export type Fase =
   | 'Terminada'
   | 'Abandonada';
 
-export type PasoCara = 'EsperandoBoton' | 'RespondePrimero' | 'RespondeRival' | 'EligeControl' | 'Sorteo';
+export type PasoCara = 'EsperandoBoton' | 'RespondePrimero' | 'RespondeRival' | 'MuerteSubita' | 'Sorteo';
 
 export type PasoControl = 'EsperaYaRepeti' | 'Respondiendo';
 
@@ -121,7 +121,7 @@ export interface VistaComun {
   ganador: Equipo | null;
   primeroEnCara: Equipo | null;
   turnoId: number;
-  /** Ciclo del cara a cara (1 a 3, R-CAC-09); null fuera del cara a cara y del desempate. */
+  /** Ciclo del cara a cara del desempate (1 a 3, R-DES-03); en la ronda siempre 1: ya no hay ciclos (D-46). null fuera del cara a cara. */
   ciclo: number | null;
   modoManual: boolean;
   /** Pregunta del desempate (1 o 2, R-DES-03); null fuera del desempate. */
@@ -130,6 +130,19 @@ export interface VistaComun {
   ahoraEpochMs: number;
   /** Intentos del cara a cara / desempate en la pregunta actual, en orden. */
   intentos: IntentoVista[];
+  /** Muerte súbita de la ronda (R-CAC-13, D-46); null en cualquier otro momento. */
+  muerteSubita: MuerteSubitaVista | null;
+}
+
+/**
+ * Si fallan los dos en el cara a cara de la ronda, alternan una respuesta cada uno hasta que alguien acierte.
+ * `habla` es el equipo al que le toca; `ciclo` cuenta las rondas de respuestas (una de cada equipo); `deCiclos` es el
+ * límite configurado antes de cambiar la pregunta (R-CAC-14), null si la partida nunca cambia de pregunta.
+ */
+export interface MuerteSubitaVista {
+  habla: Equipo;
+  ciclo: number;
+  deCiclos: number | null;
 }
 
 /**
@@ -297,6 +310,8 @@ export interface PartidaNueva {
   ordenAleatorio?: boolean;
   /** D-44: la partida nace sin relojes. Sin el campo el servidor usa true; con false nace con relojes. */
   modoManual?: boolean;
+  /** R-CAC-14, D-47: ciclos de muerte súbita (1 a 10) antes de cambiar la pregunta por un reemplazo. Sin el campo: nunca. */
+  ciclosMuerteSubita?: number;
 }
 
 export interface PartidaCreada {

@@ -9,6 +9,7 @@ import {
   Fase,
   FalloVista,
   IntentoVista,
+  MuerteSubitaVista,
   PayloadsComando,
   PreguntaLibreVista,
   PreguntaVista,
@@ -29,7 +30,7 @@ import {
 const COMUN = {
   partidaId: true, fase: true, ronda: true, a: true, b: true, banco: true, xs: true, reloj: true, pausa: true,
   ganador: true, primeroEnCara: true, turnoId: true, ciclo: true, modoManual: true, preguntaDesempate: true,
-  ahoraEpochMs: true, intentos: true,
+  ahoraEpochMs: true, intentos: true, muerteSubita: true,
 } satisfies Record<keyof VistaComun, true>;
 const EQUIPO = { nombre: true, puntos: true, enControl: true, jugadorEnTurno: true } satisfies Record<keyof EquipoVista, true>;
 const RELOJ = { tipo: true, venceEpochMs: true, restanteMs: true, masTiempoUsado: true } satisfies Record<keyof RelojVista, true>;
@@ -37,6 +38,7 @@ const RONDA = { numero: true, total: true, multiplicador: true } satisfies Recor
 const PREGUNTA = { categoria: true, texto: true } satisfies Record<keyof PreguntaVista, true>;
 const CASILLA = { numero: true, revelada: true, texto: true, puntos: true } satisfies Record<keyof CasillaVista, true>;
 const INTENTO = { equipo: true, jugador: true, noEsta: true, numero: true, texto: true, puntos: true } satisfies Record<keyof IntentoVista, true>;
+const MUERTE_SUBITA = { habla: true, ciclo: true, deCiclos: true } satisfies Record<keyof MuerteSubitaVista, true>;
 const LIBRE = { id: true, categoria: true, texto: true } satisfies Record<keyof PreguntaLibreVista, true>;
 const FALLO = { id: true, tipo: true, equipo: true } satisfies Record<keyof FalloVista, true>;
 const TABLERO = { comun: true, pregunta: true, casillas: true, aviso: true, fallo: true, audio: true } satisfies Record<keyof VistaTablero, true>;
@@ -80,6 +82,8 @@ function revisarComun(c: (typeof golden.vistas.tablero)['comun']) {
   expect(claves(c.b)).toEqual(de(EQUIPO));
   expect(claves(c.reloj)).toEqual(de(RELOJ));
   expect(claves(c.ronda)).toEqual(de(RONDA));
+  expect(claves(c.muerteSubita)).toEqual(de(MUERTE_SUBITA));
+  expect(enUnion(c.muerteSubita.habla, EQUIPOS)).toBe(true);
   for (const i of c.intentos) {
     expect(claves(i)).toEqual(de(INTENTO));
     expect(enUnion(i.equipo, EQUIPOS)).toBe(true);

@@ -62,7 +62,7 @@ public sealed partial class Motor
         ParejaRotada => e with { SiguienteCara = Avanzar(Avanzar(e.SiguienteCara, Equipo.A), Equipo.B) },
         CicloFallido => Cara(e, c => new CaraACaraEstado(PasoCara.EsperandoBoton, null, [], c.Ciclo + 1)),
         TopeAlcanzado => e with { Topes = e.Topes + 1 },
-        EleccionDeControlPedida => Cara(e, c => c with { Paso = PasoCara.EligeControl, Primero = null, Intentos = [] }),
+        MuerteSubitaIniciada => Cara(e, c => c with { Paso = PasoCara.MuerteSubita }),
         SorteoPedido => Cara(e, c => c with { Paso = PasoCara.Sorteo, Primero = null, Intentos = [] }),
         ControlGanado x => ControlPara(e, x.Equipo),
         RepetidaAnotada => e, // el aviso lo limpia el RelojIniciado que sigue; en el robo se conserva (R-ROB-03)
@@ -187,7 +187,7 @@ public sealed partial class Motor
         return Cara(conRespuesta, c => c with
         {
             Intentos = c.Intentos.Add(new IntentoCara(x.Equipo, x.Jugador, x.Numero)),
-            Paso = PasoCara.RespondeRival,
+            Paso = c.Paso == PasoCara.MuerteSubita ? PasoCara.MuerteSubita : PasoCara.RespondeRival,
         });
     }
 

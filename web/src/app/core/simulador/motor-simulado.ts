@@ -61,6 +61,8 @@ export interface EstadoSim {
   empezada: boolean;
   pregunta: number | null;
   reemplazosUsados: number;
+  /** R-CAC-14: ciclos de muerte súbita antes de cambiar la pregunta; null = nunca (por defecto). */
+  ciclosMuerteSubita: number | null;
   desempatePregunta: number;
   reveladas: number[];
   /** Restantes que el staff ya mostró en el tablero (FinRonda); valen 0 y no están en `reveladas` (R-BAN-03, D-38). */
@@ -151,6 +153,7 @@ export function crearEstado(partidaId: string, nueva: PartidaNueva, preguntas = 
     empezada: false,
     pregunta: null,
     reemplazosUsados: 0,
+    ciclosMuerteSubita: nueva.ciclosMuerteSubita ?? null,
     desempatePregunta: 0,
     reveladas: [],
     valeCero: [],
@@ -193,15 +196,16 @@ function jugador(e: EstadoSim, equipo: Equipo, indice: number): string | null {
   return lista.length ? lista[indice % lista.length] : null;
 }
 
-/** Quién está respondiendo en el cara a cara ahora (primero o rival). */
+/** Quién está respondiendo en el cara a cara ahora (primero o rival; en la muerte súbita, alternan desde el primero). */
 function respondeEnCara(e: EstadoSim): Equipo | null {
   if (!e.cara?.primero) return null;
+  if (e.cara.paso === 'MuerteSubita') return e.intentos.length % 2 === 0 ? e.cara.primero : rival(e.cara.primero);
   return e.cara.paso === 'RespondeRival' ? rival(e.cara.primero) : e.cara.primero;
 }
 
 function jugadorEnTurno(e: EstadoSim, equipo: Equipo): string | null {
-  // Como el servidor (Proyector.JugadorVisible): mientras el staff elige el control o hay volado, nadie está al frente.
-  if (enCara(e) && (e.cara?.paso === 'EligeControl' || e.cara?.paso === 'Sorteo')) return null;
+  // Como el servidor (Proyector.JugadorVisible): con el volado nadie está al frente.
+  if (enCara(e) && e.cara?.paso === 'Sorteo') return null;
   if (enCara(e) || e.fase === 'Preparando') return jugador(e, equipo, e.filaCara[equipo]);
   if (e.fase === 'Control' && e.enControl === equipo) return jugador(e, equipo, e.turno[equipo]);
   if (e.fase === 'Robo' && e.enControl && rival(e.enControl) === equipo) return jugador(e, equipo, e.turno[equipo]);
@@ -301,9 +305,17 @@ function ganaDesempate(e: EstadoSim, equipo: Equipo) {
   e.reloj = null;
 }
 
-/** Fallaron los dos: siguiente pareja o tope de ciclos (R-CAC-08, R-CAC-09, R-DES-03). */
-function fallanLosDos(e: EstadoSim) {
+/**
+ * Fallaron los dos. En la ronda entra la muerte súbita con la misma pregunta (R-CAC-13, D-46); en el desempate siguen
+ * los ciclos, la 2.ª pregunta y el volado (R-DES-03).
+ */
+function fallanLosDos(e: EstadoSim, ahora: number) {
   const cara = e.cara!;
+  if (e.fase !== 'Desempate') {
+    e.cara = { ...cara, paso: 'MuerteSubita' };
+    e.reloj = nuevoReloj(e, 'CaraACara', ahora, R5);
+    return;
+  }
   e.filaCara.A += 1;
   e.filaCara.B += 1;
   e.reloj = null;
@@ -312,22 +324,28 @@ function fallanLosDos(e: EstadoSim) {
     e.intentos = [];
     return;
   }
-  if (e.fase === 'Desempate') {
-    if (e.desempatePregunta === 1) {
-      e.desempatePregunta = 2;
-      abrirCara(e, INDICE_DESEMPATE + 1);
-    } else {
-      e.cara = { ...cara, paso: 'Sorteo', primero: null };
-      e.intentos = [];
-    }
-    return;
+  if (e.desempatePregunta === 1) {
+    e.desempatePregunta = 2;
+    abrirCara(e, INDICE_DESEMPATE + 1);
+  } else {
+    e.cara = { ...cara, paso: 'Sorteo', primero: null };
+    e.intentos = [];
   }
-  if (cara.topes === 0 && e.reemplazosUsados < 2) {
+}
+
+/** R-CAC-14: tras los ciclos configurados sin acierto, la pareja rota y entra un reemplazo con botones nuevos (o PreguntasAgotadas). */
+function cambiarPreguntaDeMuerteSubita(e: EstadoSim) {
+  e.filaCara.A += 1;
+  e.filaCara.B += 1;
+  e.reloj = null;
+  if (e.reemplazosUsados < 2) {
     e.reemplazosUsados += 1;
-    abrirCara(e, INDICE_REEMPLAZO + e.reemplazosUsados - 1, 1, 1);
+    abrirCara(e, INDICE_REEMPLAZO + e.reemplazosUsados - 1);
     return;
   }
-  e.cara = { ...cara, paso: 'EligeControl', primero: null };
+  e.fase = 'PreguntasAgotadas';
+  e.pregunta = null;
+  e.cara = null;
   e.intentos = [];
 }
 
@@ -349,8 +367,8 @@ export function permitidos(e: EstadoSim): TipoComando[] {
       if (paso === 'EsperandoBoton') lista.push('MarcarPrimero', 'OtraVez');
       if (paso === 'RespondePrimero') lista.push('ResponderCara', 'OtraVez');
       if (paso === 'RespondeRival') lista.push('ResponderCara', 'RepetidaCara');
-      if ((paso === 'RespondePrimero' || paso === 'RespondeRival') && masTiempo) lista.push('DarMasTiempo');
-      if (paso === 'EligeControl') lista.push('AsignarControl');
+      if (paso === 'MuerteSubita') lista.push('ResponderCara'); // sin Otra vez ni Repetida: nada está revelado (R-CAC-13)
+      if ((paso === 'RespondePrimero' || paso === 'RespondeRival' || paso === 'MuerteSubita') && masTiempo) lista.push('DarMasTiempo');
       if (paso === 'Sorteo') lista.push('LanzarMoneda');
       break;
     }
@@ -512,6 +530,16 @@ function aplicar(e: EstadoSim, tipo: TipoComando, payload: PayloadsComando[TipoC
       e.intentos = [...e.intentos, { equipo: quien, jugador: jugadorEnTurno(e, quien) ?? nombre(quien), numero }];
       e.ultimaAccion = numero === null ? `${nombre(quien)}: no está` : `${nombre(quien)}: ${respuesta(e, numero)!.texto}`;
       if (numero === null) registrarFallo(e, 'CaraACara', quien);
+      if (cara.paso === 'MuerteSubita') {
+        // R-CAC-13: el primero en acertar se lleva el control; si falla, habla el otro equipo.
+        if (numero !== null) {
+          ganaControl(e, quien);
+          return null;
+        }
+        e.reloj = nuevoReloj(e, 'CaraACara', ahora, R5);
+        if (e.ciclosMuerteSubita !== null && e.intentos.length === 2 + 2 * e.ciclosMuerteSubita) cambiarPreguntaDeMuerteSubita(e);
+        return null;
+      }
       if (cara.paso === 'RespondePrimero') {
         if (numero === 1) {
           if (e.fase === 'Desempate') ganaDesempate(e, quien);
@@ -525,7 +553,7 @@ function aplicar(e: EstadoSim, tipo: TipoComando, payload: PayloadsComando[TipoC
       const primero = cara.primero!;
       const pPrimero = cara.puntosPrimero;
       if (pPrimero === null && puntos === null) {
-        fallanLosDos(e);
+        fallanLosDos(e, ahora);
         return null;
       }
       const ganador = (puntos ?? -1) > (pPrimero ?? -1) ? quien : primero;
@@ -773,6 +801,10 @@ export function vistaComun(e: EstadoSim, ahora = Date.now()): VistaComun {
     preguntaDesempate: e.fase === 'Desempate' ? e.desempatePregunta : null,
     ahoraEpochMs: ahora,
     intentos: enCara(e) ? intentosVista(e) : [],
+    muerteSubita:
+      e.fase === 'CaraACara' && e.cara?.paso === 'MuerteSubita'
+        ? { habla: respondeEnCara(e)!, ciclo: 1 + Math.floor((e.intentos.length - 2) / 2), deCiclos: e.ciclosMuerteSubita }
+        : null,
   };
 }
 
@@ -816,7 +848,7 @@ function preguntaVista(e: EstadoSim, paraTablero: boolean) {
 
 const PREFIJO_DESHACER = 'Se deshizo';
 
-/** Igual que `Proyector.AvisoTablero` del servidor. En EligeControl no hay aviso: el tablero lo deduce de la vista. */
+/** Igual que `Proyector.AvisoTablero` del servidor. */
 function avisoTablero(e: EstadoSim): string | null {
   if (e.anuncio) return e.anuncio.startsWith(PREFIJO_DESHACER) ? 'Se deshizo la última acción' : e.anuncio;
   if (e.pausa) return e.pausa === 'Sistema' ? 'Pausa: esperando al staff' : e.pausa === 'Recuperada' ? 'Pausa: en un momento seguimos' : 'Pausa';
@@ -902,10 +934,15 @@ function guionDe(e: EstadoSim): [string, string | null] {
           'Léela cuando los capitanes estén listos. Al ganar el botón, se muestra en el tablero.',
         ];
       if (cara.paso === 'Sorteo') return ['¡Seguimos empatados! Lo decide un volado.', 'El staff lanza la moneda.'];
-      if (cara.paso === 'EligeControl')
-        return ['¡Nadie le atinó! El staff decide quién se queda con el control.', null];
       const quien = respondeEnCara(e)!;
       const jugadorQ = jugadorEnTurno(e, quien) ?? n(quien);
+      if (cara.paso === 'MuerteSubita')
+        return [
+          e.intentos.length <= 2
+            ? `¡Muerte súbita! Nadie le atinó. El que acierte primero se queda con el control. ${n(quien)}: ${jugadorQ}, ¡sigues tú!`
+            : `No está. ${n(quien)}: ${jugadorQ}, ¡te toca!`,
+          'Repite la respuesta para que el staff la marque.',
+        ];
       if (cara.paso === 'RespondePrimero')
         return [`¡${n(quien)} ganaron el botón! ${jugadorQ}, ¿qué respondes?`, `Si no está la #1, contesta ${n(rival(quien))}.`];
       return [`${jugadorQ}, ¿puedes superarlo?`, 'Gana el control la respuesta de más puntos.'];

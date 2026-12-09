@@ -36,6 +36,9 @@ export class CrearPartida {
   protected readonly multiplicadores = signal<number[]>([...POR_DEFECTO]);
   /** D-43: la copia de preguntas de la partida se baraja al crearla. Activado por defecto. */
   protected readonly ordenAleatorio = signal(true);
+  /** R-CAC-14, D-47: apagado por defecto; la muerte súbita sigue con la misma pregunta hasta que alguien acierte. */
+  protected readonly cambiarPregunta = signal(false);
+  protected readonly ciclosMuerteSubita = signal(2);
   protected readonly enviando = signal(false);
   protected readonly error = signal<string | null>(null);
   /** El servidor pide solo el nombre de cada equipo; los integrantes son opcionales (sin ellos responde el equipo). */
@@ -46,6 +49,10 @@ export class CrearPartida {
       const n = Math.min(8, Math.max(1, m.length + delta));
       return n > m.length ? [...m, ...Array(n - m.length).fill(1)] : m.slice(0, n);
     });
+  }
+
+  protected cambiarCiclos(delta: number) {
+    this.ciclosMuerteSubita.update((n) => Math.min(10, Math.max(1, n + delta)));
   }
 
   protected rotarMultiplicador(i: number) {
@@ -61,6 +68,7 @@ export class CrearPartida {
       equipoB: { nombre: this.nombreB().trim(), integrantes: integrantesDe(this.integrantesB()) },
       multiplicadores: this.multiplicadores(),
       ordenAleatorio: this.ordenAleatorio(),
+      ...(this.cambiarPregunta() ? { ciclosMuerteSubita: this.ciclosMuerteSubita() } : {}),
     };
     this.enviando.set(true);
     this.error.set(null);

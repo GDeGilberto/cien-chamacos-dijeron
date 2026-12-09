@@ -14,7 +14,8 @@ Términos del juego y técnicos. Las reglas están en [03-reglas-del-juego.md](0
 | **Ganar el botón** | Ser el primero en el cara a cara. En Navidad es físico (golpe en la mesa, mano o timbre) y el staff lo marca |
 | **"Otra vez"** | El staff no vio quién fue primero o marcó mal: se repite el duelo con la misma pregunta (R-CAC-02, R-CAC-11) |
 | **Atajo** | Si el primero da la #1, gana el control sin que conteste el rival (R-CAC-04) |
-| **Ciclo** | Cada repetición del cara a cara cuando fallan los dos. Tope: 3 (R-CAC-08, R-CAC-09) |
+| **Ciclo** | Cada repetición del cara a cara del desempate cuando fallan los dos. Tope: 3 (R-DES-03). En la ronda ya no hay ciclos: fallar los dos lleva a la muerte súbita (R-CAC-13) |
+| **Muerte súbita** | Si fallan los dos en el cara a cara de la ronda, alternan una respuesta cada uno y el primero en acertar se lleva el control (R-CAC-13, D-46) |
 | **Pareja** | Los dos jugadores, uno por equipo, que juegan un ciclo del cara a cara |
 | **Pregunta de reemplazo** | La que entra al llegar al tope de ciclos. Se reservan 2 por partida |
 | **Control** | Derecho de un equipo a contestar por turnos en la ronda. El equipo con el control juega; no puede pasar |

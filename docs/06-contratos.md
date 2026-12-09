@@ -97,7 +97,7 @@ Todos los manda el **staff**, salvo `RelojVencido` (sistema). El presentador es 
 | `DarMasTiempo` | — | Aviso de tiempo del turno o del cara a cara, una vez (D-24) | R-CTL-05, R-CAC-03 |
 | `ResponderRobo` | `{ numero: number \| null }` | Robo | R-ROB-01, 04, 05 |
 | `RepetidaRobo` | — | Robo | R-ROB-03 |
-| `AsignarControl` | `{ equipo }` | CaraACara · EligeControl (o cualquiera en modo manual) | R-CAC-09, R-GEN-04 |
+| `AsignarControl` | `{ equipo }` | Solo en modo manual, con la ronda abierta (D-46 quitó el paso EligeControl) | R-GEN-04 |
 | `ElegirPregunta` | `{ preguntaId }` | PreguntasAgotadas | R-PRG-03 |
 | `LanzarMoneda` | — | Desempate · Sorteo | R-DES-03 |
 | `CambiarModoManual` | `{ activo }` | No terminal | R-GEN-04 |

@@ -38,8 +38,8 @@ public enum PasoCara
     RespondePrimero,
     RespondeRival,
 
-    /// <summary>2.º tope de ciclos en la ronda: el staff asigna el control (R-CAC-09).</summary>
-    EligeControl,
+    /// <summary>Fallaron los dos en la ronda: alternan respuestas y el primero en acertar gana el control (R-CAC-13, D-46).</summary>
+    MuerteSubita,
 
     /// <summary>Desempate sin resolver tras 2 preguntas: falta lanzar la moneda (R-DES-03).</summary>
     Sorteo,
@@ -143,7 +143,7 @@ public sealed record EstadoPartida
     /// <summary>True después de EmpezarPartida (pantalla "Reglas", ronda 0; D-28).</summary>
     public bool Empezada => !Reservadas.IsEmpty;
 
-    /// <summary>Veces que se llegó al tope de 3 ciclos en la ronda o en el desempate (R-CAC-09, R-DES-03).</summary>
+    /// <summary>Veces que se llegó al tope de 3 ciclos en el desempate (R-DES-03). La ronda ya no cuenta topes: la sustituye la muerte súbita (R-CAC-13).</summary>
     public int Topes { get; init; }
 
     /// <summary>True mientras se juega el desempate (también si se agotan las preguntas en él).</summary>

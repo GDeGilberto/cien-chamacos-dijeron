@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { CasillaVista, Equipo, VistaComun, VistaTablero } from '../../../core/contratos';
+import { CasillaVista, Equipo, VistaTablero } from '../../../core/contratos';
 import { TEXTOS } from '../../../core/textos';
 import { Casilla } from '../../../shared/ui/casilla';
 import { etiquetaDeCiclo } from '../../../shared/ui/intentos';
@@ -8,16 +8,7 @@ import { PildoraRonda } from '../../../shared/ui/pildora-ronda';
 import { Reloj } from '../../../shared/ui/reloj';
 
 /**
- * Paso EligeControl (R-CAC-09). La vista del tablero no trae el paso: es el único momento del cara a cara
- * en que no hay ni capitanes al frente ni quién ganó el botón (el servidor los quita en EligeControl y Sorteo,
- * y el Sorteo solo ocurre en el Desempate).
- */
-export function staffEligeControl(c: VistaComun): boolean {
-  return c.fase === 'CaraACara' && !c.primeroEnCara && !c.a.jugadorEnTurno && !c.b.jugadorEnTurno;
-}
-
-/**
- * P-TAB-08 a P-TAB-13: cara a cara (y el duelo del desempate).
+ * P-TAB-08 a P-TAB-13: cara a cara (y el duelo del desempate); P-TAB-39 y P-TAB-40: muerte súbita (R-CAC-13).
  * La pregunta solo aparece si el staff la muestra con el ojo de su celular (D-45); mientras tanto llega null y se ve la caja
  * "? ? ? ?" con "lee la pregunta".
  */
@@ -36,22 +27,23 @@ export class CaraACaraTablero {
   protected readonly t = TEXTOS.tablero;
   protected readonly comun = computed(() => this.vista().comun);
   protected readonly desempate = computed(() => this.comun().fase === 'Desempate');
-  /** "CICLO 2 DE 3" (P-TAB-12) o "PREGUNTA 1 DE 2" en el desempate. Desde el ciclo 2: el 1 no se anuncia. */
-  protected readonly ciclo = computed(() => {
-    const c = this.comun();
-    return c.fase === 'Desempate' || (c.ciclo ?? 1) > 1 ? etiquetaDeCiclo(c) : null;
-  });
+  /** Muerte súbita: el equipo que habla va a color y el otro en gris. El tablero nunca muestra ciclos (P-TAB-39). */
+  protected readonly muerteSubita = computed(() => this.comun().muerteSubita);
+  /** "PREGUNTA 1 DE 2" en el desempate; en la ronda ya no hay ciclos (D-46). */
+  protected readonly ciclo = computed(() => (this.desempate() ? etiquetaDeCiclo(this.comun()) : null));
   /** Mitad y mitad: 1-3 a la izquierda, 4-6 a la derecha (como en Figma). */
   protected readonly columnas = computed((): [CasillaVista[], CasillaVista[]] => {
     const c = this.vista().casillas;
     const mitad = Math.ceil(c.length / 2);
     return [c.slice(0, mitad), c.slice(mitad)];
   });
-  protected readonly destacado = computed<Equipo | null>(() => this.controlGanado() ?? this.comun().primeroEnCara);
+  protected readonly destacado = computed<Equipo | null>(
+    () => this.controlGanado() ?? this.muerteSubita()?.habla ?? this.comun().primeroEnCara,
+  );
 
   /**
    * El equipo que NO tiene el botón/control se ve atenuado en gris (el banner ya dice quién ganó, no depende del color).
-   * Sin ganador (o en EligeControl, Sorteo y empate de botones) ninguno se atenúa.
+   * Sin ganador (o en Sorteo y empate de botones) ninguno se atenúa.
    */
   protected readonly atenuado = computed<Equipo | null>(() => {
     const d = this.destacado();
@@ -64,7 +56,13 @@ export class CaraACaraTablero {
     if (ganado) return { texto: this.t.seQuedanControl(this.nombre(ganado).toUpperCase()), reloj: false, exito: true };
     // Sorteo (R-DES-03, H-04): la vista no trae el paso, pero el servidor avisa "¡Volado!" al tablero solo en ese paso.
     if (this.vista().aviso?.startsWith('¡Volado')) return { texto: this.t.sorteo, reloj: false, exito: false };
-    if (staffEligeControl(c)) return { texto: this.t.eligeControl, reloj: false, exito: false };
+    const ms = c.muerteSubita;
+    if (ms) {
+      const habla = this.hablaMuerteSubita(ms.habla);
+      return c.reloj
+        ? { texto: this.t.responde(habla) + ' ·', reloj: true, exito: false }
+        : { texto: this.t.responde(habla), reloj: false, exito: false };
+    }
     if (!c.primeroEnCara) return null;
     const reveladas = this.vista().casillas.filter((x) => x.revelada);
     const primero = c.primeroEnCara;
@@ -75,6 +73,11 @@ export class CaraACaraTablero {
     if (c.reloj) return { texto: this.t.responde(jugador.toUpperCase()) + ' ·', reloj: true, exito: false };
     return { texto: this.t.ganaronBoton(this.nombre(primero).toUpperCase()), reloj: false, exito: false };
   });
+
+  private hablaMuerteSubita(e: Equipo): string {
+    const c = this.comun();
+    return ((e === 'A' ? c.a : c.b).jugadorEnTurno ?? this.nombre(e)).toUpperCase();
+  }
 
   protected nombre(e: Equipo): string {
     return (e === 'A' ? this.comun().a : this.comun().b).nombre;

@@ -61,7 +61,7 @@ Usan la [partida de ejemplo](03-reglas-del-juego.md#3-partida-de-ejemplo): Los T
 | E2E-NAV-01 | **Preparación:** se carga el CSV, el staff entra con su PIN y toca EMPEZAR | R-PRE-03, R-PRG-01, R-PRG-02 | El tablero marca "Staff conectado" y presenta a los equipos; con 6 preguntas, EMPEZAR se rechaza |
 | E2E-NAV-02 | **Cara a cara con atajo:** el staff marca A; Luis dice TAMALES | R-CAC-01, R-CAC-04 | Banco 30, control A, B no contesta; el tablero revela la pregunta al marcar |
 | E2E-NAV-03 | **El rival supera:** Luis dice BUÑUELOS, Carmen dice PONCHE | R-CAC-05, R-CAC-10 | Banco 40, control B; las tres pantallas coinciden |
-| E2E-NAV-04 | **"Otra vez" y ciclos:** el staff toca "Otra vez"; luego fallan los dos | R-CAC-02, R-CAC-08 | Misma pregunta; ciclo 2 con Ana vs Diana; el presentador ve "ciclo 2 de 3" |
+| E2E-NAV-04 | **"Otra vez" y muerte súbita:** el staff toca "Otra vez"; luego fallan los dos, alternan hasta que alguien acierte, y con ciclos configurados cambia la pregunta | R-CAC-02, R-CAC-13, R-CAC-14 | Misma pregunta y pareja; sin chip de ciclo salvo con el cambio de pregunta; el primero en acertar se lleva el control |
 | E2E-NAV-05 | **Turno con reloj:** "Ya repetí", vence el R5, aviso, "Dar más tiempo", Repetida | R-CTL-03 a 06 | El aviso no marca X; "Dar más tiempo" solo una vez; Repetida no suma X |
 | E2E-NAV-06 | **Todas reveladas:** A revela las 6 con 2 X | R-CTL-08, R-BAN-01, R-BAN-02 | Banco 100; el servidor reparte solo: marcador 100 – 0 sin confirmar; no hay robo |
 | E2E-NAV-07 | **Robo acertado:** banco 70, 3.ª X, B dice POZOLE | R-CTL-07, R-ROB-01, R-ROB-04 | Tablero "¡ROBO!" con R10; banco 82 repartido solo a B |
@@ -76,7 +76,7 @@ Usan la [partida de ejemplo](03-reglas-del-juego.md#3-partida-de-ejemplo): Los T
 | E2E-NAV-16 | **Anti fuga y permisos:** el tablero y el presentador intentan mandar comandos; se revisa la vista del tablero | R-GEN-03 | Rechazo `NoPermitido`; el tablero nunca recibe una respuesta sin revelar |
 | E2E-NAV-17 | **Doble toque:** el staff manda dos veces `MarcarX` con el mismo `commandId` y uno con `turnoId` viejo | R-GEN-03 | Una sola X; el viejo se rechaza como `TurnoObsoleto` |
 | E2E-NAV-18 | **Terminar partida** a la mitad, también desde una pausa | R-FIN-02 | Estado "Abandonada", marcador guardado, sin ganador |
-| E2E-NAV-19 | **Preguntas agotadas:** se piden más reemplazos de los reservados | R-CAC-09, R-PRG-03 | Pausa y elección manual; la elegida no se repite en la partida |
+| E2E-NAV-19 | **Preguntas agotadas:** la muerte súbita configurada con 1 ciclo gasta más reemplazos de los reservados | R-CAC-14, R-PRG-03 | Pausa y elección manual |
 | E2E-NAV-20 | **Modo manual:** una ronda completa sin relojes automáticos | R-GEN-04 | No aparece ningún reloj ni aviso ni el botón "YA REPITIÓ"; Repetida y Revelar funcionan de inmediato; el resto funciona igual |
 | E2E-NAV-26 | **Ojo de la pregunta y modo manual por defecto:** en el cara a cara la pregunta no está en el tablero hasta que el staff toca el ojo; la partida nueva nace sin relojes | D-44, D-45 | El tablero no recibe la pregunta por defecto, la recibe al tocar el ojo y la pierde al tocarlo otra vez; en el staff siempre se ve; sin relojes hasta activarlos en "Más acciones"; en 360×640 sigue habiendo lugar para responder |
 

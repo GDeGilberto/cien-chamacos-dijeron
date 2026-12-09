@@ -182,69 +182,108 @@ public class CaraACaraTests
     }
 
     [Fact]
-    public void R_CAC_08_si_fallan_los_dos_sigue_el_ciclo_2_con_la_siguiente_pareja()
+    public void R_CAC_13_si_fallan_los_dos_en_la_ronda_entra_la_muerte_subita_con_la_misma_pregunta()
     {
         var j = Juego.EnRonda1().Y(C.Primero(Equipo.A)).Y(C.Cara(null));
 
         j.Y(C.Cara(null));
 
         var e = j.Estado;
-        Assert.Equal(2, e.CaraACara!.Ciclo);
-        Assert.Equal(PasoCara.EsperandoBoton, e.CaraACara.Paso);
+        Assert.Equal(PasoCara.MuerteSubita, e.CaraACara!.Paso);
+        Assert.Equal(1, e.CaraACara.Ciclo);
         Assert.Equal("P1", e.Pregunta!.Id);
-        Assert.Equal("Ana", Motor.JugadorDeCara(e, Equipo.A));
-        Assert.Equal("Diana", Motor.JugadorDeCara(e, Equipo.B));
+        Assert.Equal(Equipo.A, Motor.EquipoQueHabla(e)); // sigue quien ganó el botón: A, B, A, B…
+        Assert.Equal(TipoReloj.CaraACara, e.Reloj!.Tipo);
         Assert.Equal(0, e.Banco);
         Assert.Equal(0, e.Xs);
-        Assert.Null(e.Reloj);
+        Assert.Equal(["P5", "P6"], e.Reemplazos); // la ronda ya no gasta reemplazos (D-46)
+        Assert.Contains("Muerte súbita", j.Presentador.Guion);
+        Assert.Contains("Muerte súbita", j.Staff.Aviso);
     }
 
     [Fact]
-    public void R_CAC_08_despues_de_Beto_y_Elena_vuelven_los_capitanes()
+    public void R_CAC_13_el_primero_en_acertar_se_lleva_el_control_y_el_banco()
     {
-        var j = Juego.EnRonda1().FallanLosDos().FallanLosDos();
-        Assert.Equal("Beto", Motor.JugadorDeCara(j.Estado, Equipo.A));
-        Assert.Equal("Elena", Motor.JugadorDeCara(j.Estado, Equipo.B));
+        var j = Juego.EnRonda1().MuerteSubita();
 
-        j.FallanLosDos(); // tope: entra el reemplazo
-
-        Assert.Equal("Luis", Motor.JugadorDeCara(j.Estado, Equipo.A));
-        Assert.Equal("Carmen", Motor.JugadorDeCara(j.Estado, Equipo.B));
-    }
-
-    [Fact]
-    public void R_CAC_09_primer_tope_entra_la_pregunta_de_reemplazo()
-    {
-        var j = Juego.EnRonda1();
-
-        j.LlegaAlTope();
+        j.Y(C.Cara(2)); // habla A y acierta PONCHE (24)
 
         var e = j.Estado;
-        Assert.Equal("P5", e.Pregunta!.Id);
-        Assert.Contains("P1", e.Usadas);
-        Assert.Equal(1, e.CaraACara!.Ciclo);
-        Assert.Equal(PasoCara.EsperandoBoton, e.CaraACara.Paso);
-        Assert.Equal(0, e.Banco);
-        Assert.Null(j.Tablero.Pregunta); // la nueva pregunta aún no se lee
+        Assert.Equal(Fase.Control, e.Fase);
+        Assert.Equal(Equipo.A, e.EnControl);
+        Assert.Equal(24, e.Banco);
+        Assert.Contains(2, e.Reveladas);
+        Assert.Null(e.CaraACara);
     }
 
     [Fact]
-    public void R_CAC_09_segundo_tope_el_staff_asigna_el_control()
+    public void R_CAC_13_alternan_sin_pausa_desde_el_duelo_hasta_que_alguien_acierte()
     {
-        var j = Juego.EnRonda1().LlegaAlTope();
-        j.Rechazado(C.Asignar(Equipo.B), CodigoRechazo.EstadoInvalido);
+        var j = Juego.EnRonda1().MuerteSubita(); // A fue primero y falló, B falló
+        Assert.Equal(Equipo.A, Motor.EquipoQueHabla(j.Estado));
 
-        j.LlegaAlTope();
-        Assert.Equal(PasoCara.EligeControl, j.Estado.CaraACara!.Paso);
-        Assert.Null(j.Estado.Reloj);
-        Assert.Contains("asigna el control", j.Staff.Aviso);
+        j.Y(C.Cara(null));
+        Assert.Equal(PasoCara.MuerteSubita, j.Estado.CaraACara!.Paso);
+        Assert.Equal(Equipo.B, Motor.EquipoQueHabla(j.Estado));
+        Assert.Equal(TipoReloj.CaraACara, j.Estado.Reloj!.Tipo);
 
-        j.Y(C.Asignar(Equipo.B));
+        j.Y(C.Cara(null));
+        Assert.Equal(Equipo.A, Motor.EquipoQueHabla(j.Estado));
+        j.Y(C.Cara(null));
+        Assert.Equal(Equipo.B, Motor.EquipoQueHabla(j.Estado));
+
+        j.Y(C.Cara(3)); // B acierta
 
         Assert.Equal(Equipo.B, j.Estado.EnControl);
-        Assert.Equal(0, j.Estado.Banco);
         Assert.Equal(Fase.Control, j.Estado.Fase);
-        Assert.Equal(PasoControl.EsperaYaRepeti, j.Estado.PasoControl);
+        Assert.Equal(0, j.Estado.Xs); // fallar en la muerte súbita no cuenta como X
+    }
+
+    [Fact]
+    public void R_CAC_13_al_vencer_el_R5_el_staff_decide_y_puede_dar_mas_tiempo()
+    {
+        var j = Juego.EnRonda1().En(0).MuerteSubita();
+
+        j.Vence();
+
+        Assert.True(j.Estado.AvisoPendiente);
+        Assert.Equal(PasoCara.MuerteSubita, j.Estado.CaraACara!.Paso);
+        Assert.Contains(nameof(DarMasTiempo), j.Staff.ComandosPermitidos);
+
+        j.Y(C.MasTiempo());
+        Assert.False(j.Estado.AvisoPendiente);
+        Assert.Equal(Equipo.A, Motor.EquipoQueHabla(j.Estado));
+    }
+
+    [Fact]
+    public void R_CAC_13_no_se_puede_marcar_primero_ni_repetir_el_duelo_en_la_muerte_subita()
+    {
+        var j = Juego.EnRonda1().MuerteSubita();
+
+        j.Rechazado(C.Primero(Equipo.B), CodigoRechazo.EstadoInvalido);
+        j.Rechazado(C.OtraVez(), CodigoRechazo.EstadoInvalido);
+    }
+
+    [Fact]
+    public void R_CAC_13_deshacer_devuelve_el_turno_al_equipo_anterior()
+    {
+        var j = Juego.EnRonda1().MuerteSubita().Y(C.Cara(null));
+        Assert.Equal(Equipo.B, Motor.EquipoQueHabla(j.Estado));
+
+        j.Y(C.Deshacer());
+
+        Assert.Equal(Equipo.A, Motor.EquipoQueHabla(j.Estado));
+        Assert.Equal(PasoCara.MuerteSubita, j.Estado.CaraACara!.Paso);
+    }
+
+    [Fact]
+    public void R_CAC_13_al_resolverse_la_fila_del_cara_a_cara_avanza_una_vez()
+    {
+        var j = Juego.EnRonda1().ControlPorMuerteSubita(Equipo.A);
+
+        Assert.Equal(Equipo.A, j.Estado.EnControl);
+        Assert.Equal("Ana", Motor.JugadorDeCara(j.Estado, Equipo.A));
+        Assert.Equal("Diana", Motor.JugadorDeCara(j.Estado, Equipo.B));
     }
 
     [Fact]
@@ -264,7 +303,7 @@ public class CaraACaraTests
     [Fact]
     public void R_CAC_11_reiniciar_botones_cancela_el_R5_y_conserva_ciclo_y_pareja()
     {
-        var j = Juego.EnRonda1().FallanLosDos().Y(C.Primero(Equipo.A));
+        var j = Juego.EnRonda1().Y(C.Primero(Equipo.A));
         var reloj = j.Estado.Reloj!;
 
         j.Y(C.OtraVez());
@@ -272,8 +311,8 @@ public class CaraACaraTests
         Assert.Null(j.Estado.Reloj);
         Assert.Contains(new OrdenReloj(reloj.TimerId, reloj.Generacion, null), j.Ultima.Relojes);
         Assert.Equal(PasoCara.EsperandoBoton, j.Estado.CaraACara!.Paso);
-        Assert.Equal(2, j.Estado.CaraACara.Ciclo);
-        Assert.Equal("Ana", Motor.JugadorDeCara(j.Estado, Equipo.A));
+        Assert.Equal(1, j.Estado.CaraACara.Ciclo);
+        Assert.Equal("Luis", Motor.JugadorDeCara(j.Estado, Equipo.A));
     }
 
     [Fact]

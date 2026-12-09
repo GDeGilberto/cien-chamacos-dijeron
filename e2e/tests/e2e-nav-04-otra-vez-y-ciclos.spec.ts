@@ -1,20 +1,19 @@
 import { expect, test } from '../support/fixtures';
+import { fallanLosDos, muerteSubitaSinAcierto } from '../support/rondas';
 
-test.describe('E2E-NAV-04 "Otra vez" y ciclos (R-CAC-02, R-CAC-08, R-CAC-09, R-CAC-11)', () => {
-  test('E2E_NAV_04_otra_vez_y_ciclo_2_con_ana_vs_diana', async ({ juego }) => {
+test.describe('E2E-NAV-04 "Otra vez" y muerte súbita (R-CAC-02, R-CAC-11, R-CAC-13, R-CAC-14)', () => {
+  test('E2E_NAV_04_otra_vez_y_si_fallan_los_dos_entra_la_muerte_subita_con_la_misma_pregunta', async ({ juego }) => {
     await juego.prepararPartida();
     await juego.empezar();
     const { staff, tablero, presentador } = juego;
     const p = juego.pregunta;
 
-    // "Otra vez · no se vio quién": misma pregunta, mismo ciclo, misma pareja, sin banco ni reloj (R-CAC-02).
-    expect(staff.comun.ciclo).toBe(1);
+    // "Otra vez · no se vio quién": misma pregunta, misma pareja, sin banco ni reloj (R-CAC-02).
     expect(staff.comun.a.jugadorEnTurno).toBe('Luis');
     expect(staff.comun.b.jugadorEnTurno).toBe('Carmen');
     await staff.tocar('OTRA VEZ · NO SE VIO QUIÉN');
     await juego.verificar();
     expect(staff.comun.fase).toBe('CaraACara');
-    expect(staff.comun.ciclo).toBe(1);
     expect(staff.comun.banco).toBe(0);
     expect(staff.comun.reloj).toBeNull();
     expect(staff.comun.a.jugadorEnTurno).toBe('Luis');
@@ -30,87 +29,82 @@ test.describe('E2E-NAV-04 "Otra vez" y ciclos (R-CAC-02, R-CAC-08, R-CAC-09, R-C
     await juego.verificar();
     expect(staff.comun.primeroEnCara).toBeNull();
     expect(staff.comun.reloj).toBeNull();
-    expect(staff.comun.ciclo).toBe(1);
 
-    // Fallan los dos: A "No está" y B "No está" -> ciclo 2 con Ana vs Diana, misma pregunta (R-CAC-08).
+    // Fallan los dos: A "No está" y B "No está" -> muerte súbita, misma pregunta y misma pareja (R-CAC-13).
     await juego.marcarPrimero('A');
     await staff.tocar('NO ESTÁ');
     await juego.verificar();
     expect(staff.comun.fase).toBe('CaraACara');
     expect(staff.comun.xs).toBe(0);
+    expect(staff.comun.muerteSubita).toBeNull();
     await staff.tocar('NO ESTÁ');
-    await expect.poll(() => staff.comun.ciclo).toBe(2);
+    await expect.poll(() => staff.comun.muerteSubita?.habla).toBe('A'); // vuelve a hablar quien ganó el botón
     await juego.verificar();
     expect(staff.comun.fase).toBe('CaraACara');
     expect(staff.comun.banco).toBe(0);
     expect(staff.comun.xs).toBe(0);
-    expect(staff.comun.a.jugadorEnTurno).toBe('Ana');
-    expect(staff.comun.b.jugadorEnTurno).toBe('Diana');
+    expect(staff.comun.muerteSubita?.deCiclos).toBeNull(); // sin cambio de pregunta no hay límite que contar
+    expect(staff.comun.a.jugadorEnTurno).toBe('Luis'); // la pareja no rota hasta que alguien acierte
+    expect(staff.comun.b.jugadorEnTurno).toBe('Carmen');
     expect(juego.pregunta.id).toBe(p.id);
-    expect(staff.comun.primeroEnCara).toBeNull();
+    expect(staff.comandos).toContain('ResponderCara');
+    expect(staff.comandos).not.toContain('OtraVez');
+    expect(staff.comandos).not.toContain('RepetidaCara');
 
-    // Las tres pantallas lo dicen: el presentador ve "ciclo 2 de 3" y el tablero "capitán: Ana".
-    await expect(presentador!.page.getByText('CICLO 2 DE 3', { exact: true })).toBeVisible();
-    await expect(tablero.page.getByText('CICLO 2 DE 3', { exact: true })).toBeVisible();
-    await expect(tablero.page.getByText('Capitán: Ana')).toBeVisible();
-    await expect(tablero.page.getByText('Capitán: Diana')).toBeVisible();
+    // Las pantallas lo dicen: el tablero «MUERTE SÚBITA» y quién responde; ninguna cuenta ciclos.
+    await expect(staff.page.getByRole('heading', { name: 'MUERTE SÚBITA' })).toBeVisible();
+    await expect(tablero.page.getByText('MUERTE SÚBITA', { exact: false }).first()).toBeVisible();
+    await expect(tablero.page.getByText(/RESPONDE LUIS/)).toBeVisible();
+    for (const pantalla of [staff, tablero, presentador!]) await expect(pantalla.page.getByText(/CICLO \d/)).toHaveCount(0);
   });
 
-  
-  test('E2E_NAV_04_tope_de_3_ciclos_entra_el_reemplazo_y_en_el_segundo_tope_el_staff_elige_el_control', async ({ juego }) => {
-    const { staff, tablero } = await llegarAlSegundoTope(juego);
-    const primera = juego.preguntas[0];
-    expect(await tablero.contiene(primera.texto)).toBe(false);
-    await expect(staff.page.getByRole('heading', { name: '¿QUIÉN SE LLEVA EL CONTROL?' })).toBeVisible();
-    await juego.verificar();
-    expect(staff.comandos).toContain('AsignarControl');
-    await staff.tocar(juego.boton('B'));
+  test('E2E_NAV_04_la_muerte_subita_alterna_y_el_primero_en_acertar_se_lleva_el_control', async ({ juego }) => {
+    await juego.prepararPartida();
+    await juego.empezar();
+    const { staff, tablero } = juego;
+    const p = juego.pregunta;
+    await fallanLosDos(juego); // A fue primero: entra la muerte súbita y habla A otra vez
+    expect(staff.comun.muerteSubita?.habla).toBe('A');
+
+    await staff.tocar('NO ESTÁ');
+    await expect.poll(() => staff.comun.muerteSubita?.habla).toBe('B');
+    await expect(tablero.page.getByText(/RESPONDE CARMEN/)).toBeVisible();
+    await staff.tocar('NO ESTÁ');
+    await expect.poll(() => staff.comun.muerteSubita?.habla).toBe('A');
+    await staff.tocar('NO ESTÁ');
+    await expect.poll(() => staff.comun.muerteSubita?.habla).toBe('B');
+    expect(staff.comun.xs).toBe(0); // fallar aquí no marca X
+    expect(juego.pregunta.id).toBe(p.id); // sigue la misma pregunta, sin límite
+
+    await staff.responder(2); // B acierta
     await staff.esperarFase('Control');
     await juego.verificar();
     expect(staff.comun.b.enControl).toBe(true);
-    expect(staff.comun.banco).toBe(0);
-    expect(juego.pregunta.id).toBe('P05');
+    expect(staff.comun.muerteSubita).toBeNull();
+    expect(staff.comun.banco).toBe(p.respuestas.find((r) => r.numero === 2)!.puntos);
+    expect(tablero.vigia.fugas).toEqual([]);
   });
 
-  test('E2E_NAV_04_el_tablero_dice_que_el_staff_elige_quien_se_queda_el_control', async ({ juego }) => {
-    const { tablero } = await llegarAlSegundoTope(juego);
-    await expect(tablero.page.getByText('EL STAFF ELIGE QUIÉN SE QUEDA EL CONTROL')).toBeVisible();
+  test('E2E_NAV_04_con_ciclos_configurados_la_muerte_subita_cambia_la_pregunta_por_el_reemplazo', async ({ juego }) => {
+    await juego.prepararPartida({ ciclosMuerteSubita: 1 });
+    await juego.empezar();
+    const { staff } = juego;
+    const primera = juego.pregunta;
+    await fallanLosDos(juego);
+    expect(staff.comun.muerteSubita).toMatchObject({ habla: 'A', ciclo: 1, deCiclos: 1 });
+    await expect(staff.page.getByText('CICLO 1 DE 1', { exact: true })).toBeVisible();
+    expect(juego.pregunta.id).toBe(primera.id);
+
+    await staff.tocar('NO ESTÁ');
+    await staff.tocar('NO ESTÁ'); // completa el ciclo 1: toca cambiar
+    await expect.poll(() => staff.estado.casillas.map((c) => c.texto).join('|')).not.toBe(primera.respuestas.map((r) => r.texto).join('|'));
+    await juego.verificar();
+    expect(juego.pregunta.id).toBe('P05'); // la primera de reemplazo (D-14)
+    expect(staff.comun.fase).toBe('CaraACara');
+    expect(staff.comun.muerteSubita).toBeNull();
+    expect(staff.comun.banco).toBe(0);
+    expect(staff.comandos).toContain('MarcarPrimero'); // botones nuevos
+    expect(staff.comun.a.jugadorEnTurno).toBe('Ana'); // la pareja rotó (se jugó un ciclo completo)
+    expect(staff.comun.b.jugadorEnTurno).toBe('Diana');
   });
 });
-
-/** Seis ciclos sin acierto: el primer tope mete la pregunta de reemplazo (P05) y el segundo pide elegir el control. */
-async function llegarAlSegundoTope(juego: import('../support/fixtures').Juego) {
-  await juego.prepararPartida();
-  await juego.empezar();
-  const { staff, tablero } = juego;
-  const primera = juego.pregunta;
-  const fallanLosDos = async () => {
-    await staff.tocar(juego.boton('A'));
-    await staff.tocar('NO ESTÁ');
-    await staff.tocar('NO ESTÁ');
-  };
-
-  // Ciclos 1, 2 y 3 sin acierto: al tercero la pregunta se descarta y entra el reemplazo (R-CAC-09).
-  for (const ciclo of [1, 2]) {
-    await fallanLosDos();
-    await expect.poll(() => staff.comun.ciclo).toBe(ciclo + 1);
-  }
-  expect(juego.pregunta.id).toBe(primera.id);
-  await fallanLosDos();
-  await expect.poll(() => staff.estado.casillas.map((c) => c.texto).join('|')).not.toBe(primera.respuestas.map((r) => r.texto).join('|'));
-  await juego.verificar();
-  expect(juego.pregunta.id).toBe('P05'); // la primera de reemplazo (D-14)
-  expect(staff.comun.ciclo).toBe(1);
-  expect(staff.comun.fase).toBe('CaraACara');
-  expect(staff.comun.banco).toBe(0);
-  expect(staff.comun.a.jugadorEnTurno).toBe('Luis'); // vuelven los capitanes
-
-  // Otros 3 ciclos sin acierto con el reemplazo: el staff elige quién se queda el control.
-  for (const ciclo of [1, 2]) {
-    await fallanLosDos();
-    await expect.poll(() => staff.comun.ciclo).toBe(ciclo + 1);
-  }
-  await fallanLosDos();
-  await expect(staff.page.getByRole('heading', { name: '¿QUIÉN SE LLEVA EL CONTROL?' })).toBeVisible();
-  return { staff, tablero };
-}

@@ -278,51 +278,67 @@ public class PreguntasTests
     }
 
     [Fact]
-    public void R_PRG_02_el_reemplazo_es_P5_y_nunca_una_ya_usada()
+    public void R_PRG_02_por_defecto_la_muerte_subita_no_gasta_la_pregunta_de_reemplazo()
     {
         var j = Juego.EnRonda1();
 
-        j.LlegaAlTope();
+        j.MuerteSubita();
 
-        Assert.Equal("P5", j.Estado.Pregunta!.Id);
-        Assert.Equal(["P1", "P5"], j.Estado.Usadas);
-        Assert.Equal(["P6"], j.Estado.Reemplazos);
+        Assert.Equal("P1", j.Estado.Pregunta!.Id);
+        Assert.Equal(["P1"], j.Estado.Usadas);
+        Assert.Equal(["P5", "P6"], j.Estado.Reemplazos);
     }
 
     [Fact]
-    public void R_PRG_03_sin_reemplazos_se_pausa_y_el_staff_elige_una_libre()
+    public void R_CAC_14_con_ciclos_configurados_la_muerte_subita_cambia_la_pregunta_por_un_reemplazo()
     {
-        var j = Juego.EnRonda1();
-        // Rondas 1 y 2: cada una gasta un reemplazo y llega al 2.º tope.
-        for (var r = 0; r < 2; r++)
+        var j = Juego.EnRonda1(Datos.Config() with { CiclosMuerteSubita = 2 }).MuerteSubita();
+
+        j.Y(C.Cara(null)).Y(C.Cara(null)); // ciclo 1 de muerte súbita (B y A)
+        Assert.Equal("P1", j.Estado.Pregunta!.Id);
+        Assert.Equal(PasoCara.MuerteSubita, j.Estado.CaraACara!.Paso);
+
+        j.Y(C.Cara(null)).Y(C.Cara(null)); // ciclo 2: toca cambiar
+
+        var e = j.Estado;
+        Assert.Equal("P5", e.Pregunta!.Id);
+        Assert.Equal(PasoCara.EsperandoBoton, e.CaraACara!.Paso);
+        Assert.Equal(1, e.CaraACara.Ciclo);
+        Assert.Equal(["P6"], e.Reemplazos);
+        Assert.Equal(0, e.Banco);
+        Assert.Null(e.Reloj);
+        Assert.Equal("Ana", Motor.JugadorDeCara(e, Equipo.A)); // se jugó un ciclo completo: la fila avanza (D-27)
+    }
+
+    [Fact]
+    public void R_CAC_14_sin_configurar_nunca_se_cambia_la_pregunta()
+    {
+        var j = Juego.EnRonda1().MuerteSubita();
+
+        for (var i = 0; i < 10; i++)
         {
-            j.LlegaAlTope().LlegaAlTope().Y(C.Asignar(Equipo.A)).Y(C.X()).Y(C.X()).Y(C.X())
-                .Y(C.Robo(null)).Siguiente();
+            j.Y(C.Cara(null));
         }
 
-        j.LlegaAlTope();
+        Assert.Equal("P1", j.Estado.Pregunta!.Id);
+        Assert.Equal(PasoCara.MuerteSubita, j.Estado.CaraACara!.Paso);
+    }
 
-        Assert.Equal(3, j.Estado.Ronda);
+    [Fact]
+    public void R_CAC_14_sin_reemplazos_la_muerte_subita_pasa_a_preguntas_agotadas()
+    {
+        var j = Juego.EnRonda1(Datos.Config() with { CiclosMuerteSubita = 1 });
+        // Ronda 1 y 2 gastan los dos reemplazos; la 3.ª ya no tiene.
+        for (var r = 0; r < 2; r++)
+        {
+            j.MuerteSubita().Y(C.Cara(null)).Y(C.Cara(null)); // cambia a un reemplazo
+            j.ControlDeA().Y(C.X()).Y(C.X()).Y(C.X()).Y(C.Robo(null)).Siguiente();
+        }
+
+        j.MuerteSubita().Y(C.Cara(null)).Y(C.Cara(null));
+
         Assert.Equal(Fase.PreguntasAgotadas, j.Estado.Fase);
         Assert.Null(j.Estado.Reloj);
-        Assert.Equal(["P9", "P10"], j.Staff.PreguntasLibres.Select(p => p.Id));
-        Assert.Equal(
-            [nameof(ElegirPregunta), nameof(Pausar), nameof(Deshacer), nameof(CambiarModoManual), nameof(TerminarPartida)],
-            j.Staff.ComandosPermitidos);
-
-        j.Rechazado(C.Elegir("P1"), CodigoRechazo.DatosInvalidos);
-        j.Y(C.Elegir("P9"));
-
-        Assert.Equal(Fase.CaraACara, j.Estado.Fase);
-        Assert.Equal("P9", j.Estado.Pregunta!.Id);
-        Assert.Equal(1, j.Estado.CaraACara!.Ciclo);
-        Assert.Equal(PasoCara.EsperandoBoton, j.Estado.CaraACara.Paso);
-        Assert.Contains("P9", j.Estado.Usadas);
-        Assert.Equal(["P10"], Motor.PreguntasLibres(j.Estado).Select(p => p.Id));
-
-        // Es el 2.º tope de la ronda: ahora elige el staff (R-CAC-09).
-        j.LlegaAlTope();
-        Assert.Equal(PasoCara.EligeControl, j.Estado.CaraACara!.Paso);
     }
 
     [Fact]

@@ -46,7 +46,12 @@
             "texto": "BU\u00D1UELOS",
             "puntos": 16
           }
-        ]
+        ],
+        "muerteSubita": {
+          "habla": "B",
+          "ciclo": 2,
+          "deCiclos": 3
+        }
       },
       "pregunta": {
         "categoria": "Navidad",
@@ -125,7 +130,12 @@
             "texto": "BU\u00D1UELOS",
             "puntos": 16
           }
-        ]
+        ],
+        "muerteSubita": {
+          "habla": "B",
+          "ciclo": 2,
+          "deCiclos": 3
+        }
       },
       "pregunta": {
         "categoria": "Navidad",
@@ -217,7 +227,12 @@
             "texto": "BU\u00D1UELOS",
             "puntos": 16
           }
-        ]
+        ],
+        "muerteSubita": {
+          "habla": "B",
+          "ciclo": 2,
+          "deCiclos": 3
+        }
       },
       "pregunta": {
         "categoria": "Navidad",

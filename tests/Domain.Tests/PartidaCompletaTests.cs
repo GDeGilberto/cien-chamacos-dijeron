@@ -19,8 +19,8 @@ public partial class PartidaCompletaTests
         j.Y(C.YaRepeti()).Y(C.X()).Y(C.YaRepeti()).Vence().Y(C.MasTiempo()).Y(C.Repetida()).Y(C.X());
         j.Y(C.X()).Vence().Y(C.Robo(null)).Y(C.Corregir(Equipo.B)).Y(C.Corregir(Equipo.A)).Siguiente();
 
-        // Ronda 2 (×1): fallan los dos, luego B gana con la #1; pausa, deshacer y robo con repetida. B se lleva 30.
-        j.FallanLosDos().Y(C.Primero(Equipo.B)).Y(C.Cara(1));
+        // Ronda 2 (×1): fallan los dos, muerte súbita: A vuelve a fallar y B gana con la #1; pausa, deshacer y robo con repetida. B se lleva 30.
+        j.MuerteSubita().Y(C.Cara(null)).Y(C.Cara(1));
         j.Y(C.YaRepeti()).Y(C.Pausar()).Y(C.Reanudar()).Y(C.X()).Y(C.X()).Y(C.Deshacer()).Y(C.X()).Y(C.X());
         j.Y(C.RepetidaRobo()).Y(C.Robo(null)).Siguiente();
 
@@ -168,7 +168,7 @@ public partial class PartidaCompletaTests
         Assert.True(tipos.Count >= 30, $"Solo se usaron {tipos.Count} tipos de evento");
         var todos = typeof(EventoJuego).Assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(EventoJuego))).ToList();
         // Los que esta partida no produce tienen sus propias pruebas de regla.
-        string[] noUsados = [nameof(EleccionDeControlPedida), nameof(MarcadorAjustado), nameof(ModoManualCambiado),
+        string[] noUsados = [nameof(MarcadorAjustado), nameof(ModoManualCambiado),
             nameof(PartidaAbandonada), nameof(PreguntaEnTableroCambiada), nameof(PreguntasSeAgotaron)];
         Assert.Equal(noUsados, todos.Except(tipos).Select(t => t.Name).Order(StringComparer.Ordinal));
     }

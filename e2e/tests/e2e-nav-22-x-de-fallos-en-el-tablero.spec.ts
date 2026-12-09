@@ -25,19 +25,19 @@ test('E2E_NAV_22_no_esta_en_el_cara_a_cara_muestra_la_x_del_equipo_que_fallo', a
   await expect(velo).toHaveCount(0, { timeout: 6_000 });
   await expect(tablero.page.getByText('CARA A CARA', { exact: false }).first()).toBeVisible();
 
-  // El rival también falla: otra X, con id nuevo, del otro equipo. Los dos fallaron: ciclo 2.
+  // El rival también falla: otra X, con id nuevo, del otro equipo. Los dos fallaron: muerte súbita (R-CAC-13).
   await staff.tocar('NO ESTÁ');
   await expect(velo).toBeVisible();
   await expect(velo).toContainText(/las pozoleras/i);
   const segundo = tablero.vigia.estado.fallo!;
   expect(segundo.id).toBeGreaterThan(primero.id);
   expect(segundo).toMatchObject({ tipo: 'CaraACara', equipo: 'B' });
-  await expect.poll(() => staff.comun.ciclo).toBe(2);
+  await expect.poll(() => staff.comun.muerteSubita?.habla).toBe('A');
 
   // Un acierto no deja X: el fallo de la vista sigue siendo el anterior.
   await expect(velo).toHaveCount(0, { timeout: 6_000 });
-  await juego.marcarPrimero('A');
-  await staff.responder(3);
+  await staff.responder(3); // habla A en la muerte súbita y acierta
+  await staff.esperarFase('Control');
   await juego.verificar();
   await expect(velo).toHaveCount(0);
   expect(tablero.vigia.estado.fallo?.id).toBe(segundo.id);

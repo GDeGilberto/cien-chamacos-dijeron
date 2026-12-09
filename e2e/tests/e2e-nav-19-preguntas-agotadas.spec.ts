@@ -3,25 +3,25 @@ import { leerPreguntasDeTexto } from '../support/csv';
 import { CSV_EJEMPLO } from '../support/rutas';
 import { conPalabra } from '../support/pantallas';
 import { expect, test, type Juego } from '../support/fixtures';
-import { agotarCiclos, ganarRonda } from '../support/rondas';
+import { ganarRonda, muerteSubitaSinAcierto } from '../support/rondas';
 
 /**
- * Preguntas agotadas (R-PRG-03, R-CAC-09, D-14, D-20). CSV de prueba con 8 preguntas: 3 rondas + 2 de reemplazo (P04, P05)
- * + 2 de desempate (P06, P07) y solo P08 libre. Las rondas 1 y 2 gastan los dos reemplazos al llegar al tope de 3 ciclos;
- * en la ronda 3 ya no hay reemplazo: el servidor pausa y el staff elige a mano.
+ * Preguntas agotadas (R-PRG-03, R-CAC-14, D-14, D-20, D-47). CSV de prueba con 8 preguntas: 3 rondas + 2 de reemplazo (P04, P05)
+ * + 2 de desempate (P06, P07) y solo P08 libre. La partida cambia la pregunta tras 1 ciclo de muerte súbita sin acierto:
+ * las rondas 1 y 2 gastan los dos reemplazos; en la ronda 3 ya no hay reemplazo: el servidor pausa y el staff elige a mano.
  */
 const CSV_8 = readFileSync(CSV_EJEMPLO, 'utf8').replace(/^﻿/, '').split(/\r?\n/).filter((l) => l.trim()).slice(0, 9).join('\n') + '\n';
 test.use({ opcionesServidor: { csvTexto: CSV_8 } });
 
-/** Rondas 1 y 2 con tope (reemplazos P04 y P05) y ronda 3 con tope: PreguntasAgotadas. */
+/** Rondas 1 y 2 con cambio de pregunta (reemplazos P04 y P05) y ronda 3 con cambio: PreguntasAgotadas. */
 async function llegarAAgotadas(juego: Juego) {
-  await juego.prepararPartida({ multiplicadores: [1, 1] }); // 1 + 2 = 3 rondas
+  await juego.prepararPartida({ multiplicadores: [1, 1], ciclosMuerteSubita: 1 }); // 1 + 2 = 3 rondas
   await juego.empezar();
   const { staff } = juego;
   for (const [ronda, reemplazo, para] of [[1, 'P04', 'A'], [2, 'P05', 'B']] as const) {
     const original = juego.pregunta;
     expect(original.id).toBe(`P0${ronda}`);
-    await agotarCiclos(juego);
+    await muerteSubitaSinAcierto(juego); // fallan los dos y un ciclo de muerte súbita
     await expect.poll(() => staff.estado.casillas.map((c) => c.texto).join('|')).not.toBe(original.respuestas.map((r) => r.texto).join('|'));
     await juego.verificar();
     expect(juego.pregunta.id).toBe(reemplazo);
@@ -32,7 +32,7 @@ async function llegarAAgotadas(juego: Juego) {
     await juego.verificar();
   }
   expect(juego.pregunta.id).toBe('P03');
-  await agotarCiclos(juego);
+  await muerteSubitaSinAcierto(juego);
   await staff.esperarFase('PreguntasAgotadas');
   await juego.sincronizar();
 }
@@ -59,12 +59,11 @@ test.describe('E2E-NAV-19 Preguntas agotadas (R-PRG-03)', () => {
     for (const r of p8.respuestas) expect(conPalabra(html, r.texto), `el tablero muestra "${r.texto}" de P08`).toBe(false);
     expect(tablero.vigia.fugas).toEqual([]);
 
-    // R-PRG-03: ElegirPregunta(P08) -> cara a cara con P08, ciclo 1, botones abiertos.
+    // R-PRG-03: ElegirPregunta(P08) -> cara a cara con P08, botones abiertos.
     await staff.tocar(new RegExp(p8.texto.slice(0, 25)));
     await staff.esperarFase('CaraACara');
     await juego.verificar();
     expect(juego.pregunta.id).toBe('P08');
-    expect(staff.comun.ciclo).toBe(1);
     expect(staff.comun.banco).toBe(0);
     expect(staff.comun.primeroEnCara).toBeNull();
     expect(await tablero.contiene(p8.texto)).toBe(false); // la pregunta sigue oculta hasta marcar quién ganó el botón
@@ -83,26 +82,18 @@ test.describe('E2E-NAV-19 Preguntas agotadas (R-PRG-03)', () => {
     expect(jugadas.size).toBeGreaterThanOrEqual(5); // P01, P04, P02, P05, P03 y P08 aparecieron como preguntas distintas
   });
 
-  test('E2E_NAV_19_la_elegida_cuenta_como_reemplazo_de_la_ronda_otro_tope_pide_asignar_el_control_y_sigue_con_la_misma_pregunta', async ({ juego }) => {
+  test('E2E_NAV_19_si_la_muerte_subita_sigue_sin_acierto_con_la_elegida_vuelve_a_preguntas_agotadas', async ({ juego }) => {
     const p8 = leerPreguntasDeTexto(CSV_8).find((q) => q.id === 'P08')!;
     await llegarAAgotadas(juego);
     const { staff, tablero } = juego;
     await staff.tocar(new RegExp(p8.texto.slice(0, 25)));
     await staff.esperarFase('CaraACara');
-    await agotarCiclos(juego);
+    await muerteSubitaSinAcierto(juego);
+    await staff.esperarFase('PreguntasAgotadas');
     await juego.sincronizar();
-    // R-CAC-09: la pregunta elegida ya es el reemplazo de esta ronda; otro tope no vuelve a PreguntasAgotadas.
-    expect(staff.comun.fase).toBe('CaraACara');
-    await expect(staff.page.getByRole('heading', { name: '¿QUIÉN SE LLEVA EL CONTROL?' })).toBeVisible();
-    expect(staff.comandos).toContain('AsignarControl');
-    expect(staff.comandos).not.toContain('ElegirPregunta');
-    expect(juego.pregunta.id).toBe('P08');
-    await juego.verificar();
-    await staff.tocar(juego.boton('B'));
-    await staff.esperarFase('Control');
-    await juego.verificar();
-    expect(staff.comun.b.enControl).toBe(true);
-    expect(juego.pregunta.id).toBe('P08');
+    // R-CAC-14: ya no quedan reemplazos ni preguntas libres: el staff sigue con la hoja impresa.
+    await expect(staff.page.getByRole('heading', { name: 'SE AGOTARON LAS PREGUNTAS' })).toBeVisible();
+    expect(staff.comandos).not.toContain('MarcarX');
     expect(tablero.vigia.fugas).toEqual([]);
   });
 });

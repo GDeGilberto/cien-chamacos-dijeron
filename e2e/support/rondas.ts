@@ -1,13 +1,25 @@
 ﻿import { expect, type Juego } from './fixtures';
 
-/** Los dos equipos fallan ("No esta") en un ciclo del cara a cara: el servidor pasa al ciclo siguiente o al tope. */
+/** Los dos equipos fallan ("No esta") en el cara a cara: en la ronda entra la muerte súbita (R-CAC-13); en el desempate, el ciclo siguiente. */
 export async function fallanLosDos(juego: Juego, primero: 'A' | 'B' = 'A') {
   await juego.staff.tocar(juego.boton(primero));
   await juego.staff.tocar('NO ESTÁ');
   await juego.staff.tocar('NO ESTÁ');
 }
 
-/** Tres ciclos sin acierto (el tope de R-CAC-09 / R-DES-03): tras el 3.º los dos fallan y el servidor decide qué sigue. */
+/**
+ * Fallan los dos y luego `ciclos` ciclos completos de muerte súbita sin acierto (una respuesta fallada de cada equipo, R-CAC-13).
+ * Con `ciclosMuerteSubita` = `ciclos` configurado en la partida, el último "No está" cambia la pregunta (R-CAC-14).
+ */
+export async function muerteSubitaSinAcierto(juego: Juego, ciclos = 1) {
+  await fallanLosDos(juego);
+  for (let i = 0; i < ciclos; i++) {
+    await juego.staff.tocar('NO ESTÁ');
+    await juego.staff.tocar('NO ESTÁ');
+  }
+}
+
+/** Tres ciclos sin acierto en el DESEMPATE (el tope de R-DES-03): tras el 3.º los dos fallan y el servidor decide qué sigue. */
 export async function agotarCiclos(juego: Juego) {
   for (const ciclo of [1, 2]) {
     await fallanLosDos(juego);

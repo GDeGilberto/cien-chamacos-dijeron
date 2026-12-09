@@ -79,7 +79,7 @@ export class Staff {
    * Crea la partida desde la pantalla "Nueva partida". Las pruebas dependen del orden del CSV (las preguntas salen en el orden
    * de la lista), así que por defecto apaga "Preguntas en orden aleatorio" (D-43); la app lo trae activado.
    */
-  async crearPartida(a: EquipoNuevo = LOS_TAMALEROS, b: EquipoNuevo = LAS_POZOLERAS, multiplicadores?: number[], ordenAleatorio = false, relojes = false) {
+  async crearPartida(a: EquipoNuevo = LOS_TAMALEROS, b: EquipoNuevo = LAS_POZOLERAS, multiplicadores?: number[], ordenAleatorio = false, relojes = false, ciclosMuerteSubita?: number) {
     const p = this.page;
     await expect(p.getByRole('heading', { name: 'NUEVA PARTIDA' })).toBeVisible();
     const interruptor = p.getByRole('switch', { name: 'Preguntas en orden aleatorio' });
@@ -101,6 +101,17 @@ export class Staff {
           await boton.click();
         }
       }
+    }
+    // R-CAC-14, D-47: apagado por defecto; con un número, la muerte súbita cambia la pregunta tras esos ciclos.
+    const cambiar = p.getByRole('switch', { name: 'Cambiar pregunta en muerte súbita' });
+    await expect(cambiar).not.toBeChecked();
+    if (ciclosMuerteSubita !== undefined) {
+      await cambiar.check();
+      const cifra = p.locator('.ciclos .cifra');
+      await expect(cifra).toHaveText('2');
+      for (let i = 2; i < ciclosMuerteSubita; i++) await p.getByLabel('Más ciclos').click();
+      for (let i = 2; i > ciclosMuerteSubita; i--) await p.getByLabel('Menos ciclos').click();
+      await expect(cifra).toHaveText(String(ciclosMuerteSubita));
     }
     await this.boton('CREAR PARTIDA').click();
     await this.esperarFase('Preparando');
