@@ -23,11 +23,11 @@ describe('PantallaPresentador', () => {
     }
   });
 
-  it('en el cara a cara muestra el ciclo y lo que respondieron', async () => {
+  it('en el cara a cara no cuenta ciclos (D-46) y muestra lo que respondieron', async () => {
     const sim = simuladorEn(ESCENAS['rival']);
     try {
       const { el } = await montarPantalla(PantallaPresentador, sim);
-      expect(el.textContent).toContain(TEXTOS.ciclo(1));
+      expect(el.textContent).not.toContain('CICLO');
       expect(el.textContent).toContain(TEXTOS.intentoQuien('LUIS', 'LOS TAMALEROS'));
       expect(el.textContent).toContain('PONCHE · 24 PUNTOS');
     } finally {

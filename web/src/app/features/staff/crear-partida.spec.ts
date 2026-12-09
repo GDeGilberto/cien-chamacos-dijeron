@@ -111,6 +111,36 @@ describe('CrearPartida', () => {
     expect(creadas[0].ordenAleatorio).toBe(false);
   });
 
+  it('el cambio de pregunta en muerte súbita viene apagado y sin ciclos; al encenderlo manda los ciclos elegidos (D-47)', async () => {
+    const { f, el, escribir, crear, creadas } = await montar();
+    const interruptor = () => el.querySelector<HTMLInputElement>('#cambiar-pregunta')!;
+    expect(interruptor().getAttribute('role')).toBe('switch');
+    expect(interruptor().checked).toBe(false);
+    expect(el.textContent).toContain(TEXTOS.staff.cambiarPreguntaApagada);
+    expect(el.querySelector('.ciclos')).toBeNull();
+
+    escribir('input:0', 'A');
+    escribir('input:1', 'B');
+    f.detectChanges();
+    await f.whenStable();
+    crear();
+    await f.whenStable();
+    expect(creadas[0].ciclosMuerteSubita).toBeUndefined();
+
+    interruptor().checked = true;
+    interruptor().dispatchEvent(new Event('change'));
+    f.detectChanges();
+    expect(el.textContent).toContain(TEXTOS.staff.cambiarPreguntaAyuda);
+    const cifra = () => el.querySelector('.ciclos .cifra')!.textContent!.trim();
+    expect(cifra()).toBe('2');
+    el.querySelector<HTMLButtonElement>('.ciclos button[aria-label="Más ciclos"]')!.click();
+    f.detectChanges();
+    expect(cifra()).toBe('3');
+    crear();
+    await f.whenStable();
+    expect(creadas[1].ciclosMuerteSubita).toBe(3);
+  });
+
   it('si el servidor rechaza, lo dice', async () => {
     const { f, el, escribir, crear } = await montar(true);
     escribir('input:0', 'A');

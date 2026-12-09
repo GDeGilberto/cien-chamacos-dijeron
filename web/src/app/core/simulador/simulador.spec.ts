@@ -156,6 +156,58 @@ describe('SimuladorJuego', () => {
     expect(tablero(sim).fallo).toBeNull();
   });
 
+  describe('muerte súbita (R-CAC-13, D-46)', () => {
+    /** Ronda 1 abierta; A gana el botón y los dos fallan. */
+    const hastaMuerteSubita = async () => {
+      await mandar('EmpezarPartida');
+      await mandar('SiguienteRonda');
+      await mandar('MarcarPrimero', { equipo: 'A' });
+      await mandar('ResponderCara', { numero: null });
+      await mandar('ResponderCara', { numero: null });
+    };
+
+    it('si fallan los dos no hay ciclo nuevo: sigue la misma pregunta y habla A, y alternan', async () => {
+      await hastaMuerteSubita();
+      const comun = () => staff(sim).comun;
+      expect(comun().muerteSubita).toEqual({ habla: 'A', ciclo: 1, deCiclos: null });
+      expect(comun().ciclo).toBe(1);
+      expect(staff(sim).comandosPermitidos).toContain('ResponderCara');
+      expect(staff(sim).comandosPermitidos).not.toContain('OtraVez');
+      expect(staff(sim).comandosPermitidos).not.toContain('RepetidaCara');
+      const pregunta = staff(sim).pregunta!.texto;
+
+      await mandar('ResponderCara', { numero: null });
+      expect(comun().muerteSubita!.habla).toBe('B');
+      await mandar('ResponderCara', { numero: null });
+      expect(comun().muerteSubita).toEqual({ habla: 'A', ciclo: 2, deCiclos: null });
+      expect(staff(sim).pregunta!.texto).toBe(pregunta);
+      expect(comun().xs).toBe(0);
+    });
+
+    it('el primero en acertar se lleva el control y su respuesta suma al banco', async () => {
+      await hastaMuerteSubita();
+      await mandar('ResponderCara', { numero: null }); // A falla, le toca a B
+      await mandar('ResponderCara', { numero: 2 });
+      expect(staff(sim).comun.fase).toBe('Control');
+      expect(staff(sim).comun.b.enControl).toBe(true);
+      expect(staff(sim).comun.muerteSubita).toBeNull();
+      expect(staff(sim).comun.banco).toBeGreaterThan(0);
+    });
+
+    it('con ciclos configurados cambia la pregunta por un reemplazo con botones nuevos (R-CAC-14)', async () => {
+      sim.crearPartida({ ...PARTIDA_EJEMPLO, ciclosMuerteSubita: 1 }, 'p2');
+      await hastaMuerteSubita();
+      expect(staff(sim).comun.muerteSubita).toEqual({ habla: 'A', ciclo: 1, deCiclos: 1 });
+      const antes = staff(sim).pregunta!.texto;
+      await mandar('ResponderCara', { numero: null });
+      await mandar('ResponderCara', { numero: null }); // completan el ciclo 1
+      expect(staff(sim).comun.muerteSubita).toBeNull();
+      expect(staff(sim).comun.fase).toBe('CaraACara');
+      expect(staff(sim).comandosPermitidos).toContain('MarcarPrimero');
+      expect(staff(sim).pregunta!.texto).not.toBe(antes);
+    });
+  });
+
   it('cada vista trae la época del servidor', () => {
     expect(sim.vista('Tablero').epoca).toBe(sim.epoca);
   });

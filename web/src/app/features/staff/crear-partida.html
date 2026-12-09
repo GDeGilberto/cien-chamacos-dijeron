@@ -46,6 +46,23 @@
     <p id="orden-aleatorio-ayuda" class="c-nota ayuda">{{ t.ordenAleatorioAyuda }}</p>
   </div>
 
+  <div class="interruptor">
+    <input id="cambiar-pregunta" name="cambiarPregunta" type="checkbox" role="switch" [checked]="cambiarPregunta()" (change)="cambiarPregunta.set($any($event.target).checked)" aria-describedby="cambiar-pregunta-ayuda" />
+    <label class="c-cuerpo-grande" for="cambiar-pregunta">{{ t.cambiarPregunta }}</label>
+    <span class="pista" aria-hidden="true"></span>
+    <p id="cambiar-pregunta-ayuda" class="c-nota ayuda">{{ cambiarPregunta() ? t.cambiarPreguntaAyuda : t.cambiarPreguntaApagada }}</p>
+  </div>
+  @if (cambiarPregunta()) {
+    <div class="rondas ciclos">
+      <span class="c-rotulo">{{ t.ciclos }}</span>
+      <div class="contador">
+        <button type="button" class="paso" aria-label="Menos ciclos" (click)="cambiarCiclos(-1)">−</button>
+        <span class="cifra" aria-live="polite">{{ ciclosMuerteSubita() }}</span>
+        <button type="button" class="paso" aria-label="Más ciclos" (click)="cambiarCiclos(1)">+</button>
+      </div>
+    </div>
+  }
+
   @if (error(); as e) {
     <p class="c-cuerpo error" role="alert">{{ e }}</p>
   }

@@ -29,7 +29,7 @@ Comandos (nombres de `src/Domain/Comandos.cs`). La partida se crea antes por RES
 | `OtraVez` | Repetir el duelo (no se vio quién fue, o reiniciar botones) | R-CAC-02, R-CAC-11 |
 | `ResponderCara(numero?)` | Respuesta en cara a cara o desempate; `null` = "No está" | R-CAC-04 a 08 |
 | `RepetidaCara` | El rival dijo una ya revelada | R-CAC-07 |
-| `AsignarControl(equipo)` | El staff elige el control tras el 2.º tope | R-CAC-09 |
+| `AsignarControl(equipo)` | El staff asigna el control (solo en modo manual, R-GEN-04) | R-GEN-04 |
 | `ElegirPregunta(id)` | Elegir pregunta a mano si se agotaron | R-PRG-03 |
 | `YaRepeti` | Arranca los 5 s del turno (no existe en modo manual) | R-CTL-03, R-GEN-04 |
 | `Revelar(numero)` | Acierto en un turno | R-CTL-01, R-CTL-08 |
@@ -92,11 +92,13 @@ Las ❓ del plan quedaron cerradas por D18 (preguntas 8 a 15) y R-CAC-01/02 camb
 | R-CAC-05 | Si el primero no dio la #1, contesta el rival y gana el control la de más puntos | Sí |
 | R-CAC-06 | Si el primero falla y el rival acierta, el control es del rival | Sí |
 | R-CAC-07 | Si el rival dice una respuesta ya revelada (Repetida), contesta otra vez con sus 5 s. *Resuelta por D18, pregunta 10* | Sí |
-| R-CAC-08 | Si fallan los dos, se repite con la misma pregunta y la siguiente pareja. El primer cara a cara lo juegan los capitanes y luego siguen los de la fila de cada equipo. *Resuelta por D18, pregunta 9* | Sí |
-| R-CAC-09 | Al llegar al tope de 3 ciclos, pregunta de reemplazo; la segunda vez, el staff elige | Sí |
+| R-CAC-08 | *Reemplazada por R-CAC-13 en la ronda (D-46).* En el **desempate** sigue: si fallan los dos, se repite con la misma pregunta y la siguiente pareja (R-DES-03) | Sí |
+| R-CAC-09 | *Reemplazada por R-CAC-13 y R-CAC-14 en la ronda (D-46, D-47).* Ya no hay tope de 3 ciclos ni "el staff elige"; el reemplazo es opcional | No |
 | R-CAC-10 | Los aciertos del cara a cara suman al banco; los fallos no cuentan como X | Sí |
 | R-CAC-11 | Reiniciar botones (en Navidad es el mismo comando `OtraVez`) | Sí |
 | R-CAC-12 | El equipo con el control juega; no puede pasar | Sí |
+| R-CAC-13 | **Muerte súbita.** Si el primero falla y el rival también, con la misma pregunta los dos jugadores del duelo alternan una respuesta cada uno (R5 por respuesta, "Dar más tiempo" una vez). La alternancia sigue sin pausa (primero, rival, primero…); el primero en acertar se lleva el control y el banco. Fallar no cuenta como X. Solo en la ronda (el desempate no cambia). *D-46* | Sí |
+| R-CAC-14 | **Cambiar la pregunta en la muerte súbita (opcional).** La partida puede configurar `ciclosMuerteSubita` = N (1 a 10). Si nadie acierta tras N ciclos (un ciclo = una respuesta de cada equipo, además del duelo), se rota la pareja y entra una pregunta de reemplazo con botones nuevos (como un cara a cara nuevo). Sin reemplazos, `PreguntasAgotadas` (R-PRG-03). **Por defecto no está configurado: misma pregunta hasta que alguien acierte.** *D-47* | Sí |
 
 ### Turnos del equipo con el control (R-CTL)
 
@@ -284,8 +286,8 @@ Cada viñeta "Entonces" es una aserción. Lo que no se menciona no cambia.
 
 ### R-PRG-03 · Preguntas agotadas
 
-- **Dado** ronda 3, P5 y P6 ya usadas como reemplazo, y P3 llega al tope de 3 ciclos por primera vez en la ronda
-- **Cuando** fallan los dos del ciclo 3
+- **Dado** ronda 3 con `ciclosMuerteSubita` configurado (R-CAC-14), P5 y P6 ya usadas como reemplazo, y P3 en muerte súbita
+- **Cuando** se cumplen los ciclos sin acierto
 - **Entonces** estado `PreguntasAgotadas` (pausa, sin relojes); el staff ve las revisadas no usadas en la partida (P8, P9).
 
 - **Dado** `PreguntasAgotadas`
@@ -353,29 +355,27 @@ Cada viñeta "Entonces" es una aserción. Lo que no se menciona no cambia.
 - **Cuando** el staff manda `RepetidaCara` (Carmen dijo BUÑUELOS)
 - **Entonces** banco 16; X 0; sigue `Responde2` de B; R5 reinicia en 5 s con nueva generación (ver D-04).
 
-### R-CAC-08 · Fallan los dos
+### R-CAC-08 / R-CAC-09 · Sustituidas por la muerte súbita (D-46)
 
-- **Dado** ciclo 1 (Luis vs Carmen), A "No está" y `Responde2` de B
+En la ronda ya no hay ciclos ni tope: ver R-CAC-13. La pregunta de reemplazo solo entra si se configura R-CAC-14. En el desempate siguen los ciclos (R-DES-03).
+
+### R-CAC-13 · Muerte súbita
+
+- **Dado** ronda 1 con P1, Luis (A) fue primero y dijo "No está", y `Responde2` de B
+- **Cuando** el staff manda `ResponderCara(null)` (Carmen tampoco)
+- **Entonces** estado `MuerteSubita`; sigue P1; habla A (Luis, otra vez) con R5; banco 0; X 0.
+
+- **Dado** `MuerteSubita` con A hablando
 - **Cuando** el staff manda `ResponderCara(null)`
-- **Entonces** ciclo 2; `BotonesAbiertos` con P1; pareja Ana vs Diana; banco 0; X 0; sin reloj.
+- **Entonces** habla B (Carmen) con R5 nuevo; así se alternan (A, B, A, B…) hasta que alguien acierte.
 
-- **Dado** el ciclo 3 lo jugaron Beto vs Elena
-- **Cuando** toca la siguiente pareja (en otra ronda o tras un reemplazo)
-- **Entonces** vuelven los capitanes: Luis vs Carmen.
+- **Dado** `MuerteSubita` con B hablando
+- **Cuando** el staff manda `ResponderCara(3)`
+- **Entonces** la respuesta se revela y suma al banco; control B; estado `Control`; la fila del cara a cara avanza una vez (D-27).
 
-### R-CAC-09 · Tope de 3 ciclos
-
-- **Dado** ronda 1, ciclo 3 con P1, primera vez que se llega al tope en la ronda
-- **Cuando** fallan los dos
-- **Entonces** P1 queda usada y descartada; entra P5 (reemplazo); ciclo 1; `BotonesAbiertos`; banco 0.
-
-- **Dado** ronda 1 con P5, ciclo 3, segunda vez en la ronda
-- **Cuando** fallan los dos
-- **Entonces** estado `EligeControl`; sin reloj.
-
-- **Dado** `EligeControl`
-- **Cuando** el staff manda `AsignarControl(B)`
-- **Entonces** control B; banco 0; estado `Control` / `EsperaYaRepeti`.
+- **Dado** `MuerteSubita` con el R5 vencido
+- **Cuando** el staff manda `DarMasTiempo`
+- **Entonces** +5 s para el mismo equipo (una vez por respuesta). `MarcarPrimero` y `OtraVez` se rechazan.
 
 ### R-CAC-10 · Aciertos al banco, fallos sin X
 
@@ -709,12 +709,10 @@ Cada viñeta "Entonces" es una aserción. Lo que no se menciona no cambia.
 | En tablero, no #1 | Repetida | El rival contesta otra vez, R5 reinicia | `Responde2` | R-CAC-07 |
 | En tablero, no #1 | No está | Control del primero | `Control` | R-CAC-05 |
 | No está | En tablero | Control del rival | `Control` | R-CAC-06 |
-| No está | No está, ciclo 1 o 2 | Ciclo +1, siguiente pareja, misma pregunta | `BotonesAbiertos` | R-CAC-08 |
-| No está | No está, ciclo 3, 1.ª vez en la ronda | Pregunta de reemplazo, ciclo 1 | `BotonesAbiertos` | R-CAC-09 |
-| No está | No está, ciclo 3, 2.ª vez en la ronda | El staff asigna el control | `EligeControl` | R-CAC-09 |
-| No está | No está, sin reemplazo disponible | Elección manual | `PreguntasAgotadas` | R-PRG-03 |
+| No está | No está, en la ronda | Muerte súbita: alternan sin pausa (primero, rival, primero…); el primero en acertar gana el control | `MuerteSubita` | R-CAC-13 |
+| No está | No está, en el desempate, ciclo 1 o 2 | Ciclo +1, siguiente pareja, misma pregunta | `BotonesAbiertos` | R-DES-03 |
 
-En el desempate, "Control de X" = "X gana la partida" (R-DES-02), y el tope sigue R-DES-03 en lugar de R-CAC-09. Puntos iguales entre dos respuestas distintas: ver D-08.
+En el desempate, "Control de X" = "X gana la partida" (R-DES-02), y los ciclos y el tope siguen R-DES-03 (en la ronda los sustituye la muerte súbita, R-CAC-13). Puntos iguales entre dos respuestas distintas: ver D-08.
 
 ### Robo
 
@@ -819,11 +817,9 @@ stateDiagram-v2
     }
     Responde2 --> Control : ResponderCara, gana más puntos · R-CAC-05, R-CAC-06
     Responde2 --> Control : No está y el primero acertó · R-CAC-05
-    Responde2 --> BotonesAbiertos : fallan los dos, ciclo 1 o 2 · R-CAC-08
-    Responde2 --> BotonesAbiertos : fallan los dos, ciclo 3, primera vez · R-CAC-09
-    Responde2 --> EligeControl : fallan los dos, ciclo 3, segunda vez · R-CAC-09
-    Responde2 --> PreguntasAgotadas : sin reemplazo · R-PRG-03
-    EligeControl --> Control : AsignarControl · R-CAC-09
+    Responde2 --> MuerteSubita : fallan los dos en la ronda · R-CAC-13
+    MuerteSubita --> MuerteSubita : No está, habla el otro equipo · R-CAC-13
+    MuerteSubita --> Control : acierta el que habla · R-CAC-13
     PreguntasAgotadas --> BotonesAbiertos : ElegirPregunta · R-PRG-03
     Control --> [*] : el equipo con control juega · R-CAC-12
 ```
@@ -954,6 +950,8 @@ Ambigüedades que el documento no resolvía. Se eligió lo más simple; Gilberto
 | D-43 | Orden aleatorio por partida (7 dic 2026, reemplaza a D-16). `POST /api/partidas` recibe `ordenAleatorio` (booleano, **por defecto `true`** si no viene, para clientes y pruebas viejas). Con `true`, al crear la partida `ServicioDePartidas` baraja **su copia** de las preguntas, fuera del motor (como la moneda, D-31): la copia ya barajada se guarda en `Partidas` y es la que reconstruye la partida tras un reinicio (D-34), así el log la contiene y el motor sigue puro y reproducible. Con `false` la copia queda en el orden del CSV, que es el de la lista de Preguntas (D-42); ese caso **no** salta las ya jugadas, para que "lo que ves en la lista es lo que sale". Con `true` no se repite entre partidas: las preguntas se ordenan por **cuántas veces salieron** en partidas del mismo servidor (se cuenta desde el log: las que se abrieron como ronda, desempate o reemplazo; sin tablas nuevas), las nunca jugadas primero y al azar dentro de cada grupo. El motor reparte desde el principio de la copia (rondas, 2 de reemplazo, 2 de desempate) y lo que sobra queda para la elección manual (R-PRG-03). **Al agotarse el banco** (quedan menos nunca jugadas de las que usa la partida) se completa con las que menos han salido; cuando todas salieron el mismo número de veces, se vuelve a barajar todo. La pantalla Nueva partida trae el interruptor "Preguntas en orden aleatorio", activado por defecto, con la ayuda "Si lo apagas, salen en el orden de la lista de Preguntas". En pruebas el azar se inyecta con semilla (`IAzar`) |
 | D-44 | Modo manual por defecto (7 dic 2026, cambia el arranque de R-GEN-04). Las partidas nuevas nacen **con el modo manual activo**: no se programa ningún reloj, no hay "Ya repetí" y el staff muestra la etiqueta Manual. El interruptor de "Más acciones" (`CambiarModoManual(false)`) sigue activando los relojes. Dónde se fija: `ConfigPartida.ModoManualInicial` (por defecto `false` en el motor, así el motor y sus pruebas no cambian); `Motor.Crear` lo copia a `EstadoPartida.ModoManual`. `POST /api/partidas` acepta `modoManual` (booleano, **por defecto `true`** si no viene) y lo guarda en la configuración de la partida, que ya forma parte del log (D-34): el estado inicial se deriva del log y reconstruye igual tras un reinicio. Sin esquema nuevo: las partidas guardadas antes no traen el campo, se leen con `false` y siguen con relojes. Las pruebas que dependen de relojes lo piden (`modoManual: false`) |
 | D-45 | Ojo de la pregunta = mostrar en el tablero (7 dic 2026). Hasta ahora `PreguntaMostrada` se encendía con `MarcarPrimero` y alimentaba al tablero; en el staff, el ojo solo ocultaba la pregunta en su propia pantalla (inútil). Ahora: **en el staff la pregunta siempre se ve** y el ojo controla si **el tablero la muestra durante el cara a cara y el desempate**. Comando `AlternarPreguntaEnTablero` (rol Staff, con `turnoId`, idempotente por `commandId` en Application), evento `PreguntaEnTableroCambiada { visible }` que queda en el log y estado `PreguntaEnTablero`. Solo se acepta en `CaraACara` y `Desempate` con pregunta abierta (otra fase → `EstadoInvalido`); no cambia el `turnoId`, no es una acción deshacible ni la deshace Deshacer. **Nace oculta** al abrir cada pregunta (ronda, desempate, reemplazo o elegida a mano). La vista del tablero trae `pregunta` en el cara a cara y el desempate **solo con el ojo encendido**; en `Control`, `Robo` y `FinRonda` (y fases siguientes) sigue como antes, visible desde que `PreguntaMostrada` se enciende (al ganar el control), así que `MarcarPrimero` ya no la muestra. Anti-fuga: solo viaja el texto de la pregunta, nunca respuestas sin revelar. `VistaStaff.preguntaEnTablero` dice si el tablero la muestra ahora, para pintar el ojo. Las partidas guardadas se leen igual: no hay eventos viejos que lo contradigan (en el cara a cara de una partida abierta antes del cambio la pregunta quedará oculta hasta tocar el ojo) |
+| D-46 | Muerte súbita (8 dic 2026, reemplaza a R-CAC-08 y R-CAC-09 **en la ronda**). Si el primero falla y el rival también, no se rota la pareja ni se cambia la pregunta: entra `MuerteSubita` con la misma pregunta. Los dos jugadores del duelo alternan una respuesta cada uno (R5 y "Dar más tiempo" como siempre); la alternancia sigue sin pausa: primero, rival, primero, rival… (tras los dos fallos del duelo vuelve a hablar quien ganó el botón). El primero en acertar gana el control y su respuesta suma al banco; fallar no es X ni se descarta. No hay "Repetida" (no hay nada revelado). El desempate no cambia. Consecuencias: por defecto la ronda no gasta reemplazos, y desaparecen el paso `EligeControl` y el evento `EleccionDeControlPedida`; los 2 reemplazos se siguen reservando al EMPEZAR por si se activa D-47 |
+| D-47 | Cambio de pregunta opcional en la muerte súbita (8 dic 2026). `ConfigPartida.CiclosMuerteSubita` (`ciclosMuerteSubita` en `POST /api/partidas`, entero 1 a 10, vacío = nunca; **por defecto vacío**). Con N, tras N ciclos de muerte súbita sin acierto la pareja rota y entra el siguiente reemplazo con botones nuevos (ciclo 1); si no quedan, `PreguntasAgotadas`. Falta el control en la pantalla de configurar partida (pendiente de diseño en Figma) |
 
 ## Dudas abiertas (historial)
 

@@ -123,7 +123,13 @@ public sealed class Proyector(IMotor motor) : IProyector
         e.ModoManual,
         e.EnDesempate ? Math.Min(e.Topes + 1, Motor.PreguntasDeDesempate) : null,
         ahora.ToUnixTimeMilliseconds(),
-        IntentosDe(e));
+        IntentosDe(e),
+        MuerteSubitaDe(e));
+
+    private static MuerteSubitaVista? MuerteSubitaDe(EstadoPartida e) =>
+        e.Fase == Fase.CaraACara && e.CaraACara is { Paso: PasoCara.MuerteSubita } c
+            ? new MuerteSubitaVista(Motor.EquipoQueHabla(e), 1 + ((c.Intentos.Count - 2) / 2), e.Config.CiclosMuerteSubita)
+            : null;
 
     /// <summary>Lo dicho en el cara a cara. Texto y puntos solo de respuestas reveladas: va también al tablero (ADR 0009).</summary>
     private static List<IntentoVista> IntentosDe(EstadoPartida e) =>
@@ -141,7 +147,7 @@ public sealed class Proyector(IMotor motor) : IProyector
 
     private static string? JugadorVisible(EstadoPartida e, Equipo equipo) => e.Fase switch
     {
-        Fase.CaraACara or Fase.Desempate when e.CaraACara?.Paso is not (PasoCara.EligeControl or PasoCara.Sorteo) =>
+        Fase.CaraACara or Fase.Desempate when e.CaraACara?.Paso is not PasoCara.Sorteo =>
             Motor.JugadorDeCara(e, equipo),
         Fase.Control when e.EnControl == equipo => Motor.JugadorEnTurno(e, equipo),
         _ => null,
@@ -250,7 +256,8 @@ public sealed class Proyector(IMotor motor) : IProyector
 
         return e.Fase switch
         {
-            Fase.CaraACara when e.CaraACara?.Paso == PasoCara.EligeControl => "Fallaron los dos otra vez: asigna el control.",
+            Fase.CaraACara when e.CaraACara?.Paso == PasoCara.MuerteSubita =>
+                $"Muerte súbita: responde {Motor.JugadorDeCara(e, Motor.EquipoQueHabla(e)) ?? Nombre(e, Motor.EquipoQueHabla(e))}.",
             Fase.Desempate when e.CaraACara?.Paso == PasoCara.Sorteo => "Siguen empatados: lanza la moneda.",
             Fase.PreguntasAgotadas => libres > 0
                 ? "Se agotaron las preguntas: elige una."

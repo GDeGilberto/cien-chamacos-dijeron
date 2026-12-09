@@ -11,7 +11,7 @@ function vistaStaff(seq: number, turnoId = seq, partidaId = 'p1'): SobreVista {
     comun: {
       partidaId, fase: 'Control', ronda: null, a: equipo, b: equipo, banco: 0, xs: 0, reloj: null,
       pausa: null, ganador: null, primeroEnCara: null, turnoId,
-      ciclo: null, modoManual: false, preguntaDesempate: null, ahoraEpochMs: Date.now(), intentos: [],
+      ciclo: null, modoManual: false, preguntaDesempate: null, ahoraEpochMs: Date.now(), intentos: [], muerteSubita: null,
     },
     pregunta: null, casillas: [], comandosPermitidos: ['MarcarX'], puedeDeshacer: false, ultimaAccion: null, aviso: null,
     preguntasLibres: [], beneficiario: null, restantesPorMostrar: [], audio: { volumen: 70, silenciado: false, musica: true, efectos: true }, preguntaEnTablero: false,

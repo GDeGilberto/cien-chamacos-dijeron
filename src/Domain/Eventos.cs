@@ -6,7 +6,7 @@ namespace CienChamacos.Domain;
 /// <summary>De dónde salió una pregunta nueva a mitad de ronda o desempate.</summary>
 public enum OrigenPregunta
 {
-    /// <summary>Reemplazo tras el 1.er tope de ciclos (R-CAC-09).</summary>
+    /// <summary>Reemplazo guardado al EMPEZAR; solo se usa si la partida configura cambiar la pregunta en la muerte súbita (R-CAC-14).</summary>
     Reemplazo,
 
     /// <summary>2.ª pregunta de desempate (R-DES-03).</summary>
@@ -121,8 +121,8 @@ public sealed record CicloFallido : EventoJuego;
 /// <summary>Fallaron los dos en el ciclo 3 (R-CAC-09, R-DES-03).</summary>
 public sealed record TopeAlcanzado : EventoJuego;
 
-/// <summary>2.º tope en la ronda: el staff asigna el control (R-CAC-09).</summary>
-public sealed record EleccionDeControlPedida : EventoJuego;
+/// <summary>Fallaron los dos en la ronda: muerte súbita, alternan respuestas hasta que alguien acierte (R-CAC-13, D-46).</summary>
+public sealed record MuerteSubitaIniciada : EventoJuego;
 
 /// <summary>2.º tope en el desempate: falta lanzar la moneda (R-DES-03).</summary>
 public sealed record SorteoPedido : EventoJuego;

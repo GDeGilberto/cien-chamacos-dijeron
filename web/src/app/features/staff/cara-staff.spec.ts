@@ -1,4 +1,5 @@
 ﻿import { VistaTablero } from '../../core/contratos';
+import { TEXTOS } from '../../core/textos';
 import { ESCENAS, SimuladorJuego } from '../../core/simulador/simulador';
 import { montarPantalla, simuladorEn } from '../../pantallas.testing';
 import { PantallaStaff } from './staff';
@@ -137,18 +138,56 @@ describe('Marcador del staff: equipo en turno y equipo en espera (gris)', () => 
   });
 });
 
+describe('CaraStaff: muerte súbita (P-STF-54 y 55)', () => {
+  it('el título dice MUERTE SÚBITA, no hay chip de ciclo ni Otra vez, y el TURNO es de quien habla', async () => {
+    const sim = simuladorEn('muerte-subita');
+    const { el, conexion } = await montarPantalla(PantallaStaff, sim);
+    try {
+      const ms = conexion.vista<'Staff'>()!.comun.muerteSubita!;
+      expect(ms.habla).toBe('A');
+      expect(ms.deCiclos).toBeNull();
+      expect(el.querySelector('h1')!.textContent).toContain(TEXTOS.staff.muerteSubita);
+      expect(el.textContent).not.toContain('CICLO');
+      expect(el.textContent).toContain('MUERTE SÚBITA · RESPONDE');
+      expect(el.textContent).toContain(TEXTOS.staff.muerteSubitaAyuda);
+      expect(el.textContent).not.toContain(TEXTOS.staff.reiniciar);
+      expect(el.textContent).not.toContain(TEXTOS.staff.repetidaAyuda);
+      expect(el.querySelector('app-marcador.equipo-A')!.classList).toContain('turno');
+      expect(el.querySelector('app-marcador.equipo-B')!.classList).toContain('atenuado');
+    } finally {
+      sim.cerrar();
+    }
+  });
+
+  it('un «No está» pasa el turno al otro equipo y no marca X', async () => {
+    const sim = simuladorEn('muerte-subita');
+    const { f, el, conexion } = await montarPantalla(PantallaStaff, sim);
+    try {
+      await conexion.enviar('ResponderCara', { numero: null });
+      await vi.waitFor(() => {
+        f.detectChanges();
+        expect(conexion.vista<'Staff'>()!.comun.muerteSubita!.habla).toBe('B');
+        expect(el.querySelector('app-marcador.equipo-B')!.classList).toContain('turno');
+      });
+      expect(conexion.vista<'Staff'>()!.comun.xs).toBe(0);
+    } finally {
+      sim.cerrar();
+    }
+  });
+});
+
 describe('Toast de control al terminar el cara a cara', () => {
   const textoToast = (el: HTMLElement) => el.querySelector('app-aviso.t-Control')?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
 
-  it('al asignar el control sale «SE QUEDAN CON EL CONTROL» con el nombre del equipo y no estaba antes', async () => {
-    const sim = simuladorEn('elige-control');
+  it('al acertar en la muerte súbita sale «SE QUEDAN CON EL CONTROL» con el nombre del equipo y no estaba antes', async () => {
+    const sim = simuladorEn('muerte-subita');
     const { f, el, conexion } = await montarPantalla(PantallaStaff, sim);
     try {
       expect(textoToast(el)).toBeNull(); // no sale por cargar la pantalla
       const comun = () => conexion.vista<'Staff'>()!.comun;
       expect(comun().fase).toBe('CaraACara');
       const nombreA = comun().a.nombre;
-      await conexion.enviar('AsignarControl', { equipo: 'A' });
+      await conexion.enviar('ResponderCara', { numero: 1 }); // habla A (Luis) y acierta
       await vi.waitFor(() => {
         f.detectChanges();
         expect(comun().fase).toBe('Control');

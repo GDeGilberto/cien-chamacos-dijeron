@@ -12,7 +12,7 @@ const aparece = (texto: string, palabra: string) =>
 const ESCENAS_TABLERO: (number | string)[] = [
   ESCENAS['bienvenida'], ESCENAS['reglas'], ESCENAS['cara'], ESCENAS['responde'], ESCENAS['rival'], ESCENAS['control'],
   ESCENAS['ronda'], ESCENAS['x'], ESCENAS['robo'], ESCENAS['fin'], ESCENAS['reparto'], ESCENAS['fin-completo'],
-  'desempate', 'desempate-cara', 'sorteo', 'elige-control', 'pausa', 'ganador',
+  'desempate', 'desempate-cara', 'sorteo', 'muerte-subita', 'pausa', 'ganador',
 ];
 
 describe('Tablero en el DOM: nunca muestra respuestas sin revelar (ADR 0009)', () => {
@@ -40,13 +40,15 @@ describe('Tablero en el DOM: nunca muestra respuestas sin revelar (ADR 0009)', (
   }
 });
 
-describe('Tablero en EligeControl (H-02)', () => {
-  it('dice que el staff elige, sin aviso del servidor (sale de la vista)', async () => {
-    const sim = simuladorEn('elige-control');
+describe('Tablero en la muerte súbita (R-CAC-13)', () => {
+  it('dice MUERTE SÚBITA, quién responde y no muestra ciclos', async () => {
+    const sim = simuladorEn('muerte-subita');
     try {
       const { el } = await montarPantalla(PantallaTablero, sim);
-      expect((sim.vista('Tablero').payload as VistaTablero).aviso).toBeNull();
-      expect(el.textContent).toContain(TEXTOS.tablero.eligeControl);
+      expect(el.textContent).toContain(TEXTOS.tablero.muerteSubita);
+      expect(el.textContent).toContain(TEXTOS.tablero.vs);
+      expect(el.textContent).toContain('RESPONDE');
+      expect(el.textContent).not.toContain('CICLO');
     } finally {
       sim.cerrar();
     }

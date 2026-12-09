@@ -69,9 +69,12 @@ public class ProyectorTests
         Assert.Equal("¡Se acabó el tiempo, Carmen!", j.Presentador.Guion);
 
         j.Y(C.Cara(null));
-        Assert.EndsWith("Ciclo 2 de 3.", j.Presentador.Guion);
+        Assert.Equal("¡Muerte súbita! Nadie le atinó. El que acierte primero se queda con el control. Los Tamaleros: Luis, ¡sigues tú!", j.Presentador.Guion);
+        j.Y(C.Cara(null));
+        Assert.Equal("No está. Las Pozoleras: Carmen, ¡te toca!", j.Presentador.Guion);
+        j.Y(C.Cara(null));
 
-        j.Y(C.Primero(Equipo.A)).Y(C.Cara(1));
+        j.Y(C.Cara(1));
         Assert.Equal("Luis, repite la pregunta en voz alta.", j.Presentador.Guion);
         Assert.Contains("Ya repetí", j.Presentador.Siguiente);
         j.Y(C.YaRepeti());
@@ -100,22 +103,9 @@ public class ProyectorTests
     [Fact]
     public void Guion_y_avisos_en_las_fases_especiales()
     {
-        var j = Juego.EnRonda1().LlegaAlTope().LlegaAlTope();
-        Assert.Contains("Nadie le atinó", j.Presentador.Guion);
-
-        var agotadas = Juego.EnRonda1(preguntas: Datos.Banco(8));
-        for (var r = 0; r < 2; r++)
-        {
-            agotadas.LlegaAlTope().LlegaAlTope().Y(C.Asignar(Equipo.A)).RondaRapidaDesdeControl().Siguiente();
-        }
-
-        agotadas.LlegaAlTope();
-        Assert.Equal(Fase.PreguntasAgotadas, agotadas.Estado.Fase);
-        Assert.Contains("hoja impresa", agotadas.Staff.Aviso);
-        Assert.Empty(agotadas.Staff.PreguntasLibres);
-        Assert.Contains("escogiendo otra pregunta", agotadas.Presentador.Guion);
-        Assert.Equal("Un momento…", agotadas.Tablero.Aviso);
-        Assert.Null(agotadas.Presentador.Siguiente);
+        var j = Juego.EnRonda1().MuerteSubita();
+        Assert.Contains("Muerte súbita", j.Presentador.Guion);
+        Assert.Contains("Muerte súbita", j.Staff.Aviso);
 
         var desempate = Juego.EmpateEn200().Siguiente();
         Assert.StartsWith("Desempate.", desempate.Presentador.Guion);

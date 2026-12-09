@@ -30,12 +30,17 @@ internal static class EndpointsDePartidas
             errores["multiplicadores"] = ["Al menos una ronda, con multiplicadores positivos"];
         }
 
+        if (solicitud.CiclosMuerteSubita is < 1 or > 10)
+        {
+            errores["ciclosMuerteSubita"] = ["Entre 1 y 10 ciclos, o sin valor para no cambiar nunca la pregunta"];
+        }
+
         if (errores.Count > 0 || a is null || b is null)
         {
             return Results.ValidationProblem(errores);
         }
 
-        var config = new ConfigPartida(a, b, multiplicadores, Tiempos.PorDefecto, solicitud.ModoManual ?? true); // D-44: sin relojes por defecto
+        var config = new ConfigPartida(a, b, multiplicadores, Tiempos.PorDefecto, solicitud.ModoManual ?? true, solicitud.CiclosMuerteSubita); // D-44: sin relojes por defecto
         var partidaId = await servicio.CrearAsync(config, solicitud.OrdenAleatorio ?? true, ct);
         return Results.Created($"/api/partidas/{partidaId}", new { partidaId });
     }
@@ -56,4 +61,4 @@ internal static class EndpointsDePartidas
 
 internal sealed record SolicitudEquipo(string? Nombre, IReadOnlyList<string?>? Integrantes);
 
-internal sealed record SolicitudPartida(SolicitudEquipo? EquipoA, SolicitudEquipo? EquipoB, IReadOnlyList<int>? Multiplicadores, bool? OrdenAleatorio = null, bool? ModoManual = null);
+internal sealed record SolicitudPartida(SolicitudEquipo? EquipoA, SolicitudEquipo? EquipoB, IReadOnlyList<int>? Multiplicadores, bool? OrdenAleatorio = null, bool? ModoManual = null, int? CiclosMuerteSubita = null);

@@ -160,9 +160,15 @@ export class SimuladorJuego {
         base();
         ajustar({ fase: 'Abandonada', reloj: null });
         return true;
-      case 'elige-control':
+      case 'muerte-subita':
         this.irAEscena(2);
-        ajustar({ cara: { paso: 'EligeControl', primero: null, puntosPrimero: null, ciclo: 3, topes: 1 } });
+        ajustar({
+          cara: { paso: 'MuerteSubita', primero: 'A', puntosPrimero: null, ciclo: 1, topes: 0 },
+          intentos: [
+            { equipo: 'A', jugador: 'Luis', numero: null },
+            { equipo: 'B', jugador: 'Carmen', numero: null },
+          ],
+        });
         return true;
       case 'pausa':
         this.irAEscena(7);

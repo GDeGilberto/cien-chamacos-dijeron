@@ -161,7 +161,22 @@ internal sealed class Juego
     /// <summary>Fallan los dos en el ciclo actual.</summary>
     public Juego FallanLosDos() => Y(C.Primero(Equipo.A)).Y(C.Cara(null)).Y(C.Cara(null));
 
-    /// <summary>Fallan los dos en tres ciclos seguidos (tope, R-CAC-09).</summary>
+    /// <summary>Fallan los dos en la ronda y entra la muerte súbita; sigue A, que ganó el botón (R-CAC-13).</summary>
+    public Juego MuerteSubita() => FallanLosDos();
+
+    /// <summary>Muerte súbita desde BotonesAbiertos: <paramref name="ganador"/> acierta la #1 y se lleva el control (banco 30 × mult).</summary>
+    public Juego ControlPorMuerteSubita(Equipo ganador)
+    {
+        MuerteSubita();
+        if (ganador == Equipo.B)
+        {
+            Y(C.Cara(null)); // A abre y falla: le toca a B
+        }
+
+        return Y(C.Cara(1));
+    }
+
+    /// <summary>Fallan los dos en tres ciclos seguidos en el desempate (tope, R-DES-03).</summary>
     public Juego LlegaAlTope() => FallanLosDos().FallanLosDos().FallanLosDos();
 
     /// <summary>Ronda 4 repartida con marcador 200 – 200 (ajustes con motivo, R-BAN-04).</summary>

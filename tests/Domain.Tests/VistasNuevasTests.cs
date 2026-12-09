@@ -6,17 +6,15 @@ namespace CienChamacos.Domain.Tests;
 public class VistasNuevasTests
 {
     [Fact]
-    public void El_ciclo_del_cara_a_cara_va_de_1_a_3_y_es_null_fuera_de_el()
+    public void El_ciclo_del_cara_a_cara_es_1_en_la_ronda_y_null_fuera_de_el()
     {
         var j = Juego.EnRonda1();
         Assert.Equal(1, j.Tablero.Comun.Ciclo);
 
-        j.FallanLosDos();
-        Assert.Equal(2, j.Tablero.Comun.Ciclo);
-        j.FallanLosDos();
-        Assert.Equal(3, j.Staff.Comun.Ciclo);
+        j.MuerteSubita(); // en la ronda ya no hay ciclos: sigue en 1 (D-46)
+        Assert.Equal(1, j.Staff.Comun.Ciclo);
 
-        j.ControlDeA();
+        j.Y(C.Cara(1));
         Assert.Null(j.Presentador.Comun.Ciclo);
     }
 
@@ -70,7 +68,7 @@ public class VistasNuevasTests
     }
 
     [Fact]
-    public void R_CAC_08_no_esta_se_ve_como_intento_sin_texto()
+    public void R_CAC_13_no_esta_se_ve_como_intento_sin_texto()
     {
         var j = Juego.EnRonda1().Y(C.Primero(Equipo.B)).Y(C.Cara(null));
 
@@ -78,7 +76,7 @@ public class VistasNuevasTests
 
         Assert.Equal(new IntentoVista(Equipo.B, "Carmen", true, null, null, null), intento);
         j.Y(C.Cara(null));
-        Assert.Empty(j.Tablero.Comun.Intentos); // ciclo 2: pareja nueva
+        Assert.Equal(2, j.Tablero.Comun.Intentos.Count); // sigue en muerte súbita con los dos duelistas
     }
 
     [Fact]

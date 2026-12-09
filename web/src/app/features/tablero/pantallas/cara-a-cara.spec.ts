@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Equipo, VistaTablero } from '../../../core/contratos';
 import { ESCENAS } from '../../../core/simulador/simulador';
+import { TEXTOS } from '../../../core/textos';
 import { simuladorEn } from '../../../pantallas.testing';
 import { CaraACaraTablero } from './cara-a-cara';
 
@@ -56,11 +57,28 @@ describe('Cara a cara: el rival del ganador del botón se ve atenuado', () => {
     expect(el.querySelectorAll('.equipo.destacado').length).toBe(0);
   });
 
-  it('en EligeControl y en el Sorteo no se atenúa ninguno', () => {
-    for (const escena of ['elige-control', 'sorteo']) {
-      const el = montarCara(vistaDe(escena));
-      expect(el.querySelectorAll('.equipo.atenuado').length, escena).toBe(0);
-    }
+  it('en el Sorteo no se atenúa ninguno', () => {
+    const el = montarCara(vistaDe('sorteo'));
+    expect(el.querySelectorAll('.equipo.atenuado').length).toBe(0);
+  });
+
+  it('en la muerte súbita el equipo que habla va a color, el otro en gris, el centro dice VS y no hay ciclo (P-TAB-39 y 40)', () => {
+    const v = vistaDe('muerte-subita');
+    const ms = v.comun.muerteSubita!;
+    expect(ms.habla).toBe('A');
+    let el = montarCara(v);
+    expect(el.querySelector('.titulo')!.textContent).toContain(TEXTOS.tablero.muerteSubita);
+    expect(el.querySelector('.ya')!.textContent).toContain(TEXTOS.tablero.vs);
+    expect(el.querySelector('.ciclo')).toBeNull();
+    expect(el.querySelector('.equipo.a')!.classList).toContain('destacado');
+    expect(el.querySelector('.equipo.b')!.classList).toContain('atenuado');
+    expect(el.querySelector('.banner')!.textContent).toContain('RESPONDE');
+
+    v.comun.muerteSubita = { habla: 'B', ciclo: 1, deCiclos: 2 }; // con límite, el tablero tampoco muestra ciclos
+    el = montarCara(v);
+    expect(el.querySelector('.equipo.b')!.classList).toContain('destacado');
+    expect(el.querySelector('.equipo.a')!.classList).toContain('atenuado');
+    expect(el.querySelector('.ciclo')).toBeNull();
   });
 
   it('en la transición de control ganado, el otro equipo se atenúa', () => {

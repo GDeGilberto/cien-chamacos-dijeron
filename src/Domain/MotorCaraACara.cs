@@ -58,7 +58,7 @@ public sealed partial class Motor
     {
         var e = s.Estado;
         var paso = Paso(e);
-        if (paso is not (PasoCara.RespondePrimero or PasoCara.RespondeRival))
+        if (paso is not (PasoCara.RespondePrimero or PasoCara.RespondeRival or PasoCara.MuerteSubita))
         {
             return Invalido("Nadie está respondiendo en el cara a cara.");
         }
@@ -69,7 +69,12 @@ public sealed partial class Motor
         }
 
         var cara = e.CaraACara!;
-        var equipo = paso == PasoCara.RespondePrimero ? cara.Primero!.Value : cara.Primero!.Value.Rival();
+        var equipo = paso switch
+        {
+            PasoCara.RespondePrimero => cara.Primero!.Value,
+            PasoCara.MuerteSubita => EquipoQueHabla(e),
+            _ => cara.Primero!.Value.Rival(),
+        };
         var respuesta = numero is int num ? BuscarRespuesta(e, num) : null;
 
         s.Accion(respuesta is null ? "Cara a cara: No está" : $"Cara a cara: {respuesta.Texto}");
@@ -82,6 +87,25 @@ public sealed partial class Motor
             Numero = numero,
             Puntos = (respuesta?.Puntos ?? 0) * Multiplicador(e), // R-CAC-10: los aciertos suman al banco
         });
+
+        if (paso == PasoCara.MuerteSubita)
+        {
+            // R-CAC-13: el primero en acertar se lleva el control; si no, habla el otro equipo.
+            if (respuesta is not null)
+            {
+                Resolver(s, equipo);
+            }
+            else if (TocaCambiarPregunta(e, cara.Intentos.Count + 1))
+            {
+                CambiarPreguntaDeMuerteSubita(s); // R-CAC-14
+            }
+            else
+            {
+                s.IniciarReloj(TipoReloj.CaraACara, e.Config.Tiempos.CaraACara);
+            }
+
+            return null;
+        }
 
         if (paso == PasoCara.RespondePrimero)
         {
@@ -101,7 +125,15 @@ public sealed partial class Motor
         var puntosRival = respuesta?.Puntos;
         if (puntosPrimero is null && puntosRival is null)
         {
-            AmbosFallaron(s); // R-CAC-08, R-CAC-09
+            if (e.EnDesempate)
+            {
+                AmbosFallaron(s); // R-DES-03
+            }
+            else
+            {
+                s.Emitir(new MuerteSubitaIniciada { En = s.Ahora }); // R-CAC-13, D-46
+                s.IniciarReloj(TipoReloj.CaraACara, e.Config.Tiempos.CaraACara);
+            }
         }
         else
         {
@@ -111,6 +143,33 @@ public sealed partial class Motor
         }
 
         return null;
+    }
+
+    /// <summary>R-CAC-13: la alternancia sigue sin pausa (primero, rival, primero…); tras los dos fallos del duelo vuelve a hablar quien ganó el botón.</summary>
+    public static Equipo EquipoQueHabla(EstadoPartida e)
+    {
+        var cara = e.CaraACara!;
+        return cara.Intentos.Count % 2 == 0 ? cara.Primero!.Value : cara.Primero!.Value.Rival();
+    }
+
+    /// <summary>R-CAC-14: opcional. Con N configurado, tras N ciclos completos de muerte súbita (2 respuestas falladas cada uno,
+    /// además de las 2 del duelo) se cambia la pregunta. <paramref name="intentos"/> ya cuenta la que acaba de fallar.</summary>
+    private static bool TocaCambiarPregunta(EstadoPartida e, int intentos) =>
+        e.Config.CiclosMuerteSubita is int n && intentos == 2 + (2 * n);
+
+    /// <summary>Se rota la pareja (se jugó un ciclo completo, D-27) y entra un reemplazo, otra vez con botones; sin reemplazos, R-PRG-03.</summary>
+    private static void CambiarPreguntaDeMuerteSubita(Salida s)
+    {
+        s.Emitir(new ParejaRotada { En = s.Ahora });
+        var reemplazos = s.Estado.Reemplazos;
+        if (reemplazos.IsEmpty)
+        {
+            s.Emitir(new PreguntasSeAgotaron { En = s.Ahora });
+        }
+        else
+        {
+            s.Emitir(new PreguntaCambiada { En = s.Ahora, PreguntaId = reemplazos[0], Origen = OrigenPregunta.Reemplazo });
+        }
     }
 
     private static int? PuntosDe(EstadoPartida e, int? numero) =>
@@ -145,7 +204,7 @@ public sealed partial class Motor
         }
     }
 
-    /// <summary>R-CAC-08: siguiente pareja; en el ciclo 3, R-CAC-09 / R-DES-03 / R-PRG-03.</summary>
+    /// <summary>Solo el desempate (R-DES-03, R-PRG-03): en la ronda fallar los dos lleva a la muerte súbita (R-CAC-13).</summary>
     private static void AmbosFallaron(Salida s)
     {
         s.Emitir(new ParejaRotada { En = s.Ahora });
@@ -159,32 +218,27 @@ public sealed partial class Motor
         var e = s.Estado;
         if (e.Topes >= 2)
         {
-            // 2.º tope: en la ronda elige el staff; en el desempate, moneda.
-            s.Emitir(e.EnDesempate ? new SorteoPedido { En = s.Ahora } : new EleccionDeControlPedida { En = s.Ahora });
+            s.Emitir(new SorteoPedido { En = s.Ahora });
             return;
         }
 
-        var (cola, origen) = e.EnDesempate
-            ? (e.Desempates, OrigenPregunta.Desempate)
-            : (e.Reemplazos, OrigenPregunta.Reemplazo);
-        if (cola.IsEmpty)
+        if (e.Desempates.IsEmpty)
         {
-            s.Emitir(new PreguntasSeAgotaron { En = s.Ahora }); // R-PRG-03
+            s.Emitir(new PreguntasSeAgotaron { En = s.Ahora });
         }
         else
         {
-            s.Emitir(new PreguntaCambiada { En = s.Ahora, PreguntaId = cola[0], Origen = origen });
+            s.Emitir(new PreguntaCambiada { En = s.Ahora, PreguntaId = e.Desempates[0], Origen = OrigenPregunta.Desempate });
         }
     }
 
-    /// <summary>R-CAC-09 (EligeControl) y R-GEN-04 (modo manual, con la ronda abierta; D-29).</summary>
+    /// <summary>R-GEN-04 (modo manual, con la ronda abierta; D-29).</summary>
     private static Rechazo? DarControl(Salida s, Equipo equipo)
     {
         var e = s.Estado;
-        var eligeControl = e.Fase == Fase.CaraACara && Paso(e) == PasoCara.EligeControl;
         var manual = e.ModoManual && e.Ronda > 0
             && e.Fase is Fase.CaraACara or Fase.Control or Fase.Robo or Fase.PreguntasAgotadas;
-        if (!eligeControl && !manual)
+        if (!manual)
         {
             return Invalido("Ahora no se puede asignar el control.");
         }

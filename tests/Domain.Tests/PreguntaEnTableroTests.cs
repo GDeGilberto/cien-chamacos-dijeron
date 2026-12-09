@@ -83,13 +83,13 @@ public class PreguntaEnTableroTests
     }
 
     [Fact]
-    public void D_45_cada_pregunta_nueva_vuelve_a_ocultarse_incluido_el_reemplazo()
+    public void D_45_cada_pregunta_nueva_vuelve_a_ocultarse_en_el_desempate()
     {
-        var j = Juego.EnRonda1().Y(C.Ojo());
+        var j = Juego.EmpateEn200().Siguiente().Y(C.Ojo());
         Assert.NotNull(j.Tablero.Pregunta);
 
-        j.LlegaAlTope(); // entra la pregunta de reemplazo
-        Assert.Equal("P5", j.Estado.Pregunta!.Id);
+        j.LlegaAlTope(); // entra la 2.ª pregunta de desempate
+        Assert.Equal("P8", j.Estado.Pregunta!.Id);
         Assert.Null(j.Tablero.Pregunta);
         Assert.False(j.Staff.PreguntaEnTablero);
     }

@@ -46,7 +46,7 @@
 
   @case ('responde') {
     <div class="titulo">
-      <h1 class="c-titulo">{{ desempate() ? t.desempate : t.caraACara }}</h1>
+      <h1 class="c-titulo">{{ muerteSubita() ? t.muerteSubita : desempate() ? t.desempate : t.caraACara }}</h1>
       @if (ciclo(); as e) {
         <span class="pildora c-rotulo">{{ e }}</span>
       }
@@ -55,7 +55,9 @@
       }
     </div>
     <app-cabecera-staff [compacta]="true" [conMarcador]="true" [equipoActivo]="responde()" [grande]="true" [ojo]="true" />
-    <p class="instruccion c-rotulo">{{ t.queRespondio(jugador().toUpperCase()) }}</p>
+    <p class="instruccion c-rotulo">
+      {{ muerteSubita() ? t.muerteSubitaInstruccion(jugador().toUpperCase()) : t.queRespondio(jugador().toUpperCase()) }}
+    </p>
     <app-lista-respuestas
       [casillas]="a.vista()!.casillas"
       [puedeOculta]="a.puede('ResponderCara')"
@@ -66,6 +68,8 @@
     />
     @if (contestaRival()) {
       <p class="c-nota ayuda">{{ t.repetidaAyuda }}</p>
+    } @else if (muerteSubita()) {
+      <p class="c-nota ayuda">{{ t.muerteSubitaAyuda }}</p>
     }
     <div class="acciones">
       <app-boton-staff
@@ -77,29 +81,6 @@
       >
       @if (a.puede('OtraVez')) {
         <app-boton-mantener [texto]="t.reiniciar" [deshabilitado]="a.deshabilitado('OtraVez')" (completar)="a.enviar('OtraVez', {})" />
-      }
-    </div>
-    <app-pie-staff />
-  }
-
-  @case ('elige') {
-    <h1 class="c-titulo amarillo">{{ t.quienControl }}</h1>
-    <p class="c-cuerpo ayuda">{{ t.quienControlDetalle }}</p>
-    @if (comun.intentos.length) {
-      <p class="c-rotulo ayuda">{{ resumen }}</p>
-      <app-intentos [comun]="comun" />
-    }
-    <app-cabecera-staff />
-    <div class="equipos">
-      @for (e of ['A', 'B']; track e) {
-        <app-boton-staff
-          [tipo]="e === 'A' ? 'equipo-a' : 'equipo-b'"
-          tamano="grande"
-          [esperando]="a.esperando('AsignarControl')"
-          [deshabilitado]="a.deshabilitado('AsignarControl')"
-          (pulsar)="a.enviar('AsignarControl', { equipo: $any(e) })"
-          >{{ a.nombre($any(e)) }}</app-boton-staff
-        >
       }
     </div>
     <app-pie-staff />

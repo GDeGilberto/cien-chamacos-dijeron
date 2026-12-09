@@ -2,12 +2,15 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { VistaComun } from '../../core/contratos';
 import { TEXTOS } from '../../core/textos';
 
-/** "CICLO 2 DE 3" en el cara a cara; "PREGUNTA 1 DE 2" en el desempate; null en las demás fases. */
+/**
+ * "PREGUNTA 1 DE 2" en el desempate; "CICLO 1 DE 2" en la muerte súbita solo si la partida cambia de pregunta (R-CAC-14);
+ * null en las demás fases: en la ronda ya no hay ciclos (D-46).
+ */
 export function etiquetaDeCiclo(c: VistaComun | null): string | null {
   if (!c) return null;
   if (c.fase === 'Desempate' && c.preguntaDesempate !== null) return TEXTOS.preguntaDesempate(c.preguntaDesempate);
-  if (c.fase === 'CaraACara' && c.ciclo !== null) return TEXTOS.ciclo(c.ciclo);
-  return null;
+  const ms = c.muerteSubita;
+  return ms && ms.deCiclos !== null ? TEXTOS.cicloMuerteSubita(ms.ciclo, ms.deCiclos) : null;
 }
 
 /**

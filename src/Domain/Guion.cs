@@ -63,8 +63,8 @@ public static class Guion
         var prefijo = e.EnDesempate ? "Desempate. " : $"Ronda {e.Ronda}. ";
         switch (c.Paso)
         {
-            case PasoCara.EligeControl:
-                return "Nadie le atinó. Los jueces deciden quién se queda con el control.";
+            case PasoCara.MuerteSubita:
+                return MuerteSubita(e, c);
             case PasoCara.Sorteo:
                 return "¡Seguimos empatados! Esto se decide con un volado.";
             case PasoCara.EsperandoBoton:
@@ -78,6 +78,20 @@ public static class Guion
             default:
                 return Rival(e, c);
         }
+    }
+
+    private static string MuerteSubita(EstadoPartida e, CaraACaraEstado c)
+    {
+        var equipo = Motor.EquipoQueHabla(e);
+        var jugador = Quien(Motor.JugadorDeCara(e, equipo), e, equipo);
+        if (e.AvisoPendiente)
+        {
+            return $"¡Se acabó el tiempo, {jugador}!";
+        }
+
+        return c.Intentos.Count <= 2
+            ? $"¡Muerte súbita! Nadie le atinó. El que acierte primero se queda con el control. {Nombre(e, equipo)}: {jugador}, ¡sigues tú!"
+            : $"No está. {Nombre(e, equipo)}: {jugador}, ¡te toca!";
     }
 
     private static string Rival(EstadoPartida e, CaraACaraEstado c)

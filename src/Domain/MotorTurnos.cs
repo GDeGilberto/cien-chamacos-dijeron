@@ -86,7 +86,7 @@ public sealed partial class Motor
     private static Rechazo? ExtenderTiempo(Salida s)
     {
         var e = s.Estado;
-        var tipo = Paso(e) is PasoCara.RespondePrimero or PasoCara.RespondeRival ? TipoReloj.CaraACara
+        var tipo = Paso(e) is PasoCara.RespondePrimero or PasoCara.RespondeRival or PasoCara.MuerteSubita ? TipoReloj.CaraACara
             : EnTurno(e) && e.PasoControl == PasoControl.Respondiendo ? TipoReloj.Turno
             : (TipoReloj?)null;
         if (tipo is null || e.ModoManual || !e.AvisoPendiente || e.MasTiempoUsado)
