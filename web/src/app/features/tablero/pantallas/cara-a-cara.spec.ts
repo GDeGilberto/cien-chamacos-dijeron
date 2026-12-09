@@ -43,6 +43,19 @@ describe('Cara a cara: el rival del ganador del botón se ve atenuado', () => {
     expect(el.querySelector('.equipo.b')!.classList).toContain('destacado');
   });
 
+  it('si el ganador del botón ya falló («No está»), el color pasa al rival y el banner nombra a su jugador', () => {
+    const v = vistaDe(ESCENAS['responde']);
+    v.comun.primeroEnCara = 'A';
+    v.comun.intentos = [{ equipo: 'A', jugador: 'Luis', noEsta: true, numero: null, texto: null, puntos: null }];
+    v.comun.reloj = null;
+    const el = montarCara(v);
+    expect(el.querySelector('.equipo.b')!.classList).toContain('destacado');
+    expect(el.querySelector('.equipo.a')!.classList).toContain('atenuado');
+    v.comun.reloj = { tipo: 'CaraACara', venceEpochMs: Date.now() + 5000, restanteMs: null, masTiempoUsado: false };
+    const conReloj = montarCara(v);
+    expect(conReloj.querySelector('.banner')!.textContent).toContain((v.comun.b.jugadorEnTurno ?? '').toUpperCase());
+  });
+
   it('no muestra el texto "N RESPUESTAS EN EL TABLERO"', () => {
     const el = montarCara(vistaDe(ESCENAS['responde']));
     expect(el.textContent).not.toMatch(/RESPUESTAS EN EL TABLERO/);

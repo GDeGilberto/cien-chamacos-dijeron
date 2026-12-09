@@ -37,9 +37,18 @@ export class CaraACaraTablero {
     const mitad = Math.ceil(c.length / 2);
     return [c.slice(0, mitad), c.slice(mitad)];
   });
-  protected readonly destacado = computed<Equipo | null>(
-    () => this.controlGanado() ?? this.muerteSubita()?.habla ?? this.comun().primeroEnCara,
-  );
+  /**
+   * Quién responde ahora. Antes de la muerte súbita el servidor no manda `habla`: si ya hubo un intento en el duelo
+   * (acierto o «No está»), le toca al rival del que ganó el botón.
+   */
+  private readonly habla = computed<Equipo | null>(() => {
+    const c = this.comun();
+    if (c.muerteSubita) return c.muerteSubita.habla;
+    const primero = c.primeroEnCara;
+    if (!primero) return null;
+    return c.intentos.length > 0 ? (primero === 'A' ? 'B' : 'A') : primero;
+  });
+  protected readonly destacado = computed<Equipo | null>(() => this.controlGanado() ?? this.habla());
 
   /**
    * El equipo que NO tiene el botón/control se ve atenuado en gris (el banner ya dice quién ganó, no depende del color).
@@ -64,11 +73,8 @@ export class CaraACaraTablero {
         : { texto: this.t.responde(habla), reloj: false, exito: false };
     }
     if (!c.primeroEnCara) return null;
-    const reveladas = this.vista().casillas.filter((x) => x.revelada);
     const primero = c.primeroEnCara;
-    const rival: Equipo = primero === 'A' ? 'B' : 'A';
-    // Si ya salió una respuesta en este duelo, le toca al rival.
-    const responde = reveladas.length > 0 ? rival : primero;
+    const responde = this.habla() ?? primero;
     const jugador = (responde === 'A' ? c.a : c.b).jugadorEnTurno ?? this.nombre(responde);
     if (c.reloj) return { texto: this.t.responde(jugador.toUpperCase()) + ' ·', reloj: true, exito: false };
     return { texto: this.t.ganaronBoton(this.nombre(primero).toUpperCase()), reloj: false, exito: false };
