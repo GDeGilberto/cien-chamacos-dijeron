@@ -2,7 +2,11 @@ import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } f
 import { AudioVista, VistaTablero } from '../contratos';
 import { RelojServidor } from '../reloj-servidor';
 import { Cue, detectarCues, segundoDeTic } from './cues';
+import { CUE_POR_ESTADO, EstadoAvatar, tonoDeAvatar } from './emocion';
 import { Sintetizador } from './sintetizador';
+
+export type { EstadoAvatar } from './emocion';
+export { CUE_POR_ESTADO } from './emocion';
 
 const CLAVE = 'ccd.sonido';
 
@@ -135,6 +139,16 @@ export class ServicioSonido {
     const c = vista?.comun;
     // El reloj solo cuenta si corre: en pausa o modo manual no hay tic-tac.
     this.vence = c && c.reloj && !c.pausa && !c.modoManual ? c.reloj.venceEpochMs : null;
+  }
+
+  /**
+   * Sonido de emoción del avatar (no habla: hace un sonido corto). 'espera' no suena. Respeta silencio y efectos apagados
+   * (el motor sube/baja la ganancia de efectos; aquí ni se programa el sonido si no se va a oír).
+   */
+  emocion(estado: EstadoAvatar, avatar?: string) {
+    const cue = CUE_POR_ESTADO[estado];
+    if (!cue || !this.listo() || this.silenciado() || !this.efectos() || this.volumen() <= 0) return;
+    this.motor.reproducir(cue, tonoDeAvatar(avatar));
   }
 
   /** Un tic por segundo en los últimos 3 s. Público para probarlo sin esperar. */
