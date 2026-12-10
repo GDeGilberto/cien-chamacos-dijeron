@@ -1,0 +1,71 @@
+<ng-template #forma let-f>
+  <svg:path
+    [attr.d]="f.d"
+    [style.fill]="tinta(f.relleno)"
+    [style.stroke]="f.trazo ? tinta(f.trazo) : 'none'"
+    [attr.stroke-width]="f.grosor ?? null"
+    [attr.opacity]="f.opacidad ?? null"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</ng-template>
+
+<svg
+  viewBox="0 0 320 320"
+  [attr.width]="tamano()"
+  [attr.height]="tamano()"
+  xmlns="http://www.w3.org/2000/svg"
+  focusable="false"
+>
+  <!-- Sombra: elipse 150 × 16 en y = 282, negra, opacidad 0.3 -->
+  <ellipse class="sombra" cx="160" cy="290" rx="75" ry="8" fill="#000" fill-opacity="0.3" />
+
+  <g class="postura" [style.transform]="postura()">
+    <g class="anim">
+      <path class="cuerpo" [attr.d]="silueta().cuerpo" [style.fill]="color()" />
+      <path class="brillo" [attr.d]="silueta().brillo" />
+
+      @if (silueta().adorno; as adorno) {
+        <g class="adorno" [style.transform-origin]="adorno.pivote[0] + 'px ' + adorno.pivote[1] + 'px'">
+          @for (a of adorno.formas; track $index) {
+            <ng-container *ngTemplateOutlet="forma; context: { $implicit: a }" />
+          }
+        </g>
+      }
+
+      @for (c of caras(); track c.id) {
+        <g class="cara" [attr.transform]="transformCara()">
+          <!-- Mejillas: elipses 36 × 20, mezcla Multiply, opacidad 0.7 (se tiñen con el color del cuerpo) -->
+          <ellipse class="mejilla" cx="104" cy="192" rx="18" ry="10" [style.fill]="mejilla" />
+          <ellipse class="mejilla" cx="216" cy="192" rx="18" ry="10" [style.fill]="mejilla" />
+
+          @if (c.datos.antifaz; as antifaz) {
+            <path class="antifaz" [attr.d]="antifaz" [style.fill]="tinta('tinta')" />
+          }
+          <g class="ojos" [class.parpadea]="c.datos.parpadea">
+            @for (o of c.datos.ojos; track $index) {
+              <ng-container *ngTemplateOutlet="forma; context: { $implicit: o }" />
+            }
+          </g>
+          <g class="boca">
+            @for (b of c.datos.boca; track $index) {
+              <ng-container *ngTemplateOutlet="forma; context: { $implicit: b }" />
+            }
+          </g>
+          @for (x of c.datos.extrasCara; track $index) {
+            <g class="extra"><ng-container *ngTemplateOutlet="forma; context: { $implicit: x }" /></g>
+          }
+        </g>
+        @for (x of c.datos.extrasCuerpo; track $index) {
+          <g class="extra destello"><ng-container *ngTemplateOutlet="forma; context: { $implicit: x }" /></g>
+        }
+      }
+    </g>
+  </g>
+
+  @for (c of caras(); track c.id) {
+    @for (x of c.datos.extrasEscena; track $index) {
+      <g class="escena"><ng-container *ngTemplateOutlet="forma; context: { $implicit: x }" /></g>
+    }
+  }
+</svg>
