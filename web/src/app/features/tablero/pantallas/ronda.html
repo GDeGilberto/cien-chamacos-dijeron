@@ -40,7 +40,8 @@
         <span>X</span>
       }
     </div>
-    <app-mascota class="mascota" gesto="ay" [tamano]="300" />
+    <app-avatar-equipo class="avatar izq" [equipo]="comun().a" lado="A" [tamano]="300" [estado]="estadoX('A')" />
+    <app-avatar-equipo class="avatar der" [equipo]="comun().b" lado="B" [tamano]="300" [estado]="estadoX('B')" />
     <p class="x-titulo">{{ t.error(xReciente()) }} · {{ equipoEnControl()?.nombre }}</p>
     <div class="x-pie">
       <app-contador-x [xs]="xReciente()" />

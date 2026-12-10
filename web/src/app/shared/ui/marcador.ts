@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  computed,
   DestroyRef,
   effect,
   inject,
@@ -9,16 +8,14 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { esAvatar, hexDeColor } from '../../core/apariencia';
 import { Equipo, EquipoVista } from '../../core/contratos';
-import { EmocionTablero } from '../../core/emocion-tablero';
 import { TEXTOS } from '../../core/textos';
-import { Avatar, AvatarId } from './avatar/avatar';
+import { AvatarEquipo } from './avatar-equipo';
 
 /** Marcador de equipo (Figma 88:230): en control (borde verde) o en espera. */
 @Component({
   selector: 'app-marcador',
-  imports: [Avatar],
+  imports: [AvatarEquipo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class]': '"v-" + variante() + " equipo-" + lado()',
@@ -29,7 +26,7 @@ import { Avatar, AvatarId } from './avatar/avatar';
   },
   template: `
     @if (variante() === 'tablero') {
-      <app-avatar class="avatar" [avatar]="avatarId()" [color]="colorHex()" [estado]="emocion.estado()[lado()]" [tamano]="150" />
+      <app-avatar-equipo class="avatar" [equipo]="equipo()" [lado]="lado()" [tamano]="150" />
     }
     <div class="info">
       <span class="nombre">{{ variante() === 'celular' ? nombreCorto() : equipo().nombre }}</span>
@@ -54,9 +51,6 @@ export class Marcador {
   readonly turno = input(false);
   /** El equipo que espera, en gris: en el celular (etiqueta ESPERA en rojo) y en el tablero, para que digan lo mismo. */
   readonly atenuado = input(false);
-  protected readonly emocion = inject(EmocionTablero);
-  protected readonly avatarId = computed(() => (esAvatar(this.equipo().avatar) ? this.equipo().avatar : 'chamaco') as AvatarId);
-  protected readonly colorHex = computed(() => hexDeColor(this.equipo().color));
   protected readonly textos = TEXTOS.tablero;
   protected readonly staff = TEXTOS.staff;
   /** En el tablero los puntos suben número a número al repartir; en los demás, y con movimiento reducido, saltan directo. */

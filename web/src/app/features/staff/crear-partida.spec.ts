@@ -92,31 +92,147 @@ describe('CrearPartida', () => {
     expect(ids).toEqual(['p9']);
   });
 
-  it('cada equipo elige avatar y color; lo que toma uno queda deshabilitado para el otro y se manda al servidor (D-48)', async () => {
-    const { f, el, escribir, crear, creadas } = await montar();
-    escribir('input:0', 'A');
-    escribir('input:1', 'B');
-    const selector = (i: number) => el.querySelectorAll('app-selector-apariencia')[i] as HTMLElement;
-    const opcion = (i: number, n: number) => selector(i).querySelectorAll<HTMLButtonElement>('.opcion')[n];
-    const color = (i: number, n: number) => selector(i).querySelectorAll<HTMLButtonElement>('.color')[n];
+  describe('avatar y color en la hoja inferior (D-48)', () => {
+    const hoja = (el: HTMLElement) => el.querySelector<HTMLElement>('[role="dialog"]');
+    const toques = (el: HTMLElement) => [...el.querySelectorAll<HTMLButtonElement>('.campo .toque')];
+    const opcion = (el: HTMLElement, n: number) => hoja(el)!.querySelectorAll<HTMLButtonElement>('.opcion')[n];
+    const color = (el: HTMLElement, n: number) => hoja(el)!.querySelectorAll<HTMLButtonElement>('.color')[n];
+    const abrir = async (f: { detectChanges: () => void; whenStable: () => Promise<unknown> }, el: HTMLElement, i: number) => {
+      toques(el)[i].focus();
+      toques(el)[i].click();
+      f.detectChanges();
+      await f.whenStable();
+    };
 
-    // Por defecto A es chamaco/oro y B bolita/naranja: cada uno tiene deshabilitado lo del otro.
-    expect(opcion(0, 1).disabled).toBe(true);
-    expect(opcion(1, 0).disabled).toBe(true);
-    expect(color(0, 1).disabled).toBe(true);
-    expect(color(1, 0).disabled).toBe(true);
+    it('la fila de cada equipo trae cuadro de color, nombre y avatar pequeño, con la etiqueta accesible del equipo', async () => {
+      const { el, escribir, f } = await montar();
+      expect(el.querySelector('app-selector-apariencia')).toBeNull();
+      expect(hoja(el)).toBeNull();
+      expect(toques(el)).toHaveLength(4);
+      expect(toques(el)[0].getAttribute('aria-label')).toBe('Cambiar color y avatar de EQUIPO 1');
+      escribir('input:0', 'Los Tamaleros');
+      f.detectChanges();
+      expect(toques(el)[0].getAttribute('aria-label')).toBe('Cambiar color y avatar de Los Tamaleros');
+      expect(toques(el)[1].getAttribute('aria-label')).toBe('Cambiar color y avatar de Los Tamaleros');
+      expect(el.querySelectorAll('.campo .mini app-avatar')).toHaveLength(2);
+      expect(el.querySelector('input')!.getAttribute('aria-label')).toBe('Nombre del equipo 1');
+    });
 
-    opcion(0, 3).click(); // A: estrella
-    color(0, 2).click(); // A: coral
-    f.detectChanges();
-    expect(opcion(1, 3).disabled).toBe(true);
-    expect(color(1, 2).disabled).toBe(true);
-    expect(opcion(1, 0).disabled).toBe(false); // el chamaco quedó libre
+    it('tocar el color o el avatar abre la hoja como diálogo modal con avatares y colores en un radiogroup', async () => {
+      const { f, el } = await montar();
+      for (const i of [0, 1]) {
+        await abrir(f, el, i);
+        const h = hoja(el)!;
+        expect(h.getAttribute('aria-modal')).toBe('true');
+        expect(h.getAttribute('aria-labelledby')).toBeTruthy();
+        expect(h.textContent).toContain('EQUIPO 1');
+        expect(h.querySelectorAll('[role="radiogroup"]')).toHaveLength(2);
+        expect(h.querySelectorAll('.opcion[role="radio"]')).toHaveLength(8);
+        expect(h.querySelectorAll('.color[role="radio"]')).toHaveLength(12);
+        expect(h.querySelectorAll('[role="radio"][aria-checked="true"]')).toHaveLength(2);
+        h.querySelector<HTMLButtonElement>('.listo')!.click();
+        f.detectChanges();
+        expect(hoja(el)).toBeNull();
+      }
+    });
 
-    crear();
-    await f.whenStable();
-    expect(creadas[0].equipoA).toMatchObject({ avatar: 'estrella', color: 'coral' });
-    expect(creadas[0].equipoB).toMatchObject({ avatar: 'bolita', color: 'naranja' });
+    it('los cambios se aplican al instante en la fila y LISTO cierra devolviendo el foco al botón', async () => {
+      const { f, el, escribir, crear, creadas } = await montar();
+      escribir('input:0', 'A');
+      escribir('input:1', 'B');
+      await abrir(f, el, 1);
+      expect(document.activeElement).not.toBe(toques(el)[1]); // el foco entró en la hoja
+      expect(hoja(el)!.contains(document.activeElement)).toBe(true);
+
+      opcion(el, 3).click(); // A: estrella
+      color(el, 2).click(); // A: coral
+      f.detectChanges();
+      expect(toques(el)[0].querySelector<HTMLElement>('.muestra')!.style.background).toContain('rgb(255, 90, 95)');
+      expect(opcion(el, 3).getAttribute('aria-checked')).toBe('true');
+
+      hoja(el)!.querySelector<HTMLButtonElement>('.listo')!.click();
+      f.detectChanges();
+      await f.whenStable();
+      expect(hoja(el)).toBeNull();
+      expect(document.activeElement).toBe(toques(el)[1]);
+
+      crear();
+      await f.whenStable();
+      expect(creadas[0].equipoA).toMatchObject({ avatar: 'estrella', color: 'coral' });
+      expect(creadas[0].equipoB).toMatchObject({ avatar: 'bolita', color: 'naranja' });
+    });
+
+    it('Escape y el toque fuera cierran la hoja', async () => {
+      const { f, el } = await montar();
+      await abrir(f, el, 0);
+      hoja(el)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      f.detectChanges();
+      expect(hoja(el)).toBeNull();
+
+      await abrir(f, el, 2);
+      el.querySelector<HTMLElement>('.fondo')!.click();
+      f.detectChanges();
+      expect(hoja(el)).toBeNull();
+    });
+
+    it('el foco se queda atrapado dentro de la hoja con Tab y Shift+Tab', async () => {
+      const { f, el } = await montar();
+      await abrir(f, el, 0);
+      const h = hoja(el)!;
+      const listo = h.querySelector<HTMLButtonElement>('.listo')!;
+      listo.focus();
+      h.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+      expect(document.activeElement).not.toBe(listo);
+      expect(h.contains(document.activeElement)).toBe(true);
+      const primero = document.activeElement as HTMLElement;
+      h.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true }));
+      expect(document.activeElement).toBe(listo);
+      expect(primero).not.toBe(listo);
+    });
+
+    it('las flechas cambian de opción dentro del radiogroup saltando lo que tiene el otro equipo', async () => {
+      const { f, el } = await montar();
+      await abrir(f, el, 1); // A: chamaco (0); la bolita (1) es del otro equipo
+      opcion(el, 0).focus();
+      opcion(el, 0).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      f.detectChanges();
+      expect(opcion(el, 2).getAttribute('aria-checked')).toBe('true');
+      expect(document.activeElement).toBe(opcion(el, 2));
+    });
+
+    it('lo que tomó el otro equipo sale deshabilitado con aviso escrito y se libera al cambiar (D-48)', async () => {
+      const { f, el, crear, escribir, creadas } = await montar();
+      escribir('input:0', 'A');
+      escribir('input:1', 'B');
+      await abrir(f, el, 0);
+      // A es chamaco/oro y B bolita/naranja: A no puede tomar la bolita ni el naranja.
+      expect(opcion(el, 1).disabled).toBe(true);
+      expect(color(el, 1).disabled).toBe(true);
+      expect(opcion(el, 1).getAttribute('aria-label')).toBe('Bolita, ya lo tiene el otro equipo');
+      expect(hoja(el)!.querySelector('.aviso')!.textContent).toContain('Bolita y naranja no están: los tiene el otro equipo');
+
+      hoja(el)!.querySelector<HTMLButtonElement>('.listo')!.click();
+      f.detectChanges();
+      await abrir(f, el, 3); // B: ahora el chamaco y el oro están tomados
+      expect(opcion(el, 0).disabled).toBe(true);
+      expect(color(el, 0).disabled).toBe(true);
+      opcion(el, 3).click(); // B: estrella
+      f.detectChanges();
+      hoja(el)!.querySelector<HTMLButtonElement>('.listo')!.click();
+      f.detectChanges();
+
+      await abrir(f, el, 1); // A vuelve a ver: la estrella está tomada y la bolita ya quedó libre
+      expect(opcion(el, 3).disabled).toBe(true);
+      expect(opcion(el, 1).disabled).toBe(false);
+      expect(hoja(el)!.querySelector('.aviso')!.textContent).toContain('Estrella y naranja no están');
+      hoja(el)!.querySelector<HTMLButtonElement>('.listo')!.click();
+      f.detectChanges();
+
+      crear();
+      await f.whenStable();
+      expect(creadas[0].equipoB).toMatchObject({ avatar: 'estrella', color: 'naranja' });
+      expect(creadas[0].equipoA).toMatchObject({ avatar: 'chamaco', color: 'oro' });
+    });
   });
 
   it('el interruptor de orden aleatorio viene activado, con su ayuda, y se puede apagar (D-43)', async () => {

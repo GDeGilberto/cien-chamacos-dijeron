@@ -99,10 +99,16 @@
 .xs span {
   animation: golpe var(--motion-x) cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
-.mascota {
+/* Avatares de 300 px a ambos lados del texto: el equipo en control dice ay y el otro espera. */
+.avatar {
   position: absolute;
+  top: 570px;
+}
+.izq {
   left: 100px;
-  top: 520px;
+}
+.der {
+  right: 100px;
 }
 .x-titulo {
   font: 400 64px/1.15 var(--fuente-titulo);

@@ -63,7 +63,12 @@
 .equipos {
   display: flex;
   align-items: center;
-  gap: 40px;
+  gap: 24px;
+}
+/* Avatar de 210 px a cada lado de su botón: sobresale de la altura de la tarjeta sin empujar el resto. */
+.avatar {
+  flex: none;
+  margin: -45px 0;
 }
 .equipo {
   display: flex;

@@ -7,7 +7,8 @@ import { PartidaNueva } from '../../core/contratos';
 import { MUSICA_POR_DEFECTO } from '../../core/musica';
 import { TEXTOS } from '../../core/textos';
 import { BotonStaff } from '../../shared/ui/boton-staff';
-import { SelectorApariencia } from './selector-apariencia';
+import { Avatar } from '../../shared/ui/avatar/avatar';
+import { HojaApariencia } from './hoja-apariencia';
 import { SelectorMusica } from './selector-musica';
 
 const MULTIPLICADORES = [1, 2, 3];
@@ -23,7 +24,7 @@ export function integrantesDe(texto: string): string[] {
 /** P-STF-02 Nueva partida: nombres de equipos e integrantes y multiplicadores (POST /api/partidas). */
 @Component({
   selector: 'app-crear-partida',
-  imports: [FormsModule, RouterLink, BotonStaff, SelectorApariencia, SelectorMusica],
+  imports: [FormsModule, RouterLink, BotonStaff, Avatar, HojaApariencia, SelectorMusica],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './crear-partida.html',
   styleUrl: './crear-partida.scss',
@@ -43,6 +44,8 @@ export class CrearPartida {
   protected readonly avatarB = signal<AvatarId>(AVATAR_POR_DEFECTO.B);
   protected readonly colorA = signal<ColorId>(COLOR_POR_DEFECTO.A);
   protected readonly colorB = signal<ColorId>(COLOR_POR_DEFECTO.B);
+  /** Equipo (1 o 2) cuya hoja de avatar y color está abierta. */
+  protected readonly apariencia = signal<1 | 2 | null>(null);
   protected readonly multiplicadores = signal<number[]>([...POR_DEFECTO]);
   /** D-43: la copia de preguntas de la partida se baraja al crearla. Activado por defecto. */
   protected readonly ordenAleatorio = signal(true);
@@ -57,6 +60,10 @@ export class CrearPartida {
   protected readonly valido = computed(() => !!this.nombreA().trim() && !!this.nombreB().trim());
 
   protected readonly hex = hexDeColor;
+
+  protected abrirApariencia(n: number) {
+    this.apariencia.set(n === 2 ? 2 : 1);
+  }
 
   protected cambiarRondas(delta: number) {
     this.multiplicadores.update((m) => {

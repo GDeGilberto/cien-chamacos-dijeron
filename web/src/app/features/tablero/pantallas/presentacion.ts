@@ -1,13 +1,14 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { VistaTablero } from '../../../core/contratos';
 import { TEXTOS } from '../../../core/textos';
+import { AvatarEquipo } from '../../../shared/ui/avatar-equipo';
 import { Foquitos } from '../../../shared/ui/foquitos';
 import { Logo } from '../../../shared/ui/logo';
 
 /** P-TAB-06 Presentación de equipos (fase Preparando). */
 @Component({
   selector: 'app-presentacion-tablero',
-  imports: [Foquitos, Logo],
+  imports: [AvatarEquipo, Foquitos, Logo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-foquitos />
@@ -15,11 +16,13 @@ import { Logo } from '../../../shared/ui/logo';
     <p class="titulo">{{ t.bienvenidos }}</p>
     <div class="equipos">
       <div class="equipo a">
+        <app-avatar-equipo class="avatar" [equipo]="vista().comun.a" lado="A" [tamano]="280" />
         <p class="nombre">{{ vista().comun.a.nombre }}</p>
         <p class="capitan">{{ vista().comun.a.jugadorEnTurno }}</p>
       </div>
       <span class="vs">{{ t.vs }}</span>
       <div class="equipo b">
+        <app-avatar-equipo class="avatar" [equipo]="vista().comun.b" lado="B" [tamano]="280" />
         <p class="nombre">{{ vista().comun.b.nombre }}</p>
         <p class="capitan">{{ vista().comun.b.jugadorEnTurno }}</p>
       </div>
@@ -34,6 +37,11 @@ import { Logo } from '../../../shared/ui/logo';
       display: flex; flex-direction: column; align-items: center; gap: 6px; width: 640px; padding: 26px 30px;
       border: 3px solid #fff; border-radius: 24px; box-shadow: 0 6px 0 #000; color: #fff;
     }
+    .equipo { position: relative; }
+    /* Avatar asomado sobre la esquina exterior de la tarjeta: arriba-izquierda del A, arriba-derecha del B. */
+    .avatar { position: absolute; top: -250px; }
+    .a .avatar { left: -120px; }
+    .b .avatar { right: -120px; }
     .a { background: var(--efecto-equipo-a); }
     .b { background: var(--efecto-equipo-b); }
     .nombre { font: 400 76px/1.15 var(--fuente-titulo); text-transform: uppercase; }
