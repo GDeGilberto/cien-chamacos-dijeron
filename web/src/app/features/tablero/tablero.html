@@ -52,11 +52,11 @@
   }
 
   @if (falloVisible(); as fallo) {
-    <app-fallo-tablero [fallo]="fallo" [equipo]="falloEquipo()" />
+    <app-fallo-tablero [fallo]="fallo" [equipo]="falloEquipo()" [equipos]="v ? { a: v.comun.a, b: v.comun.b } : null" />
   }
 
   @if (v?.comun?.pausa; as pausa) {
-    <app-pausa-tablero [tipo]="pausa" />
+    <app-pausa-tablero [tipo]="pausa" [equipos]="v ? { a: v.comun.a, b: v.comun.b } : null" />
   }
 
   @if (conexion.aviso(); as aviso) {

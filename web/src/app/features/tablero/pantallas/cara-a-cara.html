@@ -34,6 +34,7 @@
 </div>
 
 <div class="equipos">
+  <app-avatar-equipo class="avatar" [equipo]="comun().a" lado="A" [tamano]="210" />
   <div class="equipo a" [class.destacado]="destacado() === 'A'" [class.atenuado]="atenuado() === 'A'">
     <p class="nombre">{{ comun().a.nombre }}</p>
     @if (comun().a.jugadorEnTurno) {
@@ -47,6 +48,7 @@
       <p class="jugador">{{ t.capitan(comun().b.jugadorEnTurno!) }}</p>
     }
   </div>
+  <app-avatar-equipo class="avatar" [equipo]="comun().b" lado="B" [tamano]="210" />
 </div>
 
 @if (banner(); as b) {

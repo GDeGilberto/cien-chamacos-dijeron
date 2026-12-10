@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { VistaTablero } from '../../../core/contratos';
+import { Equipo, VistaTablero } from '../../../core/contratos';
 import { TEXTOS } from '../../../core/textos';
+import { AvatarEquipo } from '../../../shared/ui/avatar-equipo';
 import { ContadorX } from '../../../shared/ui/contador-x';
 import { Foquitos } from '../../../shared/ui/foquitos';
 import { Logo } from '../../../shared/ui/logo';
-import { Mascota } from '../../../shared/ui/mascota';
 import { Reloj } from '../../../shared/ui/reloj';
 import { RejillaRespuestas } from './rejilla-respuestas';
 
@@ -14,7 +14,7 @@ import { RejillaRespuestas } from './rejilla-respuestas';
  */
 @Component({
   selector: 'app-robo-tablero',
-  imports: [Foquitos, Logo, Mascota, ContadorX, Reloj, RejillaRespuestas],
+  imports: [Foquitos, Logo, AvatarEquipo, ContadorX, Reloj, RejillaRespuestas],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-foquitos />
@@ -22,7 +22,7 @@ import { RejillaRespuestas } from './rejilla-respuestas';
       <app-logo class="logo" version="placa" />
       <div class="cabeza">
         <p class="titulo">{{ t.robo }}</p>
-        <app-mascota gesto="ladron" [tamano]="150" />
+        <app-avatar-equipo [equipo]="ladron()" [lado]="ladronLado()" [tamano]="190" estado="ladron" />
       </div>
       @if (!comun().modoManual && comun().reloj; as r) {
         <div class="reloj">
@@ -48,8 +48,8 @@ import { RejillaRespuestas } from './rejilla-respuestas';
         <p>{{ t.tresErrores(enControl().nombre.toUpperCase()) }}</p>
       </div>
       <div class="marcador" aria-label="Marcador">
-        <p class="eq a"><span class="nombre">{{ comun().a.nombre }}</span><span class="pts">{{ comun().a.puntos }}</span></p>
-        <p class="eq b"><span class="nombre">{{ comun().b.nombre }}</span><span class="pts">{{ comun().b.puntos }}</span></p>
+        <p class="eq a"><app-avatar-equipo class="av" [equipo]="comun().a" lado="A" [tamano]="80" /><span class="nombre">{{ comun().a.nombre }}</span><span class="pts">{{ comun().a.puntos }}</span></p>
+        <p class="eq b"><app-avatar-equipo class="av" [equipo]="comun().b" lado="B" [tamano]="80" /><span class="nombre">{{ comun().b.nombre }}</span><span class="pts">{{ comun().b.puntos }}</span></p>
       </div>
     </div>
   `,
@@ -90,7 +90,8 @@ import { RejillaRespuestas } from './rejilla-respuestas';
     }
     .a { background: var(--efecto-equipo-a); }
     .b { background: var(--efecto-equipo-b); }
-    .nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 30px/1.35 var(--fuente-titulo); text-transform: uppercase; }
+    .av { flex: none; margin: -14px -2px -14px -8px; }
+    .nombre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 30px/1.35 var(--fuente-titulo); text-transform: uppercase; }
     .pts { flex: none; font: 400 44px/1.1 var(--fuente-titulo); }
   `,
 })
@@ -99,5 +100,6 @@ export class RoboTablero {
   protected readonly t = TEXTOS.tablero;
   protected readonly comun = computed(() => this.vista().comun);
   protected readonly enControl = computed(() => (this.comun().a.enControl ? this.comun().a : this.comun().b));
+  protected readonly ladronLado = computed<Equipo>(() => (this.comun().a.enControl ? 'B' : 'A'));
   protected readonly ladron = computed(() => (this.comun().a.enControl ? this.comun().b : this.comun().a));
 }
