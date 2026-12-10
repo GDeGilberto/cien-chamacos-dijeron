@@ -59,6 +59,8 @@ Del plan técnico, sección 10:
 
 ## Antes de exponer a internet
 
+> **Evento por internet (posada 24 dic 2026):** se expone con Cloudflare Tunnel, que pone el HTTPS. Pasos, configuración y lista de ensayo en [13-internet-cloudflare.md](13-internet-cloudflare.md). Lo de abajo describe el caso general.
+
 **HTTPS es obligatorio** antes de exponer cualquier servicio a internet (por ejemplo, la encuesta previa). Al activarlo:
 
 - Cookies con `Secure` y prefijo `__Host-`.
