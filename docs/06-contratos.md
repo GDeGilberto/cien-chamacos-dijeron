@@ -15,7 +15,7 @@ Versión Navidad. Los tipos viven en C# (`src/Domain/Comandos.cs`, `src/Domain/V
 | `POST` | `/api/sesion` | `{ rol: "Staff" \| "Presentador", pin: "1234" }` | `204` + cookie `cc_sesion` (HttpOnly, SameSite=Strict). `401` si el PIN es incorrecto. `429` (con `Retry-After`) tras 5 fallos en 1 minuto desde la misma IP, o tras 30 fallos en 10 minutos entre todas las IP para ese rol. Una cookie emitida con un PIN anterior deja de valer (`401`) |
 | `DELETE` | `/api/sesion` | — | `204` |
 | `GET` | `/api/partida/actual` | — | `{ partidaId }` o `404` |
-| `POST` | `/api/partidas` | `{ equipoA: { nombre, integrantes?[] }, equipoB: {…}, multiplicadores?: number[], ordenAleatorio?: boolean, modoManual?: boolean }` | `201 { partidaId }`. Solo staff. Los integrantes son opcionales (R-CTL-02: sin ellos responde el equipo con su nombre); el nombre es obligatorio. Usa las preguntas del CSV. `ordenAleatorio` (por defecto **`true`** si no viene, D-43): baraja la copia de preguntas de la partida al crearla (prefiere las que menos han salido en partidas anteriores); con `false` queda en el orden del CSV. `modoManual` (por defecto **`true`** si no viene, D-44): la partida nace sin relojes; con `false` nace con relojes. Se guarda en la configuración de la partida |
+| `POST` | `/api/partidas` | `{ equipoA: { nombre, integrantes?[] }, equipoB: {…}, multiplicadores?: number[], ordenAleatorio?: boolean, modoManual?: boolean, musica?: string }` | `201 { partidaId }`. Solo staff. Los integrantes son opcionales (R-CTL-02: sin ellos responde el equipo con su nombre); el nombre es obligatorio. Usa las preguntas del CSV. `ordenAleatorio` (por defecto **`true`** si no viene, D-43): baraja la copia de preguntas de la partida al crearla (prefiere las que menos han salido en partidas anteriores); con `false` queda en el orden del CSV. `modoManual` (por defecto **`true`** si no viene, D-44): la partida nace sin relojes; con `false` nace con relojes. Se guarda en la configuración de la partida. `musica` (D-49): id de una pista de `GET /api/musica`; sin valor usa la de por defecto. `400` (`errors.musica`) si el id no existe o la pista no está descargada ("Esa canción no está descargada en el servidor") |
 | `GET` | `/salud` | — | `200 { estado: "ok" }` |
 | `GET` | `/ops/estado` | header `X-Ops-Clave` | `{ partidasActivas: [...] }` |
 | `POST` | `/ops/respaldo` | header `X-Ops-Clave` | `{ archivo }` (`VACUUM INTO`) |
@@ -42,6 +42,17 @@ Editan `preguntas.csv` (D-40). Piden la cookie de sesión del **Staff**: sin ses
 - Límites: id 20, categoría 40, pregunta 200 y respuesta 80 caracteres; de 3 a 8 respuestas con puntos enteros positivos y sin repetir; 500 preguntas como máximo.
 - Ordenar y revolver reescriben el archivo con las mismas garantías que editar: cerrojo, copia de respaldo antes y escritura a un temporal que se renombra encima. Un id `orden` o `revolver` no se puede editar por `PUT`/`POST` con ese nombre de ruta (las rutas literales van primero).
 - Antes de cada cambio se copia `preguntas.csv` a `Juego__CarpetaRespaldos` como `preguntas-AAAAMMDD-HHmmss-fff-NN.csv` y se conservan las últimas 20 (`Juego__RespaldosDePreguntasAConservar`).
+
+## Música (REST)
+
+Catálogo de canciones del tablero (D-49). `catalogo.json` va embebido en el servidor; solo la pista `porDefecto` viaja en el repo. Las demás se descargan a `/data/musica` cuando el staff lo pide, **solo desde la `url` del catálogo** (el cliente nunca manda una URL). Descargar o borrar música no afecta a la partida en curso y no se bloquea con una partida activa.
+
+| Método | Ruta | Respuesta |
+|---|---|---|
+| `GET` | `/api/musica` | Público, `Cache-Control: no-store`. Arreglo de `{ id, titulo, autor, licencia, urlLicencia, requiereAtribucion, atribucion, tematica, duracionSegundos, fuente, url, bytes, vozNoVerificada, descripcion, porDefecto, descargada }`. `url` es el enlace original (para la vista previa en el navegador, no el archivo del servidor); `descargada` es siempre `true` para la de por defecto |
+| `POST` | `/api/musica/{id}/descargar` | Solo staff (`401` sin sesión, `403` con la del presentador). `200` con la pista actualizada (misma forma que un elemento de la lista); si ya estaba descargada responde `200` sin volver a bajar. `404 { error }` id desconocido. `409 { error }` si esa pista ya se está descargando (no espera: responde de inmediato). `502 { error }` si falla la fuente (no responde, redirige a un destino no permitido, pasa del tamaño esperado o el archivo cambió: "El archivo de la fuente cambió…") |
+| `DELETE` | `/api/musica/{id}` | Solo staff. `204` (idempotente si no estaba descargada); `404` desconocida; `400` si es la de por defecto; `409` si se está descargando |
+| `GET` | `/api/musica/{id}/archivo` | Público (el tablero no tiene sesión). Sirve el archivo descargado con soporte de `Range` (`206`) y `Content-Type` por extensión (`.mp3` `audio/mpeg`; `.ogg` y `.opus` `audio/ogg`), `Cache-Control: public, max-age=3600`. `404` si no está descargada, si el id no existe **o si es la de por defecto**: esa sale del sitio estático en **`/musica/deck-the-halls.opus`** y el cliente usa esa ruta para ella |
 
 ## Hub SignalR `/hub/juego`
 
@@ -150,6 +161,7 @@ Ver `src/Domain/Vistas.cs`. Lo esencial:
 - `VistaComun.reloj`: corriendo trae `venceEpochMs`; en pausa, `restanteMs` (null en la pausa recuperada); con un aviso de tiempo pendiente, `restanteMs: 0` (el tablero muestra 0:00).
 - `VistaComun.ciclo`: ciclo del cara a cara o del desempate (1, 2 o 3); null fuera del cara a cara.
 - `VistaComun.modoManual`: true si está el modo manual (R-GEN-04): no hay relojes ni avisos de tiempo. Las partidas nuevas nacen con él en `true` (D-44).
+- `VistaComun.musica` (`string`, nunca null): id de la canción de la partida (D-49), ya resuelta: la elegida al crearla o, si no hubo (o es una partida guardada antes), la de por defecto. El cliente pide `/api/musica/{id}/archivo` (o `/musica/deck-the-halls.opus` si es la de por defecto) y, si el archivo da 404, cae a la de por defecto. Va en las tres vistas.
 - `VistaComun.preguntaDesempate`: 1 o 2 durante el desempate (también en el sorteo y al terminar por desempate); null fuera de él.
 - `VistaComun.ahoraEpochMs`: hora del servidor al proyectar la vista. El cliente calcula `desfase = ahoraEpochMs - Date.now()` al recibirla y anima el reloj con `venceEpochMs - (Date.now() + desfase)`. Cambia en cada vista, pero no cuenta como cambio: si solo cambió la hora, el servidor no manda vista nueva ni sube el `seq`.
 - `VistaComun.intentos` (`{ equipo, jugador, noEsta, numero, texto, puntos }[]`): lo ya dicho en el cara a cara actual, en orden (primero y rival). `numero`, `texto` y `puntos` solo vienen si esa respuesta está revelada; con "No está", `noEsta: true` y los tres en null. Va a las tres vistas, también al tablero, porque nunca lleva texto oculto. Se vacía al empezar un ciclo nuevo o al ganarse el control; en el desempate queda a la vista al terminar.
