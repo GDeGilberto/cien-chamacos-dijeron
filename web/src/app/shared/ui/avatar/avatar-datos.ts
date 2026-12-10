@@ -2,7 +2,8 @@
 // (vault) y de Figma (archivo 4o64VhKvbDRY2zT4sljuxi, página 02 Componentes). Lienzo de 320 × 320.
 // Para ampliar: añade una silueta a SILUETAS o un estado a ESTADOS; la plantilla no cambia.
 
-export type AvatarId = 'chamaco' | 'bolita' | 'nube' | 'estrella' | 'gota' | 'panal' | 'pastilla' | 'arbolito';
+import type { AvatarId } from '../../../core/apariencia';
+export type { AvatarId } from '../../../core/apariencia';
 export type AvatarEstado = 'espera' | 'feliz' | 'celebra' | 'ay' | 'triste' | 'pensando' | 'ladron' | 'sorpresa' | 'pausa';
 
 export const AVATAR_IDS: readonly AvatarId[] = ['chamaco', 'bolita', 'nube', 'estrella', 'gota', 'panal', 'pastilla', 'arbolito'];

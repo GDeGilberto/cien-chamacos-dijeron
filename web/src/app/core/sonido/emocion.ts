@@ -28,15 +28,8 @@ export const CUE_POR_ESTADO: Readonly<Record<EstadoAvatar, CueEmocion | null>> =
   pausa: 'zzz',
 };
 
-export type AvatarId =
-  | 'chamaco'
-  | 'bolita'
-  | 'nube'
-  | 'estrella'
-  | 'gota'
-  | 'panal'
-  | 'pastilla'
-  | 'arbolito';
+import type { AvatarId } from '../apariencia';
+export type { AvatarId } from '../apariencia';
 
 /** Multiplicador de frecuencia por avatar: cada uno suena un poco más agudo o grave. */
 export const TONO_AVATAR: Readonly<Record<AvatarId, number>> = {
