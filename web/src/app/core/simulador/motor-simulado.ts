@@ -26,6 +26,7 @@ import {
   VistaStaff,
   VistaTablero,
 } from '../contratos';
+import { AVATAR_POR_DEFECTO, AVATARES, COLOR_POR_DEFECTO, COLORES } from '../apariencia';
 import { INDICE_DESEMPATE, INDICE_REEMPLAZO, PREGUNTAS_DEMO, PreguntaSim } from './preguntas-demo';
 
 const R5 = 5000;
@@ -52,7 +53,7 @@ export interface CaraSim {
 
 export interface EstadoSim {
   partidaId: string;
-  equipos: Record<Equipo, { nombre: string; integrantes: string[] }>;
+  equipos: Record<Equipo, { nombre: string; integrantes: string[]; avatar: string; color: string }>;
   multiplicadores: number[];
   preguntas: PreguntaSim[];
   fase: Fase;
@@ -139,12 +140,26 @@ const SIN_TURNO_NUEVO: TipoComando[] = SIN_ACCION;
 /** Lo que ve el staff mientras no haya tocado el sonido (igual que AudioVista.Inicial en C#). */
 export const AUDIO_INICIAL: AudioVista = { volumen: 70, silenciado: false, musica: true, efectos: true };
 
+/** Como el servidor (D-48): lo no elegido se completa con el de por defecto del equipo o, si el rival ya lo tomó, con el primero libre. */
+function apariencia(nueva: PartidaNueva, q: Equipo): { avatar: string; color: string } {
+  const propio = q === 'A' ? nueva.equipoA : nueva.equipoB;
+  const libre = (pedido: string | undefined, lista: readonly string[], ocupado: string | undefined, porDefecto: string) =>
+    pedido ?? (porDefecto !== ocupado ? porDefecto : (lista.find((v) => v !== ocupado) ?? porDefecto));
+  const avatarA = libre(nueva.equipoA.avatar, AVATARES, nueva.equipoB.avatar, AVATAR_POR_DEFECTO.A);
+  const colorA = libre(nueva.equipoA.color, COLORES.map((c) => c.id), nueva.equipoB.color, COLOR_POR_DEFECTO.A);
+  if (q === 'A') return { avatar: avatarA, color: colorA };
+  return {
+    avatar: libre(propio.avatar, AVATARES, avatarA, AVATAR_POR_DEFECTO.B),
+    color: libre(propio.color, COLORES.map((c) => c.id), colorA, COLOR_POR_DEFECTO.B),
+  };
+}
+
 export function crearEstado(partidaId: string, nueva: PartidaNueva, preguntas = PREGUNTAS_DEMO): EstadoSim {
   return {
     partidaId,
     equipos: {
-      A: { nombre: nueva.equipoA.nombre, integrantes: [...nueva.equipoA.integrantes] },
-      B: { nombre: nueva.equipoB.nombre, integrantes: [...nueva.equipoB.integrantes] },
+      A: { nombre: nueva.equipoA.nombre, integrantes: [...nueva.equipoA.integrantes], ...apariencia(nueva, 'A') },
+      B: { nombre: nueva.equipoB.nombre, integrantes: [...nueva.equipoB.integrantes], ...apariencia(nueva, 'B') },
     },
     multiplicadores: nueva.multiplicadores?.length ? [...nueva.multiplicadores] : [1, 1, 2, 3],
     preguntas,
@@ -766,6 +781,8 @@ function equipoVista(e: EstadoSim, q: Equipo): EquipoVista {
     puntos: e.marcador[q],
     enControl: e.enControl === q && (e.fase === 'Control' || e.fase === 'Robo' || e.fase === 'FinRonda'),
     jugadorEnTurno: jugadorEnTurno(e, q),
+    avatar: e.equipos[q].avatar,
+    color: e.equipos[q].color,
   };
 }
 

@@ -13,13 +13,17 @@
           "nombre": "Los Tamaleros",
           "puntos": 70,
           "enControl": false,
-          "jugadorEnTurno": "Ana"
+          "jugadorEnTurno": "Ana",
+          "avatar": "estrella",
+          "color": "coral"
         },
         "b": {
           "nombre": "Las Pozoleras",
           "puntos": 40,
           "enControl": true,
-          "jugadorEnTurno": "Diana"
+          "jugadorEnTurno": "Diana",
+          "avatar": "arbolito",
+          "color": "menta"
         },
         "banco": 16,
         "xs": 1,
@@ -97,13 +101,17 @@
           "nombre": "Los Tamaleros",
           "puntos": 70,
           "enControl": false,
-          "jugadorEnTurno": "Ana"
+          "jugadorEnTurno": "Ana",
+          "avatar": "estrella",
+          "color": "coral"
         },
         "b": {
           "nombre": "Las Pozoleras",
           "puntos": 40,
           "enControl": true,
-          "jugadorEnTurno": "Diana"
+          "jugadorEnTurno": "Diana",
+          "avatar": "arbolito",
+          "color": "menta"
         },
         "banco": 16,
         "xs": 1,
@@ -194,13 +202,17 @@
           "nombre": "Los Tamaleros",
           "puntos": 70,
           "enControl": false,
-          "jugadorEnTurno": "Ana"
+          "jugadorEnTurno": "Ana",
+          "avatar": "estrella",
+          "color": "coral"
         },
         "b": {
           "nombre": "Las Pozoleras",
           "puntos": 40,
           "enControl": true,
-          "jugadorEnTurno": "Diana"
+          "jugadorEnTurno": "Diana",
+          "avatar": "arbolito",
+          "color": "menta"
         },
         "banco": 16,
         "xs": 1,

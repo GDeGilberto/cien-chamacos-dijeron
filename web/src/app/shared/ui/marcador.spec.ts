@@ -3,7 +3,7 @@ import { EquipoVista } from '../../core/contratos';
 import { TEXTOS } from '../../core/textos';
 import { Marcador } from './marcador';
 
-const equipo = (enControl: boolean): EquipoVista => ({ nombre: 'Los Tamaleros', puntos: 10, enControl, jugadorEnTurno: 'Ana' });
+const equipo = (enControl: boolean): EquipoVista => ({ nombre: 'Los Tamaleros', puntos: 10, enControl, jugadorEnTurno: 'Ana', avatar: 'chamaco', color: 'oro' });
 
 function montar(variante: 'tablero' | 'celular', atenuado: boolean, turno = false) {
   const f = TestBed.createComponent(Marcador);

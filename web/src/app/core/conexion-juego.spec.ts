@@ -6,7 +6,7 @@ import { esperaEntreIntentos } from './conexion-juego';
 import { RelojServidor } from './reloj-servidor';
 
 function vistaStaff(seq: number, turnoId = seq, partidaId = 'p1'): SobreVista {
-  const equipo = { nombre: 'X', puntos: 0, enControl: false, jugadorEnTurno: null };
+  const equipo = { nombre: 'X', puntos: 0, enControl: false, jugadorEnTurno: null, avatar: 'chamaco', color: 'oro' };
   const payload: VistaStaff = {
     comun: {
       partidaId, fase: 'Control', ronda: null, a: equipo, b: equipo, banco: 0, xs: 0, reloj: null,

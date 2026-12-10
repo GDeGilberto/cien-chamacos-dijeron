@@ -143,7 +143,9 @@ public sealed class Proyector(IMotor motor) : IProyector
         e.Config.De(equipo).Nombre,
         e.Marcador.De(equipo),
         e.EnControl == equipo && e.Fase is Fase.Control or Fase.Robo or Fase.FinRonda,
-        JugadorVisible(e, equipo));
+        JugadorVisible(e, equipo),
+        e.Config.AvatarDe(equipo),
+        e.Config.ColorDe(equipo));
 
     private static string? JugadorVisible(EstadoPartida e, Equipo equipo) => e.Fase switch
     {

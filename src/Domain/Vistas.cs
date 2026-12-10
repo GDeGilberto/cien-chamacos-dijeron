@@ -6,7 +6,9 @@ namespace CienChamacos.Domain;
 /// <summary>Una casilla del tablero. En el tablero, <see cref="Texto"/> y <see cref="Puntos"/> son null si no está revelada.</summary>
 public sealed record CasillaVista(int Numero, bool Revelada, string? Texto, int? Puntos);
 
-public sealed record EquipoVista(string Nombre, int Puntos, bool EnControl, string? JugadorEnTurno);
+/// <param name="Avatar">D-48: id del avatar que eligió el equipo.</param>
+/// <param name="Color">D-48: id del color de su avatar.</param>
+public sealed record EquipoVista(string Nombre, int Puntos, bool EnControl, string? JugadorEnTurno, string Avatar, string Color);
 
 /// <summary>Reloj para animar en el cliente. <see cref="VenceEpochMs"/> es la fecha límite del servidor (ms UTC).
 /// En pausa, <see cref="VenceEpochMs"/> es null y <see cref="RestanteMs"/> dice lo que quedaba.</summary>

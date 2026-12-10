@@ -28,7 +28,9 @@ public sealed record Respuesta(int Numero, string Texto, int Puntos);
 
 public sealed record Pregunta(string Id, string Categoria, string Texto, IReadOnlyList<Respuesta> Respuestas);
 
-public sealed record EquipoConfig(string Nombre, IReadOnlyList<string> Integrantes);
+/// <param name="Avatar">D-48: id del avatar (ver <see cref="Apariencia.Avatares"/>). <c>null</c> en las partidas guardadas antes: se usa el de por defecto del equipo.</param>
+/// <param name="Color">D-48: id del color del cuerpo (ver <see cref="Apariencia.Colores"/>); <c>null</c> = el de por defecto del equipo.</param>
+public sealed record EquipoConfig(string Nombre, IReadOnlyList<string> Integrantes, string? Avatar = null, string? Color = null);
 
 /// <summary>Tiempos del juego. Los valores por defecto salen de las reglas y de 01 Fundamentos en Figma.</summary>
 public sealed record Tiempos(
@@ -64,4 +66,8 @@ public sealed record ConfigPartida(
     public static IReadOnlyList<int> MultiplicadoresPorDefecto { get; } = [1, 1, 2, 3];
 
     public EquipoConfig De(Equipo equipo) => equipo == Equipo.A ? A : B;
+
+    public string AvatarDe(Equipo equipo) => De(equipo).Avatar ?? Apariencia.AvatarPorDefecto(equipo);
+
+    public string ColorDe(Equipo equipo) => De(equipo).Color ?? Apariencia.ColorPorDefecto(equipo);
 }

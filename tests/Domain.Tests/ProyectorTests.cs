@@ -128,8 +128,8 @@ public class ProyectorTests
         var comun = j.Staff.Comun;
 
         Assert.Equal(new RondaVista(3, 4, 2), comun.Ronda);
-        Assert.Equal(new EquipoVista(Datos.Tamaleros, 60, true, "Luis"), comun.A);
-        Assert.Equal(new EquipoVista(Datos.Pozoleras, 0, false, null), comun.B);
+        Assert.Equal(new EquipoVista(Datos.Tamaleros, 60, true, "Luis", "chamaco", "oro"), comun.A);
+        Assert.Equal(new EquipoVista(Datos.Pozoleras, 0, false, null, "bolita", "naranja"), comun.B);
         Assert.Equal(60, comun.Banco);
         Assert.Equal(j.Estado.TurnoId, comun.TurnoId);
         Assert.Null(Juego.Nuevo().Tablero.Comun.Ronda);
