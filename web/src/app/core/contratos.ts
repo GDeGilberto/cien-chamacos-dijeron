@@ -63,6 +63,10 @@ export interface EquipoVista {
   puntos: number;
   enControl: boolean;
   jugadorEnTurno: string | null;
+  /** D-48: id del avatar que eligió el equipo (ver `core/apariencia.ts`). */
+  avatar: string;
+  /** D-48: id del color de su avatar. */
+  color: string;
 }
 
 /**
@@ -300,6 +304,10 @@ export interface ResultadoComando {
 export interface EquipoNuevo {
   nombre: string;
   integrantes: string[];
+  /** D-48: sin el campo el servidor asigna uno por defecto distinto al del rival. No se puede repetir el del otro equipo. */
+  avatar?: string;
+  /** D-48: igual que `avatar`. */
+  color?: string;
 }
 
 export interface PartidaNueva {

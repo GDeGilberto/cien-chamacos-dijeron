@@ -24,6 +24,11 @@ internal static class EndpointsDePartidas
         var errores = new Dictionary<string, string[]>();
         var a = Equipo(solicitud.EquipoA, "equipoA", errores);
         var b = Equipo(solicitud.EquipoB, "equipoB", errores);
+        if (a is not null && b is not null)
+        {
+            (a, b) = Apariencias(a, b, errores);
+        }
+
         var multiplicadores = solicitud.Multiplicadores ?? [.. ConfigPartida.MultiplicadoresPorDefecto];
         if (multiplicadores.Count == 0 || multiplicadores.Any(m => m <= 0))
         {
@@ -54,11 +59,49 @@ internal static class EndpointsDePartidas
             errores[campo + ".nombre"] = ["Falta el nombre del equipo"];
         }
 
-        // Los integrantes son opcionales: sin ellos responde el equipo con su nombre (R-CTL-02).
-        return string.IsNullOrEmpty(nombre) ? null : new EquipoConfig(nombre, integrantes);
+        var avatar = equipo?.Avatar?.Trim().ToLowerInvariant();
+        if (!string.IsNullOrEmpty(avatar) && !Apariencia.Avatares.Contains(avatar))
+        {
+            errores[campo + ".avatar"] = [$"Avatar desconocido: {avatar}"];
+        }
+
+        var color = equipo?.Color?.Trim().ToLowerInvariant();
+        if (!string.IsNullOrEmpty(color) && !Apariencia.Colores.Contains(color))
+        {
+            errores[campo + ".color"] = [$"Color desconocido: {color}"];
+        }
+
+        // Los integrantes son opcionales: sin ellos responde el equipo con su nombre (R-CTL-02). Avatar y color también (D-48).
+        return string.IsNullOrEmpty(nombre) ? null : new EquipoConfig(nombre, integrantes, Vacio(avatar), Vacio(color));
     }
+
+    private static string? Vacio(string? valor) => string.IsNullOrEmpty(valor) ? null : valor;
+
+    /// <summary>D-48: los equipos no repiten avatar ni color. Lo que no se eligió se completa con el de por defecto del equipo, o con
+    /// el primero libre si el rival ya lo tomó; así el tablero nunca muestra dos equipos iguales.</summary>
+    private static (EquipoConfig A, EquipoConfig B) Apariencias(EquipoConfig a, EquipoConfig b, Dictionary<string, string[]> errores)
+    {
+        if (a.Avatar is not null && a.Avatar == b.Avatar)
+        {
+            errores["equipoB.avatar"] = ["Los equipos no pueden tener el mismo avatar"];
+        }
+
+        if (a.Color is not null && a.Color == b.Color)
+        {
+            errores["equipoB.color"] = ["Los equipos no pueden tener el mismo color"];
+        }
+
+        var avatarA = Libre(a.Avatar, Apariencia.Avatares, b.Avatar, Apariencia.AvatarPorDefecto(Domain.Equipo.A));
+        var avatarB = Libre(b.Avatar, Apariencia.Avatares, avatarA, Apariencia.AvatarPorDefecto(Domain.Equipo.B));
+        var colorA = Libre(a.Color, Apariencia.Colores, b.Color, Apariencia.ColorPorDefecto(Domain.Equipo.A));
+        var colorB = Libre(b.Color, Apariencia.Colores, colorA, Apariencia.ColorPorDefecto(Domain.Equipo.B));
+        return (a with { Avatar = avatarA, Color = colorA }, b with { Avatar = avatarB, Color = colorB });
+    }
+
+    private static string Libre(string? pedido, IReadOnlyList<string> lista, string? ocupado, string porDefecto) =>
+        pedido ?? (porDefecto != ocupado ? porDefecto : lista.First(v => v != ocupado));
 }
 
-internal sealed record SolicitudEquipo(string? Nombre, IReadOnlyList<string?>? Integrantes);
+internal sealed record SolicitudEquipo(string? Nombre, IReadOnlyList<string?>? Integrantes, string? Avatar = null, string? Color = null);
 
 internal sealed record SolicitudPartida(SolicitudEquipo? EquipoA, SolicitudEquipo? EquipoB, IReadOnlyList<int>? Multiplicadores, bool? OrdenAleatorio = null, bool? ModoManual = null, int? CiclosMuerteSubita = null);

@@ -249,6 +249,31 @@ describe('SimuladorJuego', () => {
     conRelojes.cerrar();
   });
 
+  it('avatar y color de cada equipo: lo elegido llega a las vistas y lo demás se completa sin repetir (D-48)', () => {
+    const elegido = new SimuladorJuego();
+    elegido.crearPartida(
+      { equipoA: { nombre: 'A', integrantes: [], avatar: 'estrella', color: 'coral' }, equipoB: { nombre: 'B', integrantes: [], avatar: 'arbolito', color: 'menta' } },
+      'p4',
+    );
+    const e = (elegido.vista('Staff').payload as VistaStaff).comun;
+    expect([e.a.avatar, e.a.color, e.b.avatar, e.b.color]).toEqual(['estrella', 'coral', 'arbolito', 'menta']);
+    elegido.cerrar();
+
+    const sinElegir = new SimuladorJuego();
+    sinElegir.crearPartida({ equipoA: { nombre: 'A', integrantes: [] }, equipoB: { nombre: 'B', integrantes: [] } }, 'p5');
+    const d = (sinElegir.vista('Staff').payload as VistaStaff).comun;
+    expect([d.a.avatar, d.a.color, d.b.avatar, d.b.color]).toEqual(['chamaco', 'oro', 'bolita', 'naranja']);
+    sinElegir.cerrar();
+
+    // B toma justo lo que A tendría por defecto: A no lo repite.
+    const choque = new SimuladorJuego();
+    choque.crearPartida({ equipoA: { nombre: 'A', integrantes: [] }, equipoB: { nombre: 'B', integrantes: [], avatar: 'chamaco', color: 'oro' } }, 'p6');
+    const c = (choque.vista('Staff').payload as VistaStaff).comun;
+    expect(c.a.avatar).not.toBe(c.b.avatar);
+    expect(c.a.color).not.toBe(c.b.color);
+    choque.cerrar();
+  });
+
   it('un commandId repetido devuelve el mismo resultado sin aplicar dos veces', async () => {
     await mandar('EmpezarPartida');
     await mandar('SiguienteRonda');

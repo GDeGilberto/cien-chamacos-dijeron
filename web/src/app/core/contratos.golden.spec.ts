@@ -32,7 +32,7 @@ const COMUN = {
   ganador: true, primeroEnCara: true, turnoId: true, ciclo: true, modoManual: true, preguntaDesempate: true,
   ahoraEpochMs: true, intentos: true, muerteSubita: true,
 } satisfies Record<keyof VistaComun, true>;
-const EQUIPO = { nombre: true, puntos: true, enControl: true, jugadorEnTurno: true } satisfies Record<keyof EquipoVista, true>;
+const EQUIPO = { nombre: true, puntos: true, enControl: true, jugadorEnTurno: true, avatar: true, color: true } satisfies Record<keyof EquipoVista, true>;
 const RELOJ = { tipo: true, venceEpochMs: true, restanteMs: true, masTiempoUsado: true } satisfies Record<keyof RelojVista, true>;
 const RONDA = { numero: true, total: true, multiplicador: true } satisfies Record<keyof RondaVista, true>;
 const PREGUNTA = { categoria: true, texto: true } satisfies Record<keyof PreguntaVista, true>;
