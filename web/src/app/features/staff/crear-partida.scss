@@ -218,3 +218,12 @@ textarea::placeholder {
     transition: left 120ms ease-out;
   }
 }
+
+.creditos {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  color: var(--text-secondary);
+  text-decoration: underline;
+}

@@ -30,7 +30,7 @@ import {
 const COMUN = {
   partidaId: true, fase: true, ronda: true, a: true, b: true, banco: true, xs: true, reloj: true, pausa: true,
   ganador: true, primeroEnCara: true, turnoId: true, ciclo: true, modoManual: true, preguntaDesempate: true,
-  ahoraEpochMs: true, intentos: true, muerteSubita: true,
+  ahoraEpochMs: true, intentos: true, muerteSubita: true, musica: true,
 } satisfies Record<keyof VistaComun, true>;
 const EQUIPO = { nombre: true, puntos: true, enControl: true, jugadorEnTurno: true, avatar: true, color: true } satisfies Record<keyof EquipoVista, true>;
 const RELOJ = { tipo: true, venceEpochMs: true, restanteMs: true, masTiempoUsado: true } satisfies Record<keyof RelojVista, true>;

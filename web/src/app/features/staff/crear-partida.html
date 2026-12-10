@@ -64,8 +64,11 @@
     </div>
   }
 
+  <app-selector-musica [(musica)]="musica" />
+
   @if (error(); as e) {
     <p class="c-cuerpo error" role="alert">{{ e }}</p>
   }
   <app-boton-staff tipo="siguiente" [esperando]="enviando()" [deshabilitado]="!valido()" (pulsar)="crear()">{{ t.crearPartida }}</app-boton-staff>
+  <a class="creditos c-nota" routerLink="/creditos">{{ tm.creditos }}</a>
 </form>

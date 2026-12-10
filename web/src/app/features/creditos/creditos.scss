@@ -1,0 +1,73 @@
+:host {
+  display: block;
+  min-height: 100vh;
+  padding: 24px 16px 48px;
+  background: var(--color-navy-950);
+}
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(100%, 720px);
+  margin-inline: auto;
+}
+h1 {
+  color: var(--color-gold-400);
+}
+.intro {
+  color: var(--text-secondary);
+}
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pista {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 2px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-indigo-950);
+}
+.autor,
+.atribucion {
+  color: var(--text-secondary);
+}
+.opus {
+  color: var(--color-green-500);
+}
+a {
+  color: var(--text-accent);
+}
+.volver {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+}
+.error {
+  color: var(--color-red-300);
+}
+.reintentar {
+  min-height: 48px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--text-accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+@media (min-width: 1200px) {
+  .lista {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  main {
+    width: min(100%, 1100px);
+  }
+}
