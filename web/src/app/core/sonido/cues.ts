@@ -1,4 +1,5 @@
 import { VistaTablero } from '../contratos';
+import type { CueEmocion } from './emocion';
 
 /** Cada sonido que el tablero sabe hacer. Los eventos de la vista se traducen a estos nombres (sin tocar el audio). */
 export type Cue =
@@ -11,7 +12,8 @@ export type Cue =
   | 'fanfarria'
   | 'inicioRonda'
   | 'aplausos'
-  | 'pausa';
+  | 'pausa'
+  | CueEmocion;
 
 /** Cuántas casillas reveladas hay (las del cierre de ronda no cuentan: ahí no se acierta nada). */
 function reveladas(v: VistaTablero): number {

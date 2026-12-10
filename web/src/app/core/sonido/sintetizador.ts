@@ -1,4 +1,5 @@
 import { Cue } from './cues';
+import { esCueEmocion, planEmocion, Soplo, Voz } from './emocion';
 
 type Onda = OscillatorType;
 
@@ -95,11 +96,17 @@ export class Sintetizador {
     osc.stop(inicio + dur + 0.05);
   }
 
-  reproducir(cue: Cue) {
+  reproducir(cue: Cue, tono = 1) {
     const c = this.ctx;
     if (!c || c.state !== 'running') return;
     const t = c.currentTime + 0.01;
     const e = this.efectos;
+    if (esCueEmocion(cue)) {
+      const plan = planEmocion(cue, tono);
+      plan.voces.forEach((v) => this.voz(e, t, v));
+      plan.soplos.forEach((s) => this.respiro(e, t, s));
+      return;
+    }
     switch (cue) {
       case 'acierto': // ding de dos notas
         this.tono(e, N.E6, t, 0.5, 'sine', 0.45);
@@ -149,6 +156,64 @@ export class Sintetizador {
         [N.G4, N.C5, N.E5].forEach((f, i) => this.tono(e, f, t + i * 0.12, 0.35, 'triangle', 0.3));
         break;
     }
+  }
+
+  /** Nota de «voz»: sierra -> formantes paso-banda en paralelo -> envolvente con rampas (sin clics). */
+  private voz(destino: GainNode, t0: number, v: Voz) {
+    const c = this.ctx!;
+    const ini = t0 + v.ini;
+    const fin = ini + v.dur;
+    const osc = c.createOscillator();
+    osc.type = v.onda;
+    osc.frequency.setValueAtTime(v.f0, ini);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, v.f1), fin);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, ini);
+    g.gain.exponentialRampToValueAtTime(v.pico * 0.4, ini + v.ataque);
+    g.gain.setValueAtTime(v.pico * 0.4, Math.max(ini + v.ataque, fin - v.dur * 0.35));
+    g.gain.exponentialRampToValueAtTime(0.0001, fin);
+    g.connect(destino);
+    for (const [f, q, ganancia] of v.formantes) {
+      const b = c.createBiquadFilter();
+      b.type = 'bandpass';
+      b.frequency.value = f;
+      b.Q.value = q;
+      const gf = c.createGain();
+      gf.gain.value = ganancia * 2.5; // el paso-banda quita mucha energía a la sierra
+      osc.connect(b).connect(gf).connect(g);
+    }
+    if (v.vibHz && v.vibProf) {
+      const lfo = c.createOscillator();
+      const prof = c.createGain();
+      lfo.frequency.value = v.vibHz;
+      prof.gain.value = v.f0 * v.vibProf;
+      lfo.connect(prof).connect(osc.frequency);
+      lfo.start(ini);
+      lfo.stop(fin + 0.05);
+    }
+    osc.start(ini);
+    osc.stop(fin + 0.05);
+  }
+
+  /** Ráfaga de ruido con filtro que se desplaza (palmas suaves, respiración). */
+  private respiro(destino: GainNode, t0: number, s: Soplo) {
+    const c = this.ctx!;
+    const ini = t0 + s.ini;
+    const fin = ini + s.dur;
+    const src = c.createBufferSource();
+    src.buffer = this.bufferRuido();
+    const f = c.createBiquadFilter();
+    f.type = s.filtro;
+    f.Q.value = s.q;
+    f.frequency.setValueAtTime(s.f0, ini);
+    f.frequency.linearRampToValueAtTime(s.f1, fin);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, ini);
+    g.gain.exponentialRampToValueAtTime(s.pico, ini + s.ataque);
+    g.gain.exponentialRampToValueAtTime(0.0001, fin);
+    src.connect(f).connect(g).connect(destino);
+    src.start(ini, Math.random() * 0.5);
+    src.stop(fin + 0.05);
   }
 
   private ruido: AudioBuffer | null = null;
