@@ -1,4 +1,5 @@
 using CienChamacos.Application;
+using CienChamacos.Infrastructure.Musica;
 using CienChamacos.Infrastructure.Persistencia;
 using CienChamacos.Infrastructure.Preguntas;
 using CienChamacos.Infrastructure.Relojes;
@@ -32,6 +33,18 @@ public static class ServiciosDeInfraestructura
         services.AddSingleton<IFuenteDePreguntas, FuenteDePreguntasCsv>();
         services.AddSingleton<BancoDePreguntas>();
         services.AddSingleton<ServicioDeRespaldos>();
+        // D-49: el catálogo se valida al arrancar (si está mal, el servidor no arranca). El cliente HTTP de la descarga no sigue
+        // redirecciones solo y no conecta a IPs privadas; las pruebas sustituyen su handler.
+        services.AddSingleton(CatalogoDeMusica.Cargar());
+        services.AddSingleton<ServicioDeMusica>();
+        services.AddHttpClient(ServicioDeMusica.NombreCliente, c => c.Timeout = Timeout.InfiniteTimeSpan)
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                UseProxy = false,
+                ConnectTimeout = TimeSpan.FromSeconds(15),
+                ConnectCallback = ConexionSegura.ConectarAsync,
+            });
         // El callback se resuelve al vencer: el servicio de partidas depende de los relojes, no al revés.
         services.AddSingleton<IProgramadorDeRelojes>(sp => new ProgramadorDeRelojes(
             sp.GetRequiredService<TimeProvider>(),

@@ -58,6 +58,8 @@ public sealed class FabricaDeJuego : WebApplicationFactory<Program>
 
     public string ArchivoDb => Path.Combine(Carpeta, "juego.db");
 
+    public string CarpetaMusica => Path.Combine(Carpeta, "musica");
+
     public string CarpetaRespaldos => Path.Combine(Carpeta, "respaldos");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -71,6 +73,7 @@ public sealed class FabricaDeJuego : WebApplicationFactory<Program>
             ? Path.Combine(RaizDelRepo(), "deploy", "preguntas-ejemplo.csv")
             : Path.Combine(Carpeta, "preguntas.csv"));
         builder.UseSetting("Juego:CarpetaRespaldos", CarpetaRespaldos);
+        builder.UseSetting("Juego:CarpetaMusica", CarpetaMusica);
         builder.UseSetting("Juego:CarpetaLlaves", Path.Combine(Carpeta, "llaves"));
         builder.UseSetting("Juego:MigrarAlArrancar", "true");
         builder.ConfigureTestServices(s =>
