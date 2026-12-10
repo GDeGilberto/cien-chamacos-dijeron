@@ -33,6 +33,12 @@ if [[ ! -f .env ]]; then
   exit 1
 fi
 
+# Las imágenes de versiones anteriores quedan sin etiqueta cuando :latest se mueve y llenan el disco del homelab.
+# Solo borra las que ningún contenedor usa (la que corre no se toca); volver atrás baja el tag sha-xxxxxxx de GHCR.
+limpiar() {
+  docker image prune --force >/dev/null 2>&1 && log "imágenes sin uso eliminadas" || log "no pude limpiar imágenes viejas (sigo)" >&2
+}
+
 valor() { grep -E "^$1=" .env | tail -n 1 | cut -d= -f2- | tr -d '\r' || true; }
 
 imagen="$(valor JUEGO_IMAGEN)"
@@ -56,6 +62,9 @@ if [[ -z "$contenedor" ]]; then
   log "el juego no está corriendo; no actualizo solo (usa deploy/update.sh --primera-vez o 'docker compose up -d')" >&2
   exit 1
 fi
+
+# Antes de bajar nada, libera lo que dejaron versiones anteriores (con el disco lleno el pull falla).
+limpiar
 
 # Bajar la imagen no toca el contenedor que corre.
 if ! "${compose[@]}" pull --quiet juego migrate; then
@@ -88,6 +97,7 @@ fi
 log "sin partidas activas; actualizo con update.sh"
 if ./update.sh; then
   log "actualización terminada"
+  limpiar
 else
   log "update.sh falló; revisa 'docker compose -f deploy/compose.yaml logs juego' (la imagen anterior sigue disponible para rollback)" >&2
   exit 1
