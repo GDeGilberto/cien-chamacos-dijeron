@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { CasillaVista, Equipo, VistaTablero } from '../../../core/contratos';
 import { TEXTOS } from '../../../core/textos';
+import { AvatarEquipo } from '../../../shared/ui/avatar-equipo';
 import { Casilla } from '../../../shared/ui/casilla';
 import { etiquetaDeCiclo } from '../../../shared/ui/intentos';
 import { Foquitos } from '../../../shared/ui/foquitos';
@@ -14,7 +15,7 @@ import { Reloj } from '../../../shared/ui/reloj';
  */
 @Component({
   selector: 'app-cara-a-cara-tablero',
-  imports: [Foquitos, PildoraRonda, Casilla, Reloj],
+  imports: [AvatarEquipo, Foquitos, PildoraRonda, Casilla, Reloj],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './cara-a-cara.html',
   styleUrl: './cara-a-cara.scss',

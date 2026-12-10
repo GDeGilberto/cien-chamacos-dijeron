@@ -26,17 +26,43 @@ legend {
 .campo {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 14px;
+  gap: 8px;
+  padding: 0 6px;
   border: 2px solid var(--border-default);
   border-radius: var(--radius-lg);
   background: var(--color-indigo-950);
 }
-.muestra {
+/* Botones de la fila (color a la izquierda, avatar a la derecha): 44 px de área táctil mínima. */
+.toque {
+  display: grid;
   flex: none;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.toque:focus-visible {
+  outline: 3px solid var(--color-cyan-400);
+  border-radius: 12px;
+}
+.muestra {
+  display: block;
   width: 28px;
   height: 28px;
+  border: 2px solid var(--color-neutral-0);
   border-radius: 8px;
+}
+.mini {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--color-indigo-800);
+  line-height: 0;
 }
 .muestra.a {
   background: var(--efecto-equipo-a);
