@@ -103,6 +103,20 @@ export const TEXTOS = {
     nuevaPartida: 'NUEVA PARTIDA',
     equipo: (n: number) => `EQUIPO ${n}`,
     nombreEquipo: 'Nombre del equipo',
+    cambiarApariencia: (equipo: string) => `Cambiar color y avatar de ${equipo}`,
+    apariencia: {
+      avatar: 'AVATAR',
+      color: 'COLOR',
+      listo: 'LISTO',
+      /** Aviso de lo que ya tomó el otro equipo ("Gota y azul no están: los tiene el otro equipo"). */
+      ocupados: (avatar: string | null, color: string | null) => {
+        const cosas = [avatar, color].filter((x): x is string => !!x).map((x) => x.toLowerCase());
+        if (!cosas.length) return '';
+        const texto = cosas.length === 2 ? `${cosas[0]} y ${cosas[1]} no están: los tiene el otro equipo` : `${cosas[0]} no está: lo tiene el otro equipo`;
+        return texto.charAt(0).toUpperCase() + texto.slice(1);
+      },
+      ocupadoEtiqueta: ', ya lo tiene el otro equipo',
+    },
     integrantes: 'Integrantes (opcional; uno por renglón, primero el capitán)',
     rondas: 'RONDAS',
     multiplicador: 'MULTIPLICADOR POR RONDA',

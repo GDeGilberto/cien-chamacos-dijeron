@@ -10,14 +10,17 @@
   ) {
     <fieldset>
       <legend class="c-rotulo">{{ t.equipo(eq.n) }}</legend>
-      <label class="campo">
-        <span class="muestra" [class]="eq.clase" [style.background]="hex(eq.color())" aria-hidden="true"></span>
-        <span class="solo-lectores">{{ t.nombreEquipo }} {{ eq.n }}</span>
-        <input class="c-cuerpo-grande" [name]="'nombre' + eq.n" [ngModel]="eq.nombre()" (ngModelChange)="eq.nombre.set($event)" required maxlength="30" autocomplete="off" [placeholder]="eq.ejemplo" />
-      </label>
+      <div class="campo">
+        <button type="button" class="toque" [attr.aria-label]="t.cambiarApariencia(eq.nombre().trim() || t.equipo(eq.n))" (click)="abrirApariencia(eq.n)">
+          <span class="muestra" [class]="eq.clase" [style.background]="hex(eq.color())" aria-hidden="true"></span>
+        </button>
+        <input class="c-cuerpo-grande" [attr.aria-label]="t.nombreEquipo + ' ' + eq.n" [name]="'nombre' + eq.n" [ngModel]="eq.nombre()" (ngModelChange)="eq.nombre.set($event)" required maxlength="30" autocomplete="off" [placeholder]="eq.ejemplo" />
+        <button type="button" class="toque" [attr.aria-label]="t.cambiarApariencia(eq.nombre().trim() || t.equipo(eq.n))" (click)="abrirApariencia(eq.n)">
+          <span class="mini" aria-hidden="true"><app-avatar [avatar]="eq.avatar()" [color]="hex(eq.color())" [tamano]="42" /></span>
+        </button>
+      </div>
       <label class="c-nota etiqueta" [for]="'integrantes' + eq.n">{{ t.integrantes }}</label>
       <textarea class="c-cuerpo" [id]="'integrantes' + eq.n" [name]="'integrantes' + eq.n" rows="3" [placeholder]="eq.ejemploIntegrantes" [ngModel]="eq.integrantes()" (ngModelChange)="eq.integrantes.set($event)"></textarea>
-      <app-selector-apariencia [(avatar)]="eq.avatar" [(color)]="eq.color" [avatarOcupado]="eq.otroAvatar()" [colorOcupado]="eq.otroColor()" />
     </fieldset>
   }
 
@@ -69,3 +72,17 @@
   }
   <app-boton-staff tipo="siguiente" [esperando]="enviando()" [deshabilitado]="!valido()" (pulsar)="crear()">{{ t.crearPartida }}</app-boton-staff>
 </form>
+
+@if (apariencia(); as n) {
+  <app-hoja-apariencia
+    [numero]="n"
+    [nombre]="(n === 1 ? nombreA() : nombreB()).trim() || t.equipo(n)"
+    [avatar]="n === 1 ? avatarA() : avatarB()"
+    (avatarChange)="(n === 1 ? avatarA : avatarB).set($event)"
+    [color]="n === 1 ? colorA() : colorB()"
+    (colorChange)="(n === 1 ? colorA : colorB).set($event)"
+    [avatarOcupado]="n === 1 ? avatarB() : avatarA()"
+    [colorOcupado]="n === 1 ? colorB() : colorA()"
+    (cerrar)="apariencia.set(null)"
+  />
+}
