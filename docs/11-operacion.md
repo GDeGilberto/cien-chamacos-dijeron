@@ -108,6 +108,7 @@ PR -> CI (y "Docker (PR)" si toca Dockerfile/deploy/src) -> squash a main -> CI 
    - si existe `deploy/.no-actualizar`, se omite con un aviso (así funciona el congelamiento);
    - `git fetch` y `git checkout --detach` del **SHA exacto** que pasó el CI en `/opt/cien-chamacos` (nunca corre scripts de otra ref);
    - `deploy/actualizar-auto.sh` con `DESPLIEGUE_ESTRICTO=1`: baja `latest`, compara con el contenedor y, si hay una nueva y no hay partidas activas, corre `update.sh` (respaldo, migrate, arranque, `/salud`);
+   - antes de bajar la imagen y al terminar, `docker image prune --force` borra las imágenes sin uso de versiones anteriores (la que corre no se toca; para volver atrás se baja el tag `sha-xxxxxxx` de GHCR), así el disco del homelab no se llena;
    - **con partida activa el job falla** (salida 3) con el mensaje "hay partida activa, vuelve a ejecutar el job cuando termine"; al terminar la partida, usa *Re-run jobs* en la pestaña *Actions*;
    - verifica `/salud` y deja en el *summary* del job el commit, la imagen y su revisión. Se usa `:latest`, pero queda registrado el SHA (si la revisión de la imagen difiere, avisa).
    Un solo despliegue a la vez (`concurrency: desplegar`, sin cancelar).
