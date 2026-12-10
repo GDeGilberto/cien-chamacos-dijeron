@@ -366,7 +366,11 @@ export function permitidos(e: EstadoSim): TipoComando[] {
       const paso = e.cara?.paso;
       if (paso === 'EsperandoBoton') lista.push('MarcarPrimero', 'OtraVez');
       if (paso === 'RespondePrimero') lista.push('ResponderCara', 'OtraVez');
-      if (paso === 'RespondeRival') lista.push('ResponderCara', 'RepetidaCara');
+      if (paso === 'RespondeRival') {
+        // Como el servidor (R-CAC-07): «Repetida» solo existe si ya hay algo revelado.
+        lista.push('ResponderCara');
+        if (e.reveladas.length > 0) lista.push('RepetidaCara');
+      }
       if (paso === 'MuerteSubita') lista.push('ResponderCara'); // sin Otra vez ni Repetida: nada está revelado (R-CAC-13)
       if ((paso === 'RespondePrimero' || paso === 'RespondeRival' || paso === 'MuerteSubita') && masTiempo) lista.push('DarMasTiempo');
       if (paso === 'Sorteo') lista.push('LanzarMoneda');

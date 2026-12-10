@@ -43,8 +43,10 @@ export class CaraStaff {
   protected readonly responde = computed<Equipo | null>(() => {
     const ms = this.muerteSubita();
     if (ms) return ms.habla;
-    const p = this.a.comun()?.primeroEnCara ?? null;
-    return p && this.contestaRival() ? rival(p) : p;
+    const c = this.a.comun();
+    const p = c?.primeroEnCara ?? null;
+    // Ya hubo un intento en el duelo (acierto o «No está»): le toca al rival, aunque `RepetidaCara` no esté permitida.
+    return p && (this.contestaRival() || (c?.intentos.length ?? 0) > 0) ? rival(p) : p;
   });
   protected readonly jugador = computed(() => {
     const e = this.responde();

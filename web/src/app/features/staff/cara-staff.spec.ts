@@ -1,4 +1,4 @@
-﻿import { VistaTablero } from '../../core/contratos';
+import { VistaTablero } from '../../core/contratos';
 import { TEXTOS } from '../../core/textos';
 import { ESCENAS, SimuladorJuego } from '../../core/simulador/simulador';
 import { montarPantalla, simuladorEn } from '../../pantallas.testing';
@@ -38,6 +38,24 @@ describe('CaraStaff: paso responde', () => {
       expect(el.querySelector(`app-marcador.equipo-${primero}`)!.classList).toContain('atenuado');
       expect(el.textContent).not.toContain('AHORA CONTESTA');
       expect(el.textContent).not.toContain('DIJO');
+    } finally {
+      sim.cerrar();
+    }
+  });
+
+  it('tras el «No está» del que ganó el botón, el TURNO pasa al rival aunque no haya nada revelado', async () => {
+    const sim = simuladorEn(ESCENAS['responde']);
+    const { f, el, conexion } = await montarPantalla(PantallaStaff, sim);
+    try {
+      const primero = conexion.vista<'Staff'>()!.comun.primeroEnCara!;
+      const rival = primero === 'A' ? 'B' : 'A';
+      const noEsta = [...el.querySelectorAll<HTMLElement>('app-boton-staff')].find((b) => b.textContent?.includes(TEXTOS.staff.noEsta))!;
+      noEsta.querySelector('button')!.click();
+      await vi.waitFor(() => {
+        f.detectChanges();
+        expect(el.querySelector(`app-marcador.equipo-${rival}`)!.classList).toContain('turno');
+      });
+      expect(el.querySelector(`app-marcador.equipo-${primero}`)!.classList).toContain('atenuado');
     } finally {
       sim.cerrar();
     }
