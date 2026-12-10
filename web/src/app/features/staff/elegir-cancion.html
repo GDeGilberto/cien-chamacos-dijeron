@@ -1,0 +1,71 @@
+<div class="hoja" role="dialog" aria-modal="true" aria-labelledby="elegir-titulo" appDialogo (cerrar)="cerrar.emit()">
+  <header class="cabecera">
+    <h2 id="elegir-titulo" class="c-titulo">{{ t.elegirTitulo }}</h2>
+    <button type="button" class="cerrar" (click)="cerrar.emit()">{{ t.cerrar }}</button>
+  </header>
+
+  <p class="explicacion c-nota">{{ t.explicacion }}</p>
+
+  <div class="chips" role="group" [attr.aria-label]="t.filtroTematica">
+    <button type="button" class="chip" [attr.aria-pressed]="filtro() === null" (click)="filtro.set(null)">{{ t.todas }}</button>
+    @for (tema of tematicas(); track tema) {
+      <button type="button" class="chip" [attr.aria-pressed]="filtro() === tema" (click)="filtro.set(tema)">{{ tema }}</button>
+    }
+  </div>
+
+  <p class="solo-lectores" role="status" aria-live="polite">{{ anuncio() }}</p>
+
+  @if (cargando() && !pistas().length) {
+    <p class="vacio c-cuerpo" role="status">{{ t.cargando }}</p>
+  } @else if (!visibles().length) {
+    <p class="vacio c-cuerpo">{{ t.sinResultados }}</p>
+  }
+
+  <ul class="lista">
+    @for (p of visibles(); track p.id) {
+      @let e = estado(p);
+      <li class="cancion" [class.elegida]="elegida() === p.id">
+        <div class="cabeza">
+          <h3 class="titulo c-cuerpo-grande">{{ p.titulo }}</h3>
+          @if (elegida() === p.id) {
+            <span class="insignia c-rotulo">{{ t.elegida }}</span>
+          }
+        </div>
+        <p class="meta c-nota">{{ p.autor }} · {{ p.tematica }} · {{ duracion(p) }} · {{ p.licencia }}</p>
+        @if (p.vozNoVerificada) {
+          <p class="voz c-nota">{{ t.vozNoVerificada }}</p>
+        }
+        @if (e?.tipo === 'bajando') {
+          <p class="estado c-rotulo">{{ t.descargando }}</p>
+        } @else if (p.descargada) {
+          <p class="estado listo c-rotulo">{{ p.porDefecto ? t.incluida : t.enServidor }}</p>
+        }
+        <div class="acciones">
+          <button type="button" class="boton" [attr.aria-pressed]="previa.sonando() === p.id" [attr.aria-label]="(previa.sonando() === p.id ? t.detener : t.escuchar) + ' ' + p.titulo" (click)="escuchar(p)">
+            {{ previa.sonando() === p.id ? '■ ' + t.detener : '▶ ' + t.escuchar }}
+          </button>
+          @if (e?.tipo !== 'bajando') {
+            @if (p.descargada) {
+              @if (elegida() !== p.id) {
+                <button type="button" class="boton principal" [attr.aria-label]="t.elegir + ' ' + p.titulo" (click)="elegir.emit(p.id)">{{ t.elegir }}</button>
+              }
+            } @else {
+              <button type="button" class="boton principal" [attr.aria-label]="(e ? t.reintentar : 'Descargar') + ' ' + p.titulo" (click)="descargar.emit(p.id)">
+                {{ e ? t.reintentar : t.descargar(tamano(p)) }}
+              </button>
+            }
+          }
+        </div>
+        @if (e?.tipo === 'bajando') {
+          <div class="barra" role="progressbar" [attr.aria-label]="t.descargando + ' ' + p.titulo"></div>
+        }
+        @if (previa.fallo() === p.id) {
+          <p class="error c-nota" role="alert">{{ t.errorVistaPrevia }}</p>
+        }
+        @if (e?.tipo === 'error') {
+          <p class="error c-nota" role="alert">{{ t.errorDescarga($any(e).mensaje) }}</p>
+        }
+      </li>
+    }
+  </ul>
+</div>

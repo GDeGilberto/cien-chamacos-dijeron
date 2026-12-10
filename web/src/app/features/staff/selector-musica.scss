@@ -1,0 +1,67 @@
+:host {
+  display: block;
+}
+.seccion {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+h2 {
+  color: var(--text-secondary);
+}
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 2px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--color-indigo-950);
+}
+.datos {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.titulo {
+  overflow-wrap: anywhere;
+}
+.meta {
+  color: var(--text-secondary);
+}
+.etiqueta {
+  margin-top: 4px;
+  color: var(--color-green-500);
+}
+.acciones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.boton {
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 2px solid var(--color-navy-600);
+  border-radius: var(--radius-lg);
+  background: var(--color-navy-800);
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.boton.principal {
+  border-color: var(--color-gold-500);
+  color: var(--color-gold-300);
+}
+.error {
+  color: var(--color-red-300);
+}
+.enlace-boton {
+  min-height: 48px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--text-accent);
+  text-decoration: underline;
+  cursor: pointer;
+}

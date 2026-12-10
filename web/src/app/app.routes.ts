@@ -38,5 +38,10 @@ export const routes: Routes = [
     title: 'Presentador · Cien Chamacos',
   },
   { path: 'presentador', loadComponent: pin, data: { rol: 'Presentador' }, title: 'PIN · Presentador' },
+  {
+    path: 'creditos',
+    loadComponent: () => import('./features/creditos/creditos').then((m) => m.PantallaCreditos),
+    title: 'Créditos · Cien Chamacos',
+  },
   { path: '**', redirectTo: '' },
 ];

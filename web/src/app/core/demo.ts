@@ -3,6 +3,8 @@
 // el simulador no viaja en el bundle y `?demo=1` no hace nada.
 import { ApiJuego } from './api-juego';
 import { FuenteDeVistas } from './fuente-de-vistas';
+import { ApiMusica } from './musica';
+import { MusicaSimulada } from './simulador/musica-simulada';
 import { ApiSimulada } from './simulador/api-simulada';
 import { ESCENAS, FuenteSimulada, PARTIDA_EJEMPLO, SimuladorJuego } from './simulador/simulador';
 
@@ -38,4 +40,12 @@ export function fuenteDemo(): FuenteDeVistas {
 
 export function apiDemo(): ApiJuego {
   return new ApiSimulada(simuladorDeLaPestana());
+}
+
+let musica: MusicaSimulada | null = null;
+
+/** Catálogo de música de ejemplo; la primera descarga de "Nivel uno" y de "Ganar el premio" falla, para ver el error. */
+export function musicaDemo(): ApiMusica {
+  musica ??= new MusicaSimulada({ fallaLaPrimera: ['nivel-uno', 'ganar-el-premio'] });
+  return musica;
 }

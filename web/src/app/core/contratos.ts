@@ -136,6 +136,8 @@ export interface VistaComun {
   intentos: IntentoVista[];
   /** Muerte súbita de la ronda (R-CAC-13, D-46); null en cualquier otro momento. */
   muerteSubita: MuerteSubitaVista | null;
+  /** Id de la canción de la partida (D-49). Siempre viene resuelto: la de por defecto si no se eligió otra. */
+  musica: string;
 }
 
 /**
@@ -320,6 +322,30 @@ export interface PartidaNueva {
   modoManual?: boolean;
   /** R-CAC-14, D-47: ciclos de muerte súbita (1 a 10) antes de cambiar la pregunta por un reemplazo. Sin el campo: nunca. */
   ciclosMuerteSubita?: number;
+  /** D-49: id de la canción (GET /api/musica). Debe estar descargada; sin el campo el servidor usa la de por defecto. */
+  musica?: string;
+}
+
+/** Una pista del catálogo de música (`GET /api/musica`, D-49). */
+export interface PistaMusica {
+  id: string;
+  titulo: string;
+  autor: string;
+  licencia: string;
+  urlLicencia: string;
+  requiereAtribucion: boolean;
+  atribucion: string;
+  tematica: string;
+  duracionSegundos: number;
+  /** Página de la obra en su sitio de origen. */
+  fuente: string;
+  /** Enlace directo al archivo original: sirve para la vista previa sin descargar. */
+  url: string;
+  bytes: number;
+  vozNoVerificada: boolean;
+  descripcion: string;
+  porDefecto: boolean;
+  descargada: boolean;
 }
 
 export interface PartidaCreada {

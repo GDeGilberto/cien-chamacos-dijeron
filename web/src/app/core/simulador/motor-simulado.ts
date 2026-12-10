@@ -1,5 +1,6 @@
 // Motor SIMULADO para desarrollo y demos. No es el motor real (src/Domain):
 // sigue las reglas a grandes rasgos para que las pantallas tengan algo que mostrar.
+import { MUSICA_POR_DEFECTO } from '../musica';
 import {
   AudioVista,
   CasillaVista,
@@ -64,6 +65,8 @@ export interface EstadoSim {
   reemplazosUsados: number;
   /** R-CAC-14: ciclos de muerte súbita antes de cambiar la pregunta; null = nunca (por defecto). */
   ciclosMuerteSubita: number | null;
+  /** D-49: id de la canción de la partida. */
+  musica: string;
   desempatePregunta: number;
   reveladas: number[];
   /** Restantes que el staff ya mostró en el tablero (FinRonda); valen 0 y no están en `reveladas` (R-BAN-03, D-38). */
@@ -169,6 +172,7 @@ export function crearEstado(partidaId: string, nueva: PartidaNueva, preguntas = 
     pregunta: null,
     reemplazosUsados: 0,
     ciclosMuerteSubita: nueva.ciclosMuerteSubita ?? null,
+    musica: nueva.musica ?? MUSICA_POR_DEFECTO,
     desempatePregunta: 0,
     reveladas: [],
     valeCero: [],
@@ -826,6 +830,7 @@ export function vistaComun(e: EstadoSim, ahora = Date.now()): VistaComun {
       e.fase === 'CaraACara' && e.cara?.paso === 'MuerteSubita'
         ? { habla: respondeEnCara(e)!, ciclo: 1 + Math.floor((e.intentos.length - 2) / 2), deCiclos: e.ciclosMuerteSubita }
         : null,
+    musica: e.musica,
   };
 }
 

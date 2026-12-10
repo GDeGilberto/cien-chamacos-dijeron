@@ -107,3 +107,13 @@
   right: 60px;
   bottom: 140px;
 }
+
+.creditos {
+  position: absolute;
+  right: 48px;
+  bottom: 28px;
+  font: 600 24px/1 var(--fuente-texto);
+  color: var(--color-blue-200);
+  opacity: 0.7;
+  text-decoration: underline;
+}

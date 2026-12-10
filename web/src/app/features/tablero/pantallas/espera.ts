@@ -30,6 +30,9 @@ import { Mascota } from '../../../shared/ui/mascota';
       }
     }
     <app-mascota class="mascota" gesto="feliz" [tamano]="340" />
+    @if (modo() === 'bienvenida') {
+      <a class="creditos" href="/creditos">{{ creditos }}</a>
+    }
   `,
   styles: `
     :host { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px; padding: 90px 120px 70px; }
@@ -40,6 +43,7 @@ import { Mascota } from '../../../shared/ui/mascota';
       padding: 18px 80px; border-radius: 18px; font: 400 60px/1.2 var(--fuente-titulo); color: var(--color-indigo-900);
       background: var(--efecto-oro); box-shadow: 0 8px 0 var(--efecto-oro-sombra);
     }
+    .creditos { position: absolute; right: 48px; bottom: 28px; font: 600 24px/1 var(--fuente-texto); color: var(--color-blue-200); opacity: 0.7; text-decoration: underline; }
     .mascota { position: absolute; left: 1380px; top: 600px; animation: salta 1.6s ease-in-out infinite; }
     .titulo { animation: entra 0.9s cubic-bezier(0.2, 0.8, 0.3, 1.2) both; }
     .placa { animation: brilla 2.4s ease-in-out infinite; }
@@ -52,4 +56,5 @@ export class EsperaTablero {
   readonly modo = input<'preparando' | 'bienvenida' | 'agotadas'>('preparando');
   protected readonly t = TEXTOS.tablero;
   protected readonly marca = TEXTOS.marca;
+  protected readonly creditos = TEXTOS.musica.creditos;
 }

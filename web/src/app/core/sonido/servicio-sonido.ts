@@ -44,6 +44,8 @@ export class ServicioSonido {
   readonly musica = signal(this.inicial.musica);
   readonly efectos = signal(this.inicial.efectos);
   readonly listo = signal(false);
+  /** Sube con cada efecto grande (todo menos el tic y el botón): la música de la partida baja un rato. */
+  readonly efectoGrande = signal(0);
   /** Lo que se ve en el control: apagado si está en silencio o con volumen 0. */
   readonly suena = computed(() => this.listo() && !this.silenciado() && this.volumen() > 0);
 
@@ -75,9 +77,8 @@ export class ServicioSonido {
         } catch {
           /* sin almacenamiento: se queda en memoria */
         }
-        if (!this.listo()) return;
-        if (prefs.musica) this.motor.iniciarMusica();
-        else this.motor.detenerMusica();
+        // La música de fondo ahora es la canción de la partida (MusicaTablero); el sintetizador ya no la toca.
+        this.motor.detenerMusica();
       });
     });
   }
@@ -87,8 +88,7 @@ export class ServicioSonido {
     this.listo.set(ok);
     if (ok) {
       this.motor.ajustar(this.volumen(), this.silenciado(), this.efectos());
-      if (this.musica()) this.motor.iniciarMusica();
-      this.motor.reproducir('inicioRonda');
+      this.sonar('inicioRonda');
     }
   }
 
@@ -129,7 +129,7 @@ export class ServicioSonido {
     this.aplicarDelStaff(vista?.audio);
     const cues: Cue[] = detectarCues(this.vistaPrevia, vista);
     this.vistaPrevia = vista;
-    cues.forEach((c) => this.motor.reproducir(c));
+    cues.forEach((c) => this.sonar(c));
     // La música sube en espera/presentación/final y baja mientras se juega una ronda.
     const enRonda =
       !!vista &&
@@ -148,7 +148,12 @@ export class ServicioSonido {
   emocion(estado: EstadoAvatar, avatar?: string) {
     const cue = CUE_POR_ESTADO[estado];
     if (!cue || !this.listo() || this.silenciado() || !this.efectos() || this.volumen() <= 0) return;
-    this.motor.reproducir(cue, tonoDeAvatar(avatar));
+    this.sonar(cue, tonoDeAvatar(avatar));
+  }
+
+  private sonar(cue: Cue, tono?: number) {
+    this.motor.reproducir(cue, tono);
+    if (cue !== 'tic' && cue !== 'boton') this.efectoGrande.update((n) => n + 1);
   }
 
   /** Un tic por segundo en los últimos 3 s. Público para probarlo sin esperar. */
