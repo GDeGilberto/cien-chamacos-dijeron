@@ -1,5 +1,6 @@
 using CienChamacos.Application;
 using CienChamacos.Infrastructure;
+using CienChamacos.Infrastructure.Musica;
 using CienChamacos.Infrastructure.Persistencia;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -14,6 +15,7 @@ internal sealed partial class ArranqueDelJuego(
     IDbContextFactory<JuegoDbContext> fabrica,
     IOptions<OpcionesDelJuego> opciones,
     IServicioDePartidas servicio,
+    ServicioDeMusica musica,
     ILogger<ArranqueDelJuego> logger) : IHostedService
 {
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -29,10 +31,22 @@ internal sealed partial class ArranqueDelJuego(
             LogSinPin(logger);
         }
 
+        try
+        {
+            musica.LimpiarTemporales(); // D-49: .part huérfanos de una descarga interrumpida
+        }
+        catch (UnauthorizedAccessException e)
+        {
+            LogMusica(logger, e);
+        }
+
         await servicio.RecuperarAsync(cancellationToken);
     }
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No pude limpiar la carpeta de música (Juego:CarpetaMusica)")]
+    private static partial void LogMusica(ILogger logger, Exception e);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "No hay PIN de staff (PIN_STAFF o Juego:PinStaff): nadie podrá controlar la partida")]
     private static partial void LogSinPin(ILogger logger);

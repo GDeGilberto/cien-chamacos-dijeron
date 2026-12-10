@@ -34,6 +34,7 @@
   </div>
 </div>
 <p class="pie">{{ t.siguientePartida }}</p>
+<a class="creditos" href="/creditos">{{ creditos }}</a>
 @if (ganador()) {
   <app-avatar-equipo class="m-izq" [equipo]="lados().izq.equipo" [lado]="lados().izq.lado" [tamano]="lados().izq.tamano" />
   <app-avatar-equipo class="m-der" [equipo]="lados().der.equipo" [lado]="lados().der.lado" [tamano]="lados().der.tamano" />

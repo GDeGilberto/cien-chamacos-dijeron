@@ -25,6 +25,13 @@ Opción 1 (D2).
 - Fuentes con licencia **OFL**: van `OFL.txt` y `THIRD-PARTY-NOTICES.md` cuando entren.
 - **Riesgo de marca aceptado** y registrado aquí.
 
+## Música de terceros (D-49)
+
+- **Se prohíbe la música del programa original** (la del tema y los efectos): ni en el repo, ni en el catálogo, ni descargada.
+- El repo incluye **una sola pista**, con licencia que permite redistribuirla: *Deck the Halls*, de Dizzy Crow (Daniel Michel), **CC BY 4.0**, fuente https://opengameart.org/content/deck-the-halls-christmas-song-203. Está modificada (convertida a Opus) en `web/public/musica/deck-the-halls.opus`; su crédito va en `THIRD-PARTY-NOTICES.md` y en el catálogo.
+- El resto de canciones (`src/Infrastructure/Musica/catalogo.json`, con autor, licencia, URL de la licencia, texto de atribución y fuente de cada una) **no se redistribuye con el repo**: el servidor las descarga a pedido del staff desde su fuente original, y el sha256 del catálogo garantiza que sea ese archivo.
+- Quien redistribuya el juego o muestre una canción **debe conservar los créditos** (autor, licencia y enlace) que trae el catálogo, también en pantalla cuando la licencia lo exija (`requiereAtribucion`).
+
 ## Consecuencias
 
 - **+** Cualquiera puede usar, estudiar y modificar el código.
@@ -36,6 +43,7 @@ Opción 1 (D2).
 
 - Check: `LICENSE` contiene el texto MIT y el `README.md` contiene el aviso "sin afiliación".
 - Check en el PR (casilla en la plantilla): todo recurso nuevo (imagen, audio, fuente) indica su origen y licencia.
+- Check: todo audio del repo o del catálogo trae autor, licencia y fuente en `catalogo.json` o `THIRD-PARTY-NOTICES.md`.
 - Check: si hay fuentes en el repo, existen `OFL.txt` y `THIRD-PARTY-NOTICES.md`.
 
 ## Preguntas abiertas

@@ -20,8 +20,10 @@ Cómo se corre el juego en el homelab (Linux amd64 con Docker). Decisiones en [A
 | `/data/juego.db` (+ `-wal`, `-shm`) | La base SQLite: partidas y log de eventos |
 | `/data/preguntas.csv` | Las preguntas de la noche. Se editan desde `/staff/preguntas` (ver abajo) |
 | `/data/respaldos/` | Respaldos `VACUUM INTO` (`juego-*.db`, los **últimos 10**) y copias de `preguntas.csv` (`preguntas-*.csv`, las **últimas 20**) |
+| `/data/musica/` | Canciones descargadas a pedido del staff (`<id>.mp3`, `.ogg` u `.opus`; D-49). Ver abajo |
 | `/data/llaves/` | Llaves de Data Protection que firman la cookie de sesión. Así el staff no tiene que volver a meter su PIN tras un reinicio |
 
+- `/data/musica/` **no hace falta respaldarla**: es una caché de archivos públicos que se vuelven a bajar desde el staff (`POST /api/musica/{id}/descargar`). Se puede borrar entera con el juego parado o archivo por archivo desde la app (`DELETE /api/musica/{id}`). La canción por defecto no vive ahí: viene dentro de la imagen. Descargar una canción **necesita salida a internet del servidor** (solo a `incompetech.com` y `opengameart.org`, por https); en el evento real, con Cloudflare Tunnel, el servidor la tiene. En una LAN sin internet, descarga las canciones antes del evento: lo ya descargado funciona sin red. Si una descarga se interrumpe, quedan archivos `*.part` que se borran solos al arrancar. Configurable con `Juego__CarpetaMusica` (por defecto `/data/musica`, dentro del volumen ya montado; el contenedor es de solo lectura salvo `/data`).
 - Va en **disco local** del homelab. Nunca NFS ni una carpeta de Syncthing (SQLite en WAL se corrompe en red).
 - La imagen corre como UID 1654: la carpeta debe ser suya.
 - **Nunca copies `juego.db` con el juego corriendo.** Para respaldar usa `/ops/respaldo`.
@@ -265,6 +267,7 @@ Todo se puede poner en `deploy/.env` como variable de entorno (`Juego__Clave=val
 |---|---|---|
 | `PIN_STAFF`, `PIN_PRESENTADOR` | vacío | PIN de cada rol (también `Juego__PinStaff`, `Juego__PinPresentador`). Vacío = nadie entra con ese rol |
 | `OPS_CLAVE` | vacío | Clave de `/ops/*` (también `Juego__OpsClave`) |
+| `Juego__CarpetaMusica` | `/data/musica` | Dónde se guardan las canciones descargadas (D-49) |
 | `Juego__GraciaStaffSegundos` | 10 | Gracia antes de la pausa automática (R-PAU-04) |
 | `Juego__RespaldosAConservar` | 10 | Respaldos de la base que se guardan |
 | `Juego__RespaldosDePreguntasAConservar` | 20 | Copias de `preguntas.csv` que se guardan antes de cada edición (D-40) |

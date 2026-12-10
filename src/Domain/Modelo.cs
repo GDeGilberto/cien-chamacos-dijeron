@@ -55,13 +55,16 @@ public sealed record Tiempos(
 /// configuración de la partida, que es parte del log; las partidas guardadas antes no traen el campo y siguen con relojes.</param>
 /// <param name="CiclosMuerteSubita">R-CAC-14, D-47: tras cuántos ciclos de muerte súbita sin acierto (un ciclo = una respuesta de cada
 /// equipo) se cambia la pregunta por un reemplazo. <c>null</c> (por defecto) = nunca: misma pregunta hasta que alguien acierte.</param>
+/// <param name="Musica">D-49: id de la canción del tablero (catálogo de Infrastructure; la API valida que exista y esté descargada).
+/// <c>null</c> en las partidas guardadas antes: se usa <see cref="Apariencia.MusicaPorDefecto"/>.</param>
 public sealed record ConfigPartida(
     EquipoConfig A,
     EquipoConfig B,
     IReadOnlyList<int> Multiplicadores,
     Tiempos Tiempos,
     bool ModoManualInicial = false,
-    int? CiclosMuerteSubita = null)
+    int? CiclosMuerteSubita = null,
+    string? Musica = null)
 {
     public static IReadOnlyList<int> MultiplicadoresPorDefecto { get; } = [1, 1, 2, 3];
 
@@ -70,4 +73,7 @@ public sealed record ConfigPartida(
     public string AvatarDe(Equipo equipo) => De(equipo).Avatar ?? Apariencia.AvatarPorDefecto(equipo);
 
     public string ColorDe(Equipo equipo) => De(equipo).Color ?? Apariencia.ColorPorDefecto(equipo);
+
+    /// <summary>D-49: id de la canción ya resuelto (nunca null).</summary>
+    public string MusicaDePartida() => Musica ?? Apariencia.MusicaPorDefecto;
 }

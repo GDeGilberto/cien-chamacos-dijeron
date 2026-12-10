@@ -1,5 +1,6 @@
 using CienChamacos.Application;
 using CienChamacos.Domain;
+using CienChamacos.Infrastructure.Musica;
 
 namespace CienChamacos.Api.Partidas;
 
@@ -19,7 +20,7 @@ internal static class EndpointsDePartidas
         app.MapPost("/api/partidas", CrearAsync).RequireAuthorization(PoliticaStaff);
     }
 
-    private static async Task<IResult> CrearAsync(SolicitudPartida solicitud, IServicioDePartidas servicio, CancellationToken ct)
+    private static async Task<IResult> CrearAsync(SolicitudPartida solicitud, IServicioDePartidas servicio, ServicioDeMusica musica, CancellationToken ct)
     {
         var errores = new Dictionary<string, string[]>();
         var a = Equipo(solicitud.EquipoA, "equipoA", errores);
@@ -40,12 +41,25 @@ internal static class EndpointsDePartidas
             errores["ciclosMuerteSubita"] = ["Entre 1 y 10 ciclos, o sin valor para no cambiar nunca la pregunta"];
         }
 
+        var cancion = solicitud.Musica?.Trim();
+        if (!string.IsNullOrEmpty(cancion))
+        {
+            if (musica.Obtener(cancion) is not { } pista)
+            {
+                errores["musica"] = [$"Canción desconocida: {cancion}"];
+            }
+            else if (!pista.Descargada)
+            {
+                errores["musica"] = ["Esa canción no está descargada en el servidor"];
+            }
+        }
+
         if (errores.Count > 0 || a is null || b is null)
         {
             return Results.ValidationProblem(errores);
         }
 
-        var config = new ConfigPartida(a, b, multiplicadores, Tiempos.PorDefecto, solicitud.ModoManual ?? true, solicitud.CiclosMuerteSubita); // D-44: sin relojes por defecto
+        var config = new ConfigPartida(a, b, multiplicadores, Tiempos.PorDefecto, solicitud.ModoManual ?? true, solicitud.CiclosMuerteSubita, Vacio(cancion)); // D-44: sin relojes por defecto
         var partidaId = await servicio.CrearAsync(config, solicitud.OrdenAleatorio ?? true, ct);
         return Results.Created($"/api/partidas/{partidaId}", new { partidaId });
     }
@@ -104,4 +118,4 @@ internal static class EndpointsDePartidas
 
 internal sealed record SolicitudEquipo(string? Nombre, IReadOnlyList<string?>? Integrantes, string? Avatar = null, string? Color = null);
 
-internal sealed record SolicitudPartida(SolicitudEquipo? EquipoA, SolicitudEquipo? EquipoB, IReadOnlyList<int>? Multiplicadores, bool? OrdenAleatorio = null, bool? ModoManual = null, int? CiclosMuerteSubita = null);
+internal sealed record SolicitudPartida(SolicitudEquipo? EquipoA, SolicitudEquipo? EquipoB, IReadOnlyList<int>? Multiplicadores, bool? OrdenAleatorio = null, bool? ModoManual = null, int? CiclosMuerteSubita = null, string? Musica = null);

@@ -29,7 +29,8 @@ public sealed record IntentoVista(Equipo Equipo, string Jugador, bool NoEsta, in
 /// <para><see cref="Ciclo"/>: ciclo del cara a cara (1..3), null fuera de él. <see cref="PreguntaDesempate"/>: 1 o 2
 /// en el desempate, null fuera de él. <see cref="AhoraEpochMs"/>: hora del servidor al proyectar, para corregir el
 /// desfase del reloj del cliente. <see cref="Intentos"/>: lo ya dicho en el cara a cara actual.
-/// <see cref="MuerteSubita"/>: null salvo durante la muerte súbita de la ronda (R-CAC-13).</para></summary>
+/// <see cref="MuerteSubita"/>: null salvo durante la muerte súbita de la ronda (R-CAC-13).
+/// <see cref="Musica"/>: D-49, id de la canción de la partida, ya resuelto (nunca null).</para></summary>
 public sealed record VistaComun(
     string PartidaId,
     Fase Fase,
@@ -48,7 +49,8 @@ public sealed record VistaComun(
     int? PreguntaDesempate,
     long AhoraEpochMs,
     IReadOnlyList<IntentoVista> Intentos,
-    MuerteSubitaVista? MuerteSubita = null);
+    MuerteSubitaVista? MuerteSubita = null,
+    string Musica = Apariencia.MusicaPorDefecto);
 
 /// <summary>Muerte súbita (R-CAC-13, D-46): <see cref="Habla"/> es el equipo al que le toca responder; <see cref="Ciclo"/> cuenta
 /// los ciclos de la muerte súbita (una respuesta de cada equipo); <see cref="DeCiclos"/> es el límite configurado antes de

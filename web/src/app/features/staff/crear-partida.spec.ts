@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { API_JUEGO, ApiJuego } from '../../core/api-juego';
 import { PartidaNueva } from '../../core/contratos';
+import { API_MUSICA } from '../../core/musica';
+import { MusicaSimulada } from '../../core/simulador/musica-simulada';
 import { TEXTOS } from '../../core/textos';
 import { CrearPartida, integrantesDe } from './crear-partida';
 
@@ -14,7 +16,7 @@ async function montar(falla = false) {
       return 'p9';
     },
   };
-  TestBed.configureTestingModule({ imports: [CrearPartida], providers: [provideRouter([]), { provide: API_JUEGO, useValue: api }] });
+  TestBed.configureTestingModule({ imports: [CrearPartida], providers: [provideRouter([]), { provide: API_JUEGO, useValue: api }, { provide: API_MUSICA, useValue: new MusicaSimulada({ listarMs: 0 }) }] });
   const f = TestBed.createComponent(CrearPartida);
   const ids: string[] = [];
   f.componentInstance.creada.subscribe((id) => ids.push(id));
@@ -297,5 +299,25 @@ describe('CrearPartida', () => {
     await f.whenStable();
     f.detectChanges();
     expect(el.querySelector('[role="alert"]')?.textContent).toContain(TEXTOS.staff.errorCrear);
+  });
+
+  it('D-49: sin elegir canción no manda musica; al elegir una del servidor la manda', async () => {
+    const { f, el, escribir, crear, creadas } = await montar();
+    escribir('input:0', 'Los Tamaleros');
+    escribir('input:1', 'Las Pozoleras');
+    f.detectChanges();
+    await f.whenStable();
+    f.detectChanges();
+    crear();
+    await f.whenStable();
+    expect('musica' in creadas[0]).toBe(false);
+
+    const sel = f.debugElement.query((d) => d.name === 'app-selector-musica').componentInstance as { musica: { set(id: string): void } };
+    sel.musica.set('jingle-bells-piano');
+    f.detectChanges();
+    crear();
+    await f.whenStable();
+    expect(creadas[1].musica).toBe('jingle-bells-piano');
+    expect(el.querySelector('a.creditos')!.getAttribute('href')).toBe('/creditos');
   });
 });

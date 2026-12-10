@@ -4,10 +4,12 @@ import { RouterLink } from '@angular/router';
 import { API_JUEGO } from '../../core/api-juego';
 import { AVATAR_POR_DEFECTO, AvatarId, COLOR_POR_DEFECTO, ColorId, hexDeColor } from '../../core/apariencia';
 import { PartidaNueva } from '../../core/contratos';
+import { MUSICA_POR_DEFECTO } from '../../core/musica';
 import { TEXTOS } from '../../core/textos';
 import { BotonStaff } from '../../shared/ui/boton-staff';
 import { Avatar } from '../../shared/ui/avatar/avatar';
 import { HojaApariencia } from './hoja-apariencia';
+import { SelectorMusica } from './selector-musica';
 
 const MULTIPLICADORES = [1, 2, 3];
 const POR_DEFECTO = [1, 1, 2, 3];
@@ -22,7 +24,7 @@ export function integrantesDe(texto: string): string[] {
 /** P-STF-02 Nueva partida: nombres de equipos e integrantes y multiplicadores (POST /api/partidas). */
 @Component({
   selector: 'app-crear-partida',
-  imports: [FormsModule, RouterLink, BotonStaff, Avatar, HojaApariencia],
+  imports: [FormsModule, RouterLink, BotonStaff, Avatar, HojaApariencia, SelectorMusica],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './crear-partida.html',
   styleUrl: './crear-partida.scss',
@@ -30,6 +32,7 @@ export function integrantesDe(texto: string): string[] {
 export class CrearPartida {
   private readonly api = inject(API_JUEGO);
   protected readonly t = TEXTOS.staff;
+  protected readonly tm = TEXTOS.musica;
   readonly creada = output<string>();
 
   protected readonly nombreA = signal('');
@@ -49,6 +52,8 @@ export class CrearPartida {
   /** R-CAC-14, D-47: apagado por defecto; la muerte súbita sigue con la misma pregunta hasta que alguien acierte. */
   protected readonly cambiarPregunta = signal(false);
   protected readonly ciclosMuerteSubita = signal(2);
+  /** D-49: id de la canción de la partida. */
+  protected readonly musica = signal(MUSICA_POR_DEFECTO);
   protected readonly enviando = signal(false);
   protected readonly error = signal<string | null>(null);
   /** El servidor pide solo el nombre de cada equipo; los integrantes son opcionales (sin ellos responde el equipo). */
@@ -84,6 +89,7 @@ export class CrearPartida {
       equipoB: { nombre: this.nombreB().trim(), integrantes: integrantesDe(this.integrantesB()), avatar: this.avatarB(), color: this.colorB() },
       multiplicadores: this.multiplicadores(),
       ordenAleatorio: this.ordenAleatorio(),
+      ...(this.musica() !== MUSICA_POR_DEFECTO ? { musica: this.musica() } : {}),
       ...(this.cambiarPregunta() ? { ciclosMuerteSubita: this.ciclosMuerteSubita() } : {}),
     };
     this.enviando.set(true);

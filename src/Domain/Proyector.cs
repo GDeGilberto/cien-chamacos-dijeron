@@ -124,7 +124,8 @@ public sealed class Proyector(IMotor motor) : IProyector
         e.EnDesempate ? Math.Min(e.Topes + 1, Motor.PreguntasDeDesempate) : null,
         ahora.ToUnixTimeMilliseconds(),
         IntentosDe(e),
-        MuerteSubitaDe(e));
+        MuerteSubitaDe(e),
+        e.Config.MusicaDePartida());
 
     private static MuerteSubitaVista? MuerteSubitaDe(EstadoPartida e) =>
         e.Fase == Fase.CaraACara && e.CaraACara is { Paso: PasoCara.MuerteSubita } c

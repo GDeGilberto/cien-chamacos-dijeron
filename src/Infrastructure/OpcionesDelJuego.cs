@@ -16,6 +16,9 @@ public sealed class OpcionesDelJuego
 
     public string PreguntasCsv { get; set; } = "/data/preguntas.csv";
 
+    /// <summary>Carpeta de las canciones descargadas a pedido del staff (D-49). En Docker vive en el volumen <c>/data</c>.</summary>
+    public string CarpetaMusica { get; set; } = "/data/musica";
+
     public string CarpetaRespaldos { get; set; } = "/data/respaldos";
 
     /// <summary>Respaldos <c>VACUUM INTO</c> que se conservan (docs/06-contratos.md).</summary>

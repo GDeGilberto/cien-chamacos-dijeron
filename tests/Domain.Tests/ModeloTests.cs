@@ -22,4 +22,13 @@ public class ModeloTests
         Assert.Equal(0, m.A);
         Assert.Equal(54, m.B);
     }
+
+    [Fact]
+    public void D49_sin_cancion_elegida_la_partida_usa_la_de_por_defecto()
+    {
+        var config = new ConfigPartida(new EquipoConfig("A", []), new EquipoConfig("B", []), [1], Tiempos.PorDefecto);
+
+        Assert.Equal("deck-the-halls-dizzy-crow", config.MusicaDePartida());
+        Assert.Equal("jingle-bells-piano", (config with { Musica = "jingle-bells-piano" }).MusicaDePartida());
+    }
 }

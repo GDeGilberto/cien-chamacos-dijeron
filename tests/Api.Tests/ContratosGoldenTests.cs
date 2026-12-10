@@ -125,7 +125,8 @@ public sealed class ContratosGoldenTests
         1,
         1_798_142_402_000,
         [new IntentoVista(Equipo.A, "Ana", false, 3, "BUÑUELOS", 16)],
-        new MuerteSubitaVista(Equipo.B, 2, 3));
+        new MuerteSubitaVista(Equipo.B, 2, 3),
+        "jingle-bells-piano");
 
     private static PreguntaVista PreguntaVista() => new("Navidad", "Nombra algo que se come en una posada mexicana");
 

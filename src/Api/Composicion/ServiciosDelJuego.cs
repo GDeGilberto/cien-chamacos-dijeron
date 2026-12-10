@@ -1,4 +1,5 @@
 using System.Net;
+using CienChamacos.Api.Musica;
 using CienChamacos.Api.Operacion;
 using CienChamacos.Api.Partidas;
 using CienChamacos.Api.Preguntas;
@@ -111,6 +112,7 @@ internal static class ServiciosDelJuego
         app.MapSesion();
         app.MapPartidas();
         app.MapPreguntas();
+        app.MapMusica();
         app.MapHub<HubDeJuego>(HubDeJuego.Ruta);
 
         // La app Angular (wwwroot) maneja sus rutas; lo que no existe en /api, /ops y /hub es 404.

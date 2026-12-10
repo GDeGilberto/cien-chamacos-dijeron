@@ -19,6 +19,7 @@ export class GanadorTablero {
   readonly vista = input.required<VistaTablero>();
   readonly abandonada = input(false);
   protected readonly t = TEXTOS.tablero;
+  protected readonly creditos = TEXTOS.musica.creditos;
   protected readonly comun = computed(() => this.vista().comun);
   protected readonly ganador = computed(() => {
     const g = this.comun().ganador;

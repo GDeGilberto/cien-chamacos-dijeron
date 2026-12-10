@@ -1,0 +1,41 @@
+<main>
+  <h1 class="c-titulo">{{ t.creditosTitulo }}</h1>
+  <p class="c-cuerpo-grande intro">{{ t.creditosIntro }}</p>
+
+  @switch (estado()) {
+    @case ('cargando') {
+      <p class="c-cuerpo" role="status">{{ t.cargando }}</p>
+    }
+    @case ('error') {
+      <p class="c-cuerpo error" role="alert">
+        {{ t.errorCatalogo }}
+        <button type="button" class="reintentar" (click)="cargar()">{{ t.reintentar }}</button>
+      </p>
+    }
+    @default {
+      @if (!pistas().length) {
+        <p class="c-cuerpo">{{ t.creditosVacio }}</p>
+      }
+      <ul class="lista">
+        @for (p of pistas(); track p.id) {
+          <li class="pista">
+            <h2 class="c-cuerpo-grande">{{ p.titulo }}</h2>
+            <p class="c-cuerpo autor">{{ p.autor }}</p>
+            <p class="c-nota">
+              <a [href]="p.urlLicencia" target="_blank" rel="noopener noreferrer">{{ p.licencia }}</a>
+              · <a [href]="p.fuente" target="_blank" rel="noopener noreferrer">{{ t.paginaObra }}</a>
+            </p>
+            @if (p.atribucion) {
+              <p class="c-nota atribucion">{{ p.atribucion }}</p>
+            }
+            @if (p.porDefecto) {
+              <p class="c-nota opus">{{ t.incluida }} · {{ t.versionOpus }}</p>
+            }
+          </li>
+        }
+      </ul>
+    }
+  }
+
+  <a class="c-cuerpo volver" routerLink="/">{{ t.volver }}</a>
+</main>

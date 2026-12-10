@@ -14,4 +14,9 @@ public static class Apariencia
     public static string AvatarPorDefecto(Equipo equipo) => equipo == Equipo.A ? "chamaco" : "bolita";
 
     public static string ColorPorDefecto(Equipo equipo) => equipo == Equipo.A ? "oro" : "naranja";
+
+    /// <summary>D-49: id de la canción que suena en el tablero cuando no se eligió otra (partidas guardadas antes y solicitudes sin el
+    /// campo). Es la única pista que viaja dentro del repo (<c>web/public/musica/deck-the-halls.opus</c>); el resto del catálogo se
+    /// descarga a pedido. El Domain solo guarda el id: no toca disco ni conoce el catálogo.</summary>
+    public const string MusicaPorDefecto = "deck-the-halls-dizzy-crow";
 }
