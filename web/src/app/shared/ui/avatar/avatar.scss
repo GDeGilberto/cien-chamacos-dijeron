@@ -1,0 +1,245 @@
+// Animación del avatar: solo CSS. Tabla de movimientos de la guía de avatares.
+// Origen de las transformaciones: la base del personaje, en unidades del viewBox (320 × 320).
+:host {
+  display: inline-block;
+  line-height: 0;
+}
+
+svg {
+  display: block;
+  overflow: visible;
+}
+
+.cuerpo {
+  stroke: none;
+}
+
+.brillo {
+  fill: none;
+  stroke: var(--color-cream-50);
+  stroke-width: 9;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+
+.mejilla {
+  mix-blend-mode: multiply;
+  opacity: 0.7;
+}
+
+.postura,
+.anim,
+.sombra,
+.adorno {
+  transform-origin: 160px 272px;
+}
+
+.adorno {
+  transition: transform 0.4s ease;
+}
+
+// Pompón: Triste lo dobla, Sorpresa lo para.
+:host(.e-triste) .adorno {
+  transform: rotate(28deg);
+}
+:host(.e-sorpresa) .adorno {
+  transform: scaleY(1.2);
+}
+
+// Transición suave de la pose entre estados.
+.postura {
+  transition: transform 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+// Cara nueva: entra con un fundido corto.
+.cara,
+.escena,
+.destello {
+  animation: aparece 0.25s ease-out both;
+}
+
+// ---- Parpadeo (solo ojos de píldora): cada ~4 s ----
+.ojos.parpadea {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: parpadea 4s infinite;
+}
+
+// ---- Movimiento de cada estado ----
+:host(.e-espera) .anim {
+  animation: respira 3s ease-in-out infinite;
+}
+:host(.e-feliz) .anim {
+  animation: salto 0.4s ease-out;
+}
+:host(.e-feliz) .sombra {
+  animation: sombra-salto 0.4s ease-out;
+}
+:host(.e-celebra) .anim {
+  animation: brinca 0.7s ease-in-out infinite;
+}
+:host(.e-celebra) .sombra {
+  animation: sombra-salto 0.7s ease-in-out infinite;
+}
+:host(.e-celebra) .adorno {
+  animation: rebota-adorno 0.7s ease-in-out infinite;
+}
+:host(.e-ay) .anim {
+  animation: tiembla 0.3s linear;
+}
+:host(.e-triste) .anim {
+  animation: encoge 1.4s ease-out forwards;
+}
+:host(.e-pensando) .anim {
+  animation: cabecea 3.5s ease-in-out infinite;
+}
+:host(.e-ladron) .anim {
+  animation: asoma 0.5s ease-out;
+}
+:host(.e-sorpresa) .anim {
+  animation: estira 0.25s cubic-bezier(0.2, 1.6, 0.4, 1) forwards;
+}
+:host(.e-pausa) .anim {
+  animation: flota 4s ease-in-out infinite;
+}
+:host(.e-pausa) .sombra {
+  animation: sombra-flota 4s ease-in-out infinite;
+}
+
+@keyframes aparece {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes respira {
+  50% {
+    transform: scale(1.02);
+  }
+}
+@keyframes parpadea {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes salto {
+  0% {
+    transform: scale(1.06, 0.92);
+  }
+  40% {
+    transform: translateY(-26px) scale(0.94, 1.08);
+  }
+  75% {
+    transform: scale(1.04, 0.95);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes sombra-salto {
+  40%,
+  50% {
+    transform: scale(0.7);
+    opacity: 0.6;
+  }
+}
+@keyframes brinca {
+  0%,
+  100% {
+    transform: scale(1.05, 0.93);
+  }
+  45% {
+    transform: translateY(-34px) scale(0.95, 1.07);
+  }
+}
+@keyframes rebota-adorno {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  35% {
+    transform: rotate(-14deg);
+  }
+  60% {
+    transform: rotate(10deg);
+  }
+}
+@keyframes tiembla {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  40% {
+    transform: translateX(4px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+@keyframes encoge {
+  to {
+    transform: scale(0.97, 0.93);
+  }
+}
+@keyframes cabecea {
+  50% {
+    transform: rotate(-1.5deg) translateY(-2px);
+  }
+}
+@keyframes asoma {
+  from {
+    transform: translateX(-46px);
+    opacity: 0;
+  }
+}
+@keyframes estira {
+  from {
+    transform: none;
+  }
+  to {
+    transform: scale(0.94, 1.12);
+  }
+}
+@keyframes flota {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+@keyframes sombra-flota {
+  50% {
+    transform: scale(0.88);
+    opacity: 0.22;
+  }
+}
+
+// Movimiento reducido: sin animaciones ni cambio de pose; solo cambia la cara.
+@media (prefers-reduced-motion: reduce) {
+  .postura,
+  .anim,
+  .sombra,
+  .adorno,
+  .cara,
+  .escena,
+  .destello,
+  .ojos {
+    animation: none !important;
+    transition: none !important;
+  }
+  .postura {
+    transform: none !important;
+  }
+  :host(.e-triste) .adorno,
+  :host(.e-sorpresa) .adorno {
+    transform: none;
+  }
+}
