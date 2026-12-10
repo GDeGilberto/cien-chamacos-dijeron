@@ -2,9 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, output, signal } 
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { API_JUEGO } from '../../core/api-juego';
+import { AVATAR_POR_DEFECTO, AvatarId, COLOR_POR_DEFECTO, ColorId, hexDeColor } from '../../core/apariencia';
 import { PartidaNueva } from '../../core/contratos';
 import { TEXTOS } from '../../core/textos';
 import { BotonStaff } from '../../shared/ui/boton-staff';
+import { SelectorApariencia } from './selector-apariencia';
 
 const MULTIPLICADORES = [1, 2, 3];
 const POR_DEFECTO = [1, 1, 2, 3];
@@ -19,7 +21,7 @@ export function integrantesDe(texto: string): string[] {
 /** P-STF-02 Nueva partida: nombres de equipos e integrantes y multiplicadores (POST /api/partidas). */
 @Component({
   selector: 'app-crear-partida',
-  imports: [FormsModule, RouterLink, BotonStaff],
+  imports: [FormsModule, RouterLink, BotonStaff, SelectorApariencia],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './crear-partida.html',
   styleUrl: './crear-partida.scss',
@@ -33,6 +35,11 @@ export class CrearPartida {
   protected readonly nombreB = signal('');
   protected readonly integrantesA = signal('');
   protected readonly integrantesB = signal('');
+  /** D-48: avatar y color de cada equipo; los equipos no pueden repetirlos. */
+  protected readonly avatarA = signal<AvatarId>(AVATAR_POR_DEFECTO.A);
+  protected readonly avatarB = signal<AvatarId>(AVATAR_POR_DEFECTO.B);
+  protected readonly colorA = signal<ColorId>(COLOR_POR_DEFECTO.A);
+  protected readonly colorB = signal<ColorId>(COLOR_POR_DEFECTO.B);
   protected readonly multiplicadores = signal<number[]>([...POR_DEFECTO]);
   /** D-43: la copia de preguntas de la partida se baraja al crearla. Activado por defecto. */
   protected readonly ordenAleatorio = signal(true);
@@ -43,6 +50,8 @@ export class CrearPartida {
   protected readonly error = signal<string | null>(null);
   /** El servidor pide solo el nombre de cada equipo; los integrantes son opcionales (sin ellos responde el equipo). */
   protected readonly valido = computed(() => !!this.nombreA().trim() && !!this.nombreB().trim());
+
+  protected readonly hex = hexDeColor;
 
   protected cambiarRondas(delta: number) {
     this.multiplicadores.update((m) => {
@@ -64,8 +73,8 @@ export class CrearPartida {
   protected async crear() {
     if (!this.valido() || this.enviando()) return;
     const nueva: PartidaNueva = {
-      equipoA: { nombre: this.nombreA().trim(), integrantes: integrantesDe(this.integrantesA()) },
-      equipoB: { nombre: this.nombreB().trim(), integrantes: integrantesDe(this.integrantesB()) },
+      equipoA: { nombre: this.nombreA().trim(), integrantes: integrantesDe(this.integrantesA()), avatar: this.avatarA(), color: this.colorA() },
+      equipoB: { nombre: this.nombreB().trim(), integrantes: integrantesDe(this.integrantesB()), avatar: this.avatarB(), color: this.colorB() },
       multiplicadores: this.multiplicadores(),
       ordenAleatorio: this.ordenAleatorio(),
       ...(this.cambiarPregunta() ? { ciclosMuerteSubita: this.ciclosMuerteSubita() } : {}),

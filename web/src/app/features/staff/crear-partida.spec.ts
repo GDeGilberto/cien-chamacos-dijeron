@@ -64,8 +64,8 @@ describe('CrearPartida', () => {
     expect((boton as HTMLButtonElement).disabled).toBe(false);
     crear();
     await f.whenStable();
-    expect(creadas[0].equipoA).toEqual({ nombre: 'Los Tamaleros', integrantes: [] });
-    expect(creadas[0].equipoB).toEqual({ nombre: 'Las Pozoleras', integrantes: [] });
+    expect(creadas[0].equipoA).toEqual({ nombre: 'Los Tamaleros', integrantes: [], avatar: 'chamaco', color: 'oro' });
+    expect(creadas[0].equipoB).toEqual({ nombre: 'Las Pozoleras', integrantes: [], avatar: 'bolita', color: 'naranja' });
   });
 
   it('manda equipos, integrantes y multiplicadores, y avisa el id creado', async () => {
@@ -81,13 +81,40 @@ describe('CrearPartida', () => {
     await f.whenStable();
     expect(creadas).toEqual([
       {
-        equipoA: { nombre: 'Los Tamaleros', integrantes: ['Luis', 'Ana'] },
-        equipoB: { nombre: 'Las Pozoleras', integrantes: ['Carmen'] },
+        equipoA: { nombre: 'Los Tamaleros', integrantes: ['Luis', 'Ana'], avatar: 'chamaco', color: 'oro' },
+        equipoB: { nombre: 'Las Pozoleras', integrantes: ['Carmen'], avatar: 'bolita', color: 'naranja' },
         multiplicadores: [1, 1, 2, 3],
         ordenAleatorio: true,
       },
     ]);
     expect(ids).toEqual(['p9']);
+  });
+
+  it('cada equipo elige avatar y color; lo que toma uno queda deshabilitado para el otro y se manda al servidor (D-48)', async () => {
+    const { f, el, escribir, crear, creadas } = await montar();
+    escribir('input:0', 'A');
+    escribir('input:1', 'B');
+    const selector = (i: number) => el.querySelectorAll('app-selector-apariencia')[i] as HTMLElement;
+    const opcion = (i: number, n: number) => selector(i).querySelectorAll<HTMLButtonElement>('.opcion')[n];
+    const color = (i: number, n: number) => selector(i).querySelectorAll<HTMLButtonElement>('.color')[n];
+
+    // Por defecto A es chamaco/oro y B bolita/naranja: cada uno tiene deshabilitado lo del otro.
+    expect(opcion(0, 1).disabled).toBe(true);
+    expect(opcion(1, 0).disabled).toBe(true);
+    expect(color(0, 1).disabled).toBe(true);
+    expect(color(1, 0).disabled).toBe(true);
+
+    opcion(0, 3).click(); // A: estrella
+    color(0, 2).click(); // A: coral
+    f.detectChanges();
+    expect(opcion(1, 3).disabled).toBe(true);
+    expect(color(1, 2).disabled).toBe(true);
+    expect(opcion(1, 0).disabled).toBe(false); // el chamaco quedó libre
+
+    crear();
+    await f.whenStable();
+    expect(creadas[0].equipoA).toMatchObject({ avatar: 'estrella', color: 'coral' });
+    expect(creadas[0].equipoB).toMatchObject({ avatar: 'bolita', color: 'naranja' });
   });
 
   it('el interruptor de orden aleatorio viene activado, con su ayuda, y se puede apagar (D-43)', async () => {

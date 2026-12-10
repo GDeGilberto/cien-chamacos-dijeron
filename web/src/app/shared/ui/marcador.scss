@@ -27,6 +27,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.avatar {
+  flex: none;
+  margin: -32px 0 -32px -18px;
+}
 .puntos {
   flex: none;
   font-family: var(--fuente-titulo);

@@ -15,6 +15,7 @@ import { Equipo, FalloVista, VistaTablero } from '../../core/contratos';
 import { PROVEEDORES_CONEXION } from '../../core/proveedores';
 import { SeguidorDePartida } from '../../core/seguidor-de-partida';
 import { TEXTOS } from '../../core/textos';
+import { EmocionTablero } from '../../core/emocion-tablero';
 import { ServicioSonido } from '../../core/sonido/servicio-sonido';
 import { Aviso } from '../../shared/ui/aviso';
 import { Confeti } from '../../shared/ui/confeti';
@@ -154,6 +155,7 @@ export class PantallaTablero implements OnInit {
   protected readonly conexion = inject(ConexionJuego);
   private readonly seguidor = inject(SeguidorDePartida);
   private readonly sonido = inject(ServicioSonido);
+  private readonly emocion = inject(EmocionTablero);
   private readonly ruta = inject(ActivatedRoute);
   protected readonly t = TEXTOS.tablero;
 
@@ -210,6 +212,7 @@ export class PantallaTablero implements OnInit {
       const v = this.vista();
       untracked(() => {
         this.sonido.alVer(v);
+        this.emocion.alVer(v);
         if (!v) return;
         const antes = previa?.comun;
         const ahora = v.comun;
