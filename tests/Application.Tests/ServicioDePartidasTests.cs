@@ -29,11 +29,11 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
         var eventos = _log.Eventos(id).Count;
         var estado = (await servicio.EstadoAsync(id, default))!;
 
-        var r = await servicio.EnviarAsync(id, new AjustarAudio(40, true, false, false) { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
+        var r = await servicio.EnviarAsync(id, new AjustarAudio(40, true, false, false, 35) { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
 
         Assert.True(r.Aceptado);
         Assert.Equal(eventos, _log.Eventos(id).Count);
-        Assert.Equal(new AudioVista(40, true, false, false), Assert.Single(_publicador.Audios));
+        Assert.Equal(new AudioVista(40, true, false, false, 35), Assert.Single(_publicador.Audios));
         Assert.Equal(estado.Version, (await servicio.EstadoAsync(id, default))!.Version);
     }
 
@@ -51,6 +51,23 @@ public sealed class ServicioDePartidasTests : IAsyncLifetime
         Assert.Equal(CodigoRechazo.NoPermitido, presentador.Rechazo!.Codigo);
         Assert.Equal(CodigoRechazo.DatosInvalidos, fuera.Rechazo!.Codigo);
         Assert.Empty(_publicador.Audios);
+    }
+
+    [Fact]
+    public async Task D_51_el_volumen_de_la_musica_va_de_0_a_100_y_por_defecto_es_100()
+    {
+        var servicio = Crear();
+        var id = await servicio.CrearAsync(Datos.Config, false, default);
+
+        var fuera = await servicio.EnviarAsync(id, new AjustarAudio(50, false, true, true, 101) { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
+        var negativo = await servicio.EnviarAsync(id, new AjustarAudio(50, false, true, true, -1) { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
+        Assert.Equal(CodigoRechazo.DatosInvalidos, fuera.Rechazo!.Codigo);
+        Assert.Equal(CodigoRechazo.DatosInvalidos, negativo.Rechazo!.Codigo);
+        Assert.Empty(_publicador.Audios);
+
+        // Un comando viejo, sin volumenMusica, deja la música a su volumen base.
+        await servicio.EnviarAsync(id, new AjustarAudio(50, false, true) { CommandId = Guid.NewGuid(), Rol = Rol.Staff }, default);
+        Assert.Equal(100, Assert.Single(_publicador.Audios).VolumenMusica);
     }
 
     [Fact]

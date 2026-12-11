@@ -86,7 +86,8 @@
         "volumen": 40,
         "silenciado": false,
         "musica": true,
-        "efectos": false
+        "efectos": false,
+        "volumenMusica": 60
       }
     },
     "staff": {
@@ -187,9 +188,14 @@
         "volumen": 40,
         "silenciado": false,
         "musica": true,
-        "efectos": false
+        "efectos": false,
+        "volumenMusica": 60
       },
-      "preguntaEnTablero": true
+      "preguntaEnTablero": true,
+      "tablero": {
+        "conectado": true,
+        "sonidoActivo": false
+      }
     },
     "presentador": {
       "comun": {
@@ -458,7 +464,8 @@
         "volumen": 40,
         "silenciado": false,
         "musica": true,
-        "efectos": false
+        "efectos": false,
+        "volumenMusica": 60
       }
     },
     {

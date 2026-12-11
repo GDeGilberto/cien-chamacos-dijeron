@@ -61,14 +61,22 @@ public sealed record MuerteSubitaVista(Equipo Habla, int Ciclo, int? DeCiclos);
 /// anima solo los ids que no había visto, así no se repite al reconectar. <see cref="Equipo"/> es el equipo que falló.</summary>
 public sealed record FalloVista(long Id, TipoFallo Tipo, Equipo Equipo);
 
-/// <summary>Sonido del tablero que fijó el staff (D-41). Volumen 0 a 100. Va en la vista del tablero y del staff; no es parte de la partida.</summary>
-public sealed record AudioVista(int Volumen, bool Silenciado, bool Musica, bool Efectos = true)
+/// <summary>Sonido del tablero que fijó el staff (D-41, D-51). <see cref="Volumen"/> es el de los efectos y <see cref="VolumenMusica"/>
+/// el de la música, ambos de 0 a 100. Va en la vista del tablero y del staff; no es parte de la partida.</summary>
+public sealed record AudioVista(int Volumen, bool Silenciado, bool Musica, bool Efectos = true, int VolumenMusica = AudioVista.VolumenMusicaInicial)
 {
     public const int VolumenInicial = 70;
+
+    /// <summary>100 = la música suena a su volumen base del tablero (el que tenía antes de que hubiera barra propia).</summary>
+    public const int VolumenMusicaInicial = 100;
 
     /// <summary>Lo que ve el staff mientras no haya tocado nada: la configuración de arranque del tablero.</summary>
     public static AudioVista Inicial { get; } = new(VolumenInicial, false, true, true);
 }
+
+/// <summary>Estado del proyector que ve el staff (D-51): si hay un tablero conectado y si ya activó el sonido (el navegador exige un clic).
+/// Lo informa el tablero por el hub; no es parte de la partida y no pausa nada.</summary>
+public sealed record TableroVista(bool Conectado, bool SonidoActivo);
 
 /// <summary>Proyector. La pregunta solo aparece cuando ya se leyó (después de MarcarPrimero).
 /// <see cref="Fallo"/>: el último fallo de la partida, null mientras no haya o al abrir una ronda (D-39).
@@ -85,6 +93,7 @@ public sealed record VistaTablero(
 /// <summary>Celular del staff: ve todo y sabe qué puede tocar. <see cref="Beneficiario"/>: a quién repartió el servidor
 /// el banco al cerrar la ronda (null fuera de FinRonda), para mostrarlo y ofrecer la corrección (R-BAN-02).
 /// <see cref="PreguntaEnTablero"/>: si el tablero muestra ahora la pregunta; en el cara a cara y el desempate lo cambia el ojo (D-45).
+/// <see cref="Tablero"/>: si el proyector está conectado y con sonido (D-51); el servidor siempre lo llena.
 /// <see cref="RestantesPorMostrar"/>: en FinRonda, números de las respuestas que faltaron y el tablero aún no muestra (D-38); vacío en las demás fases.</summary>
 public sealed record VistaStaff(
     VistaComun Comun,
@@ -98,7 +107,8 @@ public sealed record VistaStaff(
     Equipo? Beneficiario,
     IReadOnlyList<int> RestantesPorMostrar,
     AudioVista? Audio = null,
-    bool PreguntaEnTablero = false);
+    bool PreguntaEnTablero = false,
+    TableroVista? Tablero = null);
 
 /// <summary>Celular del presentador: solo lectura con guion (en Navidad no manda comandos).</summary>
 public sealed record VistaPresentador(

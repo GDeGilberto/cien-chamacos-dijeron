@@ -22,6 +22,10 @@ internal sealed class PublicadorSignalR(IHubContext<HubDeJuego> hub, IProyector 
     private readonly Dictionary<(string Partida, Rol Rol), (SobreVista Sobre, long Version)> _ultimas = [];
     private readonly Dictionary<string, AudioVista> _audios = [];
 
+    // D-51: tableros conectados por partida (conexión → ¿activó el sonido?). Solo informa al staff; no pausa ni toca la partida.
+    private readonly Dictionary<string, Dictionary<string, bool>> _tableros = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _partidaDeTablero = new(StringComparer.Ordinal);
+
     public static string Grupo(string partidaId, Rol rol) => $"{partidaId}:{rol}";
 
     public async Task PublicarAsync(string partidaId, EstadoPartida estado, CancellationToken ct)
@@ -45,6 +49,72 @@ internal sealed class PublicadorSignalR(IHubContext<HubDeJuego> hub, IProyector 
         }
 
         await PublicarAsync(partidaId, estado, ct);
+    }
+
+    /// <summary>D-51: un tablero se unió a la partida (con el sonido sin activar hasta que lo diga). Devuelve si cambió lo que ve el staff.</summary>
+    public bool TableroConectado(string partidaId, string conexionId)
+    {
+        lock (_candado)
+        {
+            var antes = EstadoDelTablero(partidaId);
+            QuitarTableroSinAviso(conexionId);
+            if (!_tableros.TryGetValue(partidaId, out var conexiones))
+            {
+                conexiones = new Dictionary<string, bool>(StringComparer.Ordinal);
+                _tableros[partidaId] = conexiones;
+            }
+
+            conexiones[conexionId] = false;
+            _partidaDeTablero[conexionId] = partidaId;
+            return antes != EstadoDelTablero(partidaId);
+        }
+    }
+
+    /// <summary>D-51: el tablero dice si ya activó el sonido. Devuelve la partida si cambió lo que ve el staff, o null.</summary>
+    public string? SonidoDelTablero(string conexionId, bool activo)
+    {
+        lock (_candado)
+        {
+            if (!_partidaDeTablero.TryGetValue(conexionId, out var partidaId))
+            {
+                return null;
+            }
+
+            var antes = EstadoDelTablero(partidaId);
+            _tableros[partidaId][conexionId] = activo;
+            return antes != EstadoDelTablero(partidaId) ? partidaId : null;
+        }
+    }
+
+    /// <summary>D-51: la conexión del tablero se fue. Devuelve la partida si cambió lo que ve el staff, o null.</summary>
+    public string? TableroDesconectado(string conexionId)
+    {
+        lock (_candado)
+        {
+            if (!_partidaDeTablero.TryGetValue(conexionId, out var partidaId))
+            {
+                return null;
+            }
+
+            var antes = EstadoDelTablero(partidaId);
+            QuitarTableroSinAviso(conexionId);
+            return antes != EstadoDelTablero(partidaId) ? partidaId : null;
+        }
+    }
+
+    private TableroVista EstadoDelTablero(string partidaId) =>
+        _tableros.TryGetValue(partidaId, out var c) && c.Count > 0 ? new TableroVista(true, c.Values.Any(s => s)) : new TableroVista(false, false);
+
+    private void QuitarTableroSinAviso(string conexionId)
+    {
+        if (_partidaDeTablero.Remove(conexionId, out var partida) && _tableros.TryGetValue(partida, out var conexiones))
+        {
+            conexiones.Remove(conexionId);
+            if (conexiones.Count == 0)
+            {
+                _tableros.Remove(partida);
+            }
+        }
     }
 
     /// <summary>
@@ -98,16 +168,18 @@ internal sealed class PublicadorSignalR(IHubContext<HubDeJuego> hub, IProyector 
     {
         var ahora = tiempo.GetUtcNow();
         AudioVista? audio;
+        TableroVista tablero;
         lock (_candado)
         {
             audio = _audios.GetValueOrDefault(estado.PartidaId);
+            tablero = EstadoDelTablero(estado.PartidaId);
         }
 
         object vista = rol switch
         {
             Rol.Tablero => proyector.Tablero(estado, ahora) with { Audio = audio },
             // El staff siempre ve valores: si nunca tocó nada, los de arranque.
-            Rol.Staff => proyector.Staff(estado, ahora) with { Audio = audio ?? AudioVista.Inicial },
+            Rol.Staff => proyector.Staff(estado, ahora) with { Audio = audio ?? AudioVista.Inicial, Tablero = tablero },
             Rol.Presentador => proyector.Presentador(estado, ahora),
             _ => throw new ArgumentOutOfRangeException(nameof(rol), rol, "El sistema no tiene vista"),
         };

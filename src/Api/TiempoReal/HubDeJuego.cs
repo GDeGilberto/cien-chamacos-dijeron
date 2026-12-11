@@ -52,9 +52,32 @@ internal sealed partial class HubDeJuego(
         {
             vigilante.StaffConectado(partidaId, Context.ConnectionId);
         }
+        else if (rol == Rol.Tablero && publicador.TableroConectado(partidaId, Context.ConnectionId))
+        {
+            await PublicarAlStaffAsync(partidaId, estado);
+        }
 
         // Después de entrar al grupo: si se publica algo más nuevo, también llega por el evento Vista.
         return publicador.VistaActual(partidaId, rol, estado);
+    }
+
+    /// <summary>D-51: el tablero avisa si ya activó el sonido (el navegador exige un clic). Solo informa al staff: no es un comando ni toca la partida.</summary>
+    public async Task InformarSonido(bool activo)
+    {
+        if (Leer(ClavePartida) is not string partidaId || Leer(ClaveRol) is not Rol rol)
+        {
+            throw new HubException("Primero llama a Unirse");
+        }
+
+        if (rol != Rol.Tablero)
+        {
+            throw new HubException("NoPermitido: solo el tablero informa su sonido");
+        }
+
+        if (publicador.SonidoDelTablero(Context.ConnectionId, activo) is not null)
+        {
+            await PublicarAlStaffAsync(partidaId, await servicio.EstadoAsync(partidaId, Context.ConnectionAborted));
+        }
     }
 
     public async Task<ResultadoComando> Enviar(SobreComando sobre)
@@ -110,15 +133,45 @@ internal sealed partial class HubDeJuego(
         return resultado;
     }
 
-    public override Task OnDisconnectedAsync(Exception? exception)
+    public override async Task OnDisconnectedAsync(Exception? exception)
     {
         vigilante.ConexionCerrada(Context.ConnectionId);
-        return base.OnDisconnectedAsync(exception);
+        await QuitarTableroAsync();
+        await base.OnDisconnectedAsync(exception);
+    }
+
+    /// <summary>Si esta conexión era un tablero, lo saca de la cuenta y avisa al staff.</summary>
+    private async Task QuitarTableroAsync()
+    {
+        if (publicador.TableroDesconectado(Context.ConnectionId) is string partidaId)
+        {
+            await PublicarAlStaffAsync(partidaId, await servicio.EstadoAsync(partidaId, CancellationToken.None));
+        }
+    }
+
+    private async Task PublicarAlStaffAsync(string partidaId, EstadoPartida? estado)
+    {
+        if (estado is null || estado.Terminal)
+        {
+            return;
+        }
+
+        try
+        {
+            await publicador.PublicarAsync(partidaId, estado, CancellationToken.None);
+        }
+#pragma warning disable CA1031 // Es solo un indicador para el staff: si no sale, la siguiente vista lo trae.
+        catch (Exception ex)
+#pragma warning restore CA1031
+        {
+            LogFallaAlPublicarTablero(logger, ex, partidaId);
+        }
     }
 
     private async Task SalirAsync()
     {
         vigilante.ConexionCerrada(Context.ConnectionId);
+        await QuitarTableroAsync();
         if (Leer(ClavePartida) is string anterior && Leer(ClaveRol) is Rol rolAnterior)
         {
             await Groups.RemoveFromGroupAsync(Context.ConnectionId, PublicadorSignalR.Grupo(anterior, rolAnterior));
@@ -140,6 +193,9 @@ internal sealed partial class HubDeJuego(
 
         return (await log.PartidasActivasAsync(Context.ConnectionAborted)).Contains(partidaId);
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "No se pudo avisar al staff el estado del tablero de la partida {PartidaId}")]
+    private static partial void LogFallaAlPublicarTablero(ILogger logger, Exception ex, string partidaId);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Falló el comando {Tipo} en la partida {PartidaId}")]
     private static partial void LogFallaAlGuardar(ILogger logger, Exception ex, string tipo, string partidaId);
