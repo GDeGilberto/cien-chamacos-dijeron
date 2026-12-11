@@ -26,7 +26,7 @@ public class ProyectorTests
         Assert.NotNull(j.Presentador.Pregunta);
 
         j.Y(C.Primero(Equipo.B));
-        Assert.Null(j.Tablero.Pregunta); // en el cara a cara la muestra el ojo (D-45)
+        Assert.NotNull(j.Tablero.Pregunta); // al presionar el botón ya se ve (D-50)
 
         j.Y(C.Cara(1));
 

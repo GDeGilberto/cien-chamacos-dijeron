@@ -87,12 +87,12 @@ describe('MusicaTablero', () => {
     expect(ultimo()!.jugando).toBe(true);
   });
 
-  it('se pausa con la pausa de la partida y reanuda', () => {
+  it('sigue sonando en la pausa de la partida', () => {
     const { ver, ultimo, sonido } = montar();
     sonido.listo.set(true);
     ver(vista());
     ver(vista({ pausa: true }));
-    expect(ultimo()!.jugando).toBe(false);
+    expect(ultimo()!.jugando).toBe(true);
     ver(vista());
     expect(ultimo()!.jugando).toBe(true);
   });

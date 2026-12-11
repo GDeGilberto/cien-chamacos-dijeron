@@ -6,12 +6,25 @@ public class PreguntaEnTableroTests
     [Fact]
     public void D_45_en_el_cara_a_cara_la_pregunta_nace_oculta_en_el_tablero_pero_el_staff_la_ve()
     {
-        var j = Juego.EnRonda1().Y(C.Primero(Equipo.A));
+        var j = Juego.EnRonda1();
 
         Assert.Null(j.Tablero.Pregunta);
         Assert.NotNull(j.Staff.Pregunta);
         Assert.False(j.Staff.PreguntaEnTablero);
         Assert.Contains(nameof(AlternarPreguntaEnTablero), j.Staff.ComandosPermitidos);
+    }
+
+    [Fact]
+    public void D_50_al_presionar_el_boton_el_tablero_muestra_la_pregunta_y_el_ojo_aun_puede_ocultarla()
+    {
+        var j = Juego.EnRonda1().Y(C.Primero(Equipo.A));
+
+        Assert.Equal("Nombra algo que se come en una posada mexicana", j.Tablero.Pregunta!.Texto);
+        Assert.True(j.Staff.PreguntaEnTablero);
+
+        j.Y(C.Ojo());
+        Assert.Null(j.Tablero.Pregunta);
+        Assert.False(j.Staff.PreguntaEnTablero);
     }
 
     [Fact]
@@ -35,7 +48,7 @@ public class PreguntaEnTableroTests
     [Fact]
     public void D_45_el_estado_sale_del_log_sin_depender_de_nada_mas()
     {
-        var j = Juego.EnRonda1().Y(C.Primero(Equipo.A)).Y(C.Ojo());
+        var j = Juego.EnRonda1().Y(C.Primero(Equipo.A));
 
         var reconstruido = j.Log.Aggregate(j.Inicial, j.Motor.Aplicar);
 
@@ -111,7 +124,7 @@ public class PreguntaEnTableroTests
     [Fact]
     public void D_45_el_ojo_no_se_deshace_ni_borra_el_deshacer()
     {
-        var j = Juego.EnRonda1().Y(C.Primero(Equipo.A)).Y(C.Ojo());
+        var j = Juego.EnRonda1().Y(C.Primero(Equipo.A)).Y(C.Ojo()).Y(C.Ojo());
         Assert.True(j.Staff.PuedeDeshacer);
 
         j.Y(C.Cara(2)).Y(C.Deshacer());

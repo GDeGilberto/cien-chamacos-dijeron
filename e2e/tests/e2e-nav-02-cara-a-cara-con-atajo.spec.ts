@@ -18,13 +18,13 @@ test('E2E_NAV_02_cara_a_cara_con_atajo_el_staff_marca_a_y_luis_dice_la_numero_1'
   expect(staff.estado.pregunta?.texto).toBe(p.texto);
   await expect(presentador!.page.getByText(p.texto)).toBeVisible();
 
-  // El staff marca a Los Tamaleros y arranca el reloj de 5 s. La pregunta sigue fuera del tablero: el staff la lee en voz alta (D-45).
+  // El staff marca a Los Tamaleros y arranca el reloj de 5 s. Con el botón presionado la pregunta ya se ve en el tablero (D-50).
   await staff.tocar(/^Los Tamaleros/);
   await juego.sincronizar();
   expect(tablero.comun.primeroEnCara).toBe('A');
   expect(tablero.comun.reloj?.tipo).toBe('CaraACara');
-  expect(tablero.vigia.estado.pregunta).toBeNull();
-  expect(await tablero.contiene(p.texto)).toBe(false);
+  expect(tablero.vigia.estado.pregunta?.texto).toBe(p.texto);
+  expect(await tablero.contiene(p.texto)).toBe(true);
   await expect(staff.page.getByTestId('pregunta-staff')).toContainText(p.texto);
   await expect(tablero.page.getByText(/GANARON EL BOTÓN|RESPONDE LUIS/i)).toBeVisible();
   // El rival del que ganó el botón se ve atenuado (y el ganador destacado); el banner lo dice con texto.
