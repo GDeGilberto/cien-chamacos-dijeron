@@ -16,7 +16,7 @@ public class CaraACaraTests
         Assert.Equal(Equipo.A, e.CaraACara.Primero);
         Assert.Equal("Luis", j.Tablero.Comun.A.JugadorEnTurno);
         Assert.Equal(Equipo.A, j.Tablero.Comun.PrimeroEnCara);
-        Assert.Null(j.Tablero.Pregunta); // en el cara a cara la pregunta solo va al tablero con el ojo (D-45)
+        Assert.NotNull(j.Tablero.Pregunta); // al presionar el botón la pregunta ya se ve en el tablero (D-50)
         Assert.Equal(TipoReloj.CaraACara, e.Reloj!.Tipo);
         Assert.Equal(j.EnSegundo(5), e.Reloj.Vence);
         Assert.Contains(new OrdenReloj(Motor.R5, e.Reloj.Generacion, j.EnSegundo(5)), j.Ultima.Relojes);

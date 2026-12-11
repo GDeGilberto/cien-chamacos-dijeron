@@ -12,7 +12,7 @@ export const MS_ATENUADO = 2500;
 /**
  * Música de la partida en el tablero (D-49): la canción de `comun.musica`, en bucle y a volumen bajo.
  * Se precarga al recibir la vista y empieza cuando el sonido del tablero está activado (mismo desbloqueo y mismo
- * silencio que los efectos; el staff manda sobre ambos). Se pausa con la pausa de la partida y se suelta al terminar.
+ * silencio que los efectos; el staff manda sobre ambos). Sigue sonando en la pausa de la partida y se suelta al terminar.
  */
 @Injectable({ providedIn: 'root' })
 export class MusicaTablero {
@@ -23,7 +23,7 @@ export class MusicaTablero {
   private idCargado: string | null = null;
   private sonando = false;
   private temporizador: ReturnType<typeof setTimeout> | null = null;
-  /** Qué debe sonar según la última vista: null = nada. `sonar` es false en pausa. */
+  /** Qué debe sonar según la última vista: null = nada. `sonar` hoy siempre es true (la pausa no la corta); queda por si el staff la quiere cortar. */
   private readonly objetivo = signal<{ id: string; sonar: boolean } | null>(null);
   private readonly atenuada = signal(false);
 
@@ -59,7 +59,7 @@ export class MusicaTablero {
     }
     const musica = c.musica || MUSICA_POR_DEFECTO;
     const actual = this.objetivo();
-    const sonar = !c.pausa;
+    const sonar = true; // D-50: la música sigue en la pausa de la partida
     if (actual?.id !== musica || actual.sonar !== sonar) this.objetivo.set({ id: musica, sonar });
   }
 

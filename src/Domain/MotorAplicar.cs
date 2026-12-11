@@ -56,6 +56,7 @@ public sealed partial class Motor
         PrimeroMarcado x => Cara(e, c => c with { Paso = PasoCara.RespondePrimero, Primero = x.Equipo }) with
         {
             PreguntaMostrada = true,
+            PreguntaEnTablero = true, // D-50: quien presionó ya oyó la pregunta; el ojo todavía puede ocultarla
         },
         OtraVezPedida => Cara(e, c => c with { Paso = PasoCara.EsperandoBoton, Primero = null, Intentos = [] }),
         RespuestaCara x => ConFallo(RespuestaEnCara(e, x), x.Numero is null, TipoFallo.CaraACara, x.Equipo),
