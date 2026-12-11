@@ -12,6 +12,7 @@ using CienChamacos.Infrastructure;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.Options;
 
 namespace CienChamacos.Api.Composicion;
@@ -96,6 +97,17 @@ internal static class ServiciosDelJuego
         return services;
     }
 
+    /// <summary>
+    /// Tipos de contenido de los archivos estáticos. ASP.NET no conoce <c>.opus</c> y, sin tipo, no lo sirve: la ruta caía en
+    /// <c>index.html</c> y la canción por defecto (<c>/musica/deck-the-halls.opus</c>) no sonaba.
+    /// </summary>
+    public static FileExtensionContentTypeProvider TiposDeContenido()
+    {
+        var tipos = new FileExtensionContentTypeProvider();
+        tipos.Mappings[".opus"] = "audio/ogg";
+        return tipos;
+    }
+
     public static WebApplication UseJuego(this WebApplication app)
     {
         // Solo cuenta X-Forwarded-For de los proxies y subredes conocidos (A6); de cualquier otro se ignora.
@@ -104,7 +116,7 @@ internal static class ServiciosDelJuego
         app.UseExceptionHandler();
         app.UseMiddleware<ValidacionDeOrigen>();
         app.UseDefaultFiles();
-        app.UseStaticFiles();
+        app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = TiposDeContenido() });
         app.UseAuthentication();
         app.UseAuthorization();
 
