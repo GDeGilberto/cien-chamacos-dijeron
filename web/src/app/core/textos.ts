@@ -164,7 +164,7 @@ export const TEXTOS = {
     muerteSubita: 'MUERTE SÚBITA',
     muerteSubitaInstruccion: (jugador: string) => `MUERTE SÚBITA · RESPONDE ${jugador}. TOCA LA RESPUESTA`,
     cambioPreguntaTitulo: '¿CAMBIAMOS DE PREGUNTA?',
-    cambioPreguntaDetalle: 'Van 3 ciclos de muerte súbita y nadie le atina.',
+    cambioPreguntaDetalle: 'Ya van 3 ciclos y nadie acierta. Puedes seguir con la misma o pasar a una pregunta nueva.',
     cambioPreguntaSi: 'SÍ, CAMBIAR PREGUNTA',
     seguirConEsta: 'SEGUIR CON ESTA',
     muerteSubitaAyuda: 'El primero en acertar se queda con el control. Si falla, habla el otro equipo.',
