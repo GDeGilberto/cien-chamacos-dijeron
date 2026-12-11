@@ -315,13 +315,101 @@ public class PreguntasTests
     {
         var j = Juego.EnRonda1().MuerteSubita();
 
-        for (var i = 0; i < 10; i++)
-        {
-            j.Y(C.Cara(null));
-        }
+        j.CiclosFallidos(2); // menos de 3 ciclos: no pasa nada, la pregunta sigue
 
         Assert.Equal("P1", j.Estado.Pregunta!.Id);
         Assert.Equal(PasoCara.MuerteSubita, j.Estado.CaraACara!.Paso);
+        Assert.False(j.Estado.CaraACara.CambioPendiente);
+    }
+
+    [Fact]
+    public void R_CAC_15_tras_3_ciclos_sin_acierto_el_staff_decide_y_la_muerte_subita_espera_sin_reloj()
+    {
+        var j = Juego.EnRonda1().MuerteSubita().CiclosFallidos(3);
+
+        Assert.True(j.Estado.CaraACara!.CambioPendiente);
+        Assert.True(j.Staff.CambioPreguntaPendiente);
+        Assert.Null(j.Estado.Reloj);
+        Assert.Contains("cambiamos de pregunta", j.Staff.Aviso);
+        Assert.Contains(nameof(CambiarPreguntaMuerteSubita), j.Staff.ComandosPermitidos);
+        Assert.Contains(nameof(SeguirMuerteSubita), j.Staff.ComandosPermitidos);
+        j.Rechazado(C.Cara(1), CodigoRechazo.EstadoInvalido);
+    }
+
+    [Fact]
+    public void R_CAC_15_cambiar_usa_un_reemplazo_y_abre_una_pregunta_nueva_con_botones()
+    {
+        var j = Juego.EnRonda1().MuerteSubita().CiclosFallidos(3).Y(C.CambiarPregunta());
+
+        var e = j.Estado;
+        Assert.Equal("P5", e.Pregunta!.Id);
+        Assert.Equal(PasoCara.EsperandoBoton, e.CaraACara!.Paso);
+        Assert.False(e.CaraACara.CambioPendiente);
+        Assert.Equal(["P6"], e.Reemplazos);
+        Assert.False(j.Staff.CambioPreguntaPendiente);
+        Assert.DoesNotContain(nameof(CambiarPreguntaMuerteSubita), j.Staff.ComandosPermitidos);
+    }
+
+    [Fact]
+    public void R_CAC_15_seguir_conserva_la_pregunta_reinicia_el_reloj_y_vuelve_a_preguntar_3_ciclos_despues()
+    {
+        var j = Juego.EnRonda1().MuerteSubita().CiclosFallidos(3).Y(C.Seguir());
+
+        Assert.Equal("P1", j.Estado.Pregunta!.Id);
+        Assert.False(j.Estado.CaraACara!.CambioPendiente);
+        Assert.NotNull(j.Estado.Reloj);
+
+        j.CiclosFallidos(2);
+        Assert.False(j.Estado.CaraACara.CambioPendiente);
+
+        j.CiclosFallidos(1);
+        Assert.True(j.Estado.CaraACara.CambioPendiente);
+        j.Y(C.CambiarPregunta());
+        Assert.Equal("P5", j.Estado.Pregunta!.Id);
+    }
+
+    [Fact]
+    public void R_CAC_15_los_comandos_se_rechazan_si_no_hay_aviso()
+    {
+        var j = Juego.EnRonda1().MuerteSubita();
+
+        j.Rechazado(C.CambiarPregunta(), CodigoRechazo.EstadoInvalido);
+        j.Rechazado(C.Seguir(), CodigoRechazo.EstadoInvalido);
+    }
+
+    [Fact]
+    public void R_CAC_15_deshacer_la_respuesta_que_disparo_el_aviso_lo_quita()
+    {
+        var j = Juego.EnRonda1().MuerteSubita().CiclosFallidos(3).Y(C.Deshacer());
+
+        Assert.False(j.Estado.CaraACara!.CambioPendiente);
+        Assert.Equal(PasoCara.MuerteSubita, j.Estado.CaraACara.Paso);
+    }
+
+    [Fact]
+    public void R_CAC_15_sin_reemplazos_no_se_pregunta_y_la_muerte_subita_sigue()
+    {
+        var j = Juego.EnRonda1();
+        for (var r = 0; r < 2; r++)
+        {
+            j.MuerteSubita().CiclosFallidos(3).Y(C.CambiarPregunta()); // gasta un reemplazo
+            j.ControlDeA().Y(C.X()).Y(C.X()).Y(C.X()).Y(C.Robo(null)).Siguiente();
+        }
+
+        j.MuerteSubita().CiclosFallidos(3);
+
+        Assert.Empty(j.Estado.Reemplazos);
+        Assert.False(j.Estado.CaraACara!.CambioPendiente);
+        Assert.NotNull(j.Estado.Reloj);
+    }
+
+    [Fact]
+    public void R_CAC_15_con_ciclos_configurados_no_hay_aviso_porque_cambia_solo()
+    {
+        var j = Juego.EnRonda1(Datos.Config() with { CiclosMuerteSubita = 5 }).MuerteSubita().CiclosFallidos(3);
+
+        Assert.False(j.Estado.CaraACara!.CambioPendiente);
+        Assert.Equal("P1", j.Estado.Pregunta!.Id);
     }
 
     [Fact]

@@ -194,6 +194,89 @@ describe('CaraStaff: muerte súbita (P-STF-54 y 55)', () => {
   });
 });
 
+describe('CaraStaff: ¿cambiamos de pregunta? tras 3 ciclos (R-CAC-15, D-52)', () => {
+  const botones = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('.modal app-boton-staff button')];
+  const boton = (el: HTMLElement, texto: string) => botones(el).find((b) => b.textContent?.includes(texto));
+
+  async function hastaElAviso() {
+    const sim = simuladorEn('muerte-subita'); // el duelo ya falló: 2 intentos
+    const pantalla = await montarPantalla(PantallaStaff, sim);
+    for (let i = 0; i < 6; i++) await pantalla.conexion.enviar('ResponderCara', { numero: null }); // 3 ciclos
+    await vi.waitFor(() => {
+      pantalla.f.detectChanges();
+      expect(pantalla.conexion.vista<'Staff'>()!.cambioPreguntaPendiente).toBe(true);
+    });
+    return { sim, ...pantalla };
+  }
+
+  it('antes de 3 ciclos no hay modal', async () => {
+    const sim = simuladorEn('muerte-subita');
+    const { f, el, conexion } = await montarPantalla(PantallaStaff, sim);
+    try {
+      for (let i = 0; i < 4; i++) await conexion.enviar('ResponderCara', { numero: null });
+      f.detectChanges();
+      expect(el.querySelector('.modal')).toBeNull();
+      expect(conexion.vista<'Staff'>()!.cambioPreguntaPendiente).toBe(false);
+    } finally {
+      sim.cerrar();
+    }
+  });
+
+  it('tras 3 ciclos sin acierto sale el modal con los dos botones y no hay respuestas que tocar', async () => {
+    const { sim, f, el, conexion } = await hastaElAviso();
+    try {
+      f.detectChanges();
+      expect(el.querySelector('.modal')!.textContent).toContain(TEXTOS.staff.cambioPreguntaTitulo);
+      expect(boton(el, TEXTOS.staff.cambioPreguntaSi)).toBeDefined();
+      expect(boton(el, TEXTOS.staff.seguirConEsta)).toBeDefined();
+      expect(conexion.vista<'Staff'>()!.comandosPermitidos).not.toContain('ResponderCara');
+      expect(el.textContent).not.toContain(TEXTOS.staff.quienFuePrimero);
+    } finally {
+      sim.cerrar();
+    }
+  });
+
+  it('«Seguir con esta» cierra el modal, conserva la pregunta y vuelve a preguntar 3 ciclos después', async () => {
+    const { sim, f, el, conexion } = await hastaElAviso();
+    try {
+      const pregunta = conexion.vista<'Staff'>()!.pregunta!.texto;
+      f.detectChanges();
+      boton(el, TEXTOS.staff.seguirConEsta)!.click();
+      await vi.waitFor(() => {
+        f.detectChanges();
+        expect(el.querySelector('.modal')).toBeNull();
+      });
+      expect(conexion.vista<'Staff'>()!.pregunta!.texto).toBe(pregunta);
+      expect(conexion.vista<'Staff'>()!.comandosPermitidos).toContain('ResponderCara');
+      for (let i = 0; i < 6; i++) await conexion.enviar('ResponderCara', { numero: null });
+      await vi.waitFor(() => {
+        f.detectChanges();
+        expect(el.querySelector('.modal')!.textContent).toContain(TEXTOS.staff.cambioPreguntaTitulo);
+      });
+    } finally {
+      sim.cerrar();
+    }
+  });
+
+  it('«Sí, cambiar pregunta» abre un reemplazo con botones nuevos', async () => {
+    const { sim, f, el, conexion } = await hastaElAviso();
+    try {
+      const pregunta = conexion.vista<'Staff'>()!.pregunta!.texto;
+      f.detectChanges();
+      boton(el, TEXTOS.staff.cambioPreguntaSi)!.click();
+      await vi.waitFor(() => {
+        f.detectChanges();
+        expect(el.querySelector('.modal')).toBeNull();
+        expect(conexion.vista<'Staff'>()!.comandosPermitidos).toContain('MarcarPrimero');
+      });
+      expect(conexion.vista<'Staff'>()!.pregunta!.texto).not.toBe(pregunta);
+      expect(conexion.vista<'Staff'>()!.comun.muerteSubita).toBeNull();
+    } finally {
+      sim.cerrar();
+    }
+  });
+});
+
 describe('Toast de control al terminar el cara a cara', () => {
   const textoToast = (el: HTMLElement) => el.querySelector('app-aviso.t-Control')?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
 

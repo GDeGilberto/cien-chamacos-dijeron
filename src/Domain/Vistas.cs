@@ -98,7 +98,8 @@ public sealed record VistaStaff(
     Equipo? Beneficiario,
     IReadOnlyList<int> RestantesPorMostrar,
     AudioVista? Audio = null,
-    bool PreguntaEnTablero = false);
+    bool PreguntaEnTablero = false,
+    bool CambioPreguntaPendiente = false);
 
 /// <summary>Celular del presentador: solo lectura con guion (en Navidad no manda comandos).</summary>
 public sealed record VistaPresentador(
