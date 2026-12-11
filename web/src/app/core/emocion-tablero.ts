@@ -20,7 +20,9 @@ export class EmocionTablero {
 
   readonly estado = this._estado.asReadonly();
 
-  alVer(vista: VistaTablero | null) {
+  /** `completa`: es la vista de `Unirse` (tras reconectar); no se compara con la anterior, para no disparar lo ocurrido en la caída. */
+  alVer(vista: VistaTablero | null, completa = false) {
+    if (completa) this.previa = null;
     if (!vista) {
       this.previa = null;
       return;

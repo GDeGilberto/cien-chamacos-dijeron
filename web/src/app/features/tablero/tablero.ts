@@ -189,6 +189,7 @@ export class PantallaTablero implements OnInit {
 
   constructor() {
     let previa: VistaTablero | null = null;
+    let entregasVistas = 0;
     // Id del último fallo ya visto, de esta partida. La primera vista (o la de otra partida) solo fija la base: no anima
     // un fallo viejo, y reconectar con el mismo id tampoco repite la X.
     let falloVisto: { partida: string; id: number } | null = null;
@@ -212,10 +213,13 @@ export class PantallaTablero implements OnInit {
     });
     effect(() => {
       const v = this.vista();
+      const entregas = this.conexion.entregasCompletas();
       untracked(() => {
-        this.sonido.alVer(v);
+        const completa = entregas !== entregasVistas;
+        entregasVistas = entregas;
+        this.sonido.alVer(v, completa);
         this.musica.alVer(v);
-        this.emocion.alVer(v);
+        this.emocion.alVer(v, completa);
         if (!v) return;
         const antes = previa?.comun;
         const ahora = v.comun;

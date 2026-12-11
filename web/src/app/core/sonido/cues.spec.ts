@@ -1,6 +1,9 @@
+import { TestBed } from '@angular/core/testing';
 import { VistaTablero } from '../contratos';
 import { PARTIDA_EJEMPLO, SimuladorJuego } from '../simulador/simulador';
 import { detectarCues, segundoDeTic } from './cues';
+import { ServicioSonido } from './servicio-sonido';
+import { Sintetizador } from './sintetizador';
 
 function vistaEn(pasos: number): VistaTablero {
   const sim = new SimuladorJuego();
@@ -104,5 +107,23 @@ describe('segundoDeTic', () => {
     expect(segundoDeTic(3001)).toBeNull();
     expect(segundoDeTic(0)).toBeNull();
     expect(segundoDeTic(null)).toBeNull();
+  });
+});
+
+describe('ServicioSonido: vista completa tras reconectar', () => {
+  it('no compara la vista de Unirse con la anterior: lo ocurrido en la caída no suena', () => {
+    const base = vistaEn(13);
+    const cobrada = vistaEn(14);
+    const reproducir = (completa: boolean) => {
+      const s = TestBed.inject(ServicioSonido);
+      const spy = vi.spyOn((s as unknown as { motor: Sintetizador }).motor, 'reproducir').mockReturnValue(undefined);
+      s.alVer(base);
+      s.alVer(cobrada, completa);
+      return spy;
+    };
+    // Sin la marca (vista normal) el cobro sí suena; con la marca de vista completa no.
+    expect(reproducir(false)).toHaveBeenCalledWith('cobro', undefined);
+    TestBed.resetTestingModule();
+    expect(reproducir(true)).not.toHaveBeenCalled();
   });
 });

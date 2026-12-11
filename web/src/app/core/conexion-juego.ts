@@ -56,6 +56,8 @@ export class ConexionJuego implements OnDestroy {
   /** Tras reconectar, hasta que `Unirse` devuelva la vista completa. */
   readonly esperandoVistaNueva = signal(false);
   readonly sobre = signal<SobreVista | null>(null);
+  /** Sube cada vez que se acepta una vista completa (la de `Unirse`): sin vista anterior fiable, no hay qué comparar. */
+  readonly entregasCompletas = signal(0);
   readonly pendiente = signal<{ tipo: TipoComando; commandId: string } | null>(null);
   readonly aviso = signal<AvisoPantalla | null>(null);
   /** `Unirse` respondió NoPermitido: la sesión ya no vale (hay que volver a pedir el PIN). */
@@ -94,17 +96,20 @@ export class ConexionJuego implements OnDestroy {
   /**
    * Acepta una vista si es del rol y más nueva que la última. Devuelve si la aceptó.
    * Otra `epoca` = el servidor reinició: el `seq` vuelve a contar y la vista se acepta.
-   * `completa` (la respuesta de `Unirse`) siempre reemplaza la vista actual.
+   * `completa` (la respuesta de `Unirse`) reemplaza la vista actual, salvo que sea más vieja que la última de la misma
+   * época: si el evento `Vista` N+1 llegó antes que la respuesta N de `Unirse`, la respuesta no hace retroceder el estado.
    */
   recibir(sobre: SobreVista, completa = false): boolean {
     if (sobre.tipo !== this.rol) return false;
     if (this.partidaId && sobre.payload.comun.partidaId !== this.partidaId) return false;
     const mismaEpoca = sobre.epoca === this.ultimaEpoca;
-    if (!completa && mismaEpoca && sobre.seq <= this.ultimoSeq) return false;
+    if (mismaEpoca && (completa ? sobre.seq < this.ultimoSeq : sobre.seq <= this.ultimoSeq)) return false;
     this.ultimaEpoca = sobre.epoca;
     this.ultimoSeq = sobre.seq;
     const ahora = sobre.payload.comun.ahoraEpochMs;
     if (typeof ahora === 'number') this.relojServidor.conVista(ahora);
+    // Antes de publicar la vista, para que quien reacciona a `sobre` ya vea el contador nuevo.
+    if (completa) this.entregasCompletas.update((n) => n + 1);
     this.sobre.set(sobre);
     return true;
   }
@@ -205,7 +210,7 @@ export class ConexionJuego implements OnDestroy {
     try {
       const sobre = await this.fuente.unirse(partida, this.rol);
       if (this.destruido || partida !== this.partidaId) return;
-      // La vista de Unirse es la completa: siempre reemplaza a la actual.
+      // La vista de Unirse es la completa: reemplaza a la actual salvo que ya haya llegado una más nueva.
       this.recibir(sobre, true);
       this.esperandoVistaNueva.set(false);
     } catch (e) {

@@ -124,8 +124,12 @@ export class ServicioSonido {
     this.efectos.set(audio.efectos ?? true);
   }
 
-  /** El tablero llama esto con cada vista nueva. */
-  alVer(vista: VistaTablero | null) {
+  /**
+   * El tablero llama esto con cada vista nueva. `completa`: es la vista de `Unirse` (tras reconectar); no se compara con
+   * la anterior, así lo ocurrido en la caída no suena de golpe.
+   */
+  alVer(vista: VistaTablero | null, completa = false) {
+    if (completa) this.vistaPrevia = null;
     this.aplicarDelStaff(vista?.audio);
     const cues: Cue[] = detectarCues(this.vistaPrevia, vista);
     this.vistaPrevia = vista;
