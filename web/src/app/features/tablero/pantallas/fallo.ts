@@ -7,7 +7,7 @@ import { AvatarEquipo } from '../../../shared/ui/avatar-equipo';
 /**
  * X grande para un fallo que no pasa por el contador de X del turno: "No está" en el cara a cara y robo fallado (D-39).
  * Se pinta encima de cualquier pantalla (en el robo la fase ya es FinRonda cuando llega). Misma presencia que la X
- * de la ronda (P-TAB-16): fondo rojo, X gigante con golpe, mascota y el equipo que falló.
+ * de la ronda (P-TAB-16): fondo rojo, X gigante con golpe y el equipo que falló.
  */
 @Component({
   selector: 'app-fallo-tablero',

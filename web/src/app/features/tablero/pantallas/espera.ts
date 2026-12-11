@@ -2,12 +2,12 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { TEXTOS } from '../../../core/textos';
 import { Foquitos } from '../../../shared/ui/foquitos';
 import { Logo } from '../../../shared/ui/logo';
-import { Mascota } from '../../../shared/ui/mascota';
+import { Avatar } from '../../../shared/ui/avatar/avatar';
 
 /** P-TAB-01 Preparando (conectando / sin vista) y P-TAB-03 Bienvenida (sin partida todavía). */
 @Component({
   selector: 'app-espera-tablero',
-  imports: [Foquitos, Logo, Mascota],
+  imports: [Avatar, Foquitos, Logo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-foquitos />
@@ -29,7 +29,7 @@ import { Mascota } from '../../../shared/ui/mascota';
         <p class="detalle">{{ t.configurando }}</p>
       }
     }
-    <app-mascota class="mascota" gesto="feliz" [tamano]="340" />
+    <app-avatar class="mascota" avatar="chamaco" estado="feliz" [tamano]="340" />
     @if (modo() === 'bienvenida') {
       <a class="creditos" href="/creditos">{{ creditos }}</a>
     }
@@ -44,7 +44,7 @@ import { Mascota } from '../../../shared/ui/mascota';
       background: var(--efecto-oro); box-shadow: 0 8px 0 var(--efecto-oro-sombra);
     }
     .creditos { position: absolute; right: 48px; bottom: 28px; font: 600 24px/1 var(--fuente-texto); color: var(--color-blue-200); opacity: 0.7; text-decoration: underline; }
-    .mascota { position: absolute; left: 1380px; top: 600px; animation: salta 1.6s ease-in-out infinite; }
+    .mascota { display: block; line-height: 0; position: absolute; left: 1380px; top: 600px; animation: salta 1.6s ease-in-out infinite; }
     .titulo { animation: entra 0.9s cubic-bezier(0.2, 0.8, 0.3, 1.2) both; }
     .placa { animation: brilla 2.4s ease-in-out infinite; }
     @keyframes salta { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-26px); } }
