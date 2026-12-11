@@ -63,6 +63,11 @@ public sealed partial class Motor
             return Invalido("Nadie está respondiendo en el cara a cara.");
         }
 
+        if (e.CaraACara!.CambioPendiente)
+        {
+            return Invalido("Primero decide si cambias la pregunta.");
+        }
+
         if (numero is int n && RevisarNumero(e, n) is { } malo)
         {
             return malo;
@@ -98,6 +103,10 @@ public sealed partial class Motor
             else if (TocaCambiarPregunta(e, cara.Intentos.Count + 1))
             {
                 CambiarPreguntaDeMuerteSubita(s); // R-CAC-14
+            }
+            else if (TocaPreguntarAlStaff(e, cara.Intentos.Count + 1))
+            {
+                s.Emitir(new CambioDePreguntaPedido { En = s.Ahora }); // R-CAC-15, D-52: sin reloj hasta que el staff decida
             }
             else
             {
@@ -156,6 +165,42 @@ public sealed partial class Motor
     /// además de las 2 del duelo) se cambia la pregunta. <paramref name="intentos"/> ya cuenta la que acaba de fallar.</summary>
     private static bool TocaCambiarPregunta(EstadoPartida e, int intentos) =>
         e.Config.CiclosMuerteSubita is int n && intentos == 2 + (2 * n);
+
+    /// <summary>R-CAC-15, D-52: sin cambio automático configurado, cada 3 ciclos de muerte súbita sin acierto (6 respuestas falladas)
+    /// el staff decide si cambia la pregunta. Solo se pregunta si queda un reemplazo.</summary>
+    private static bool TocaPreguntarAlStaff(EstadoPartida e, int intentos) =>
+        e.Config.CiclosMuerteSubita is null && !e.Reemplazos.IsEmpty
+        && intentos > 2 && (intentos - 2) % (2 * CiclosParaPreguntar) == 0;
+
+    /// <summary>R-CAC-15: el staff dijo "sí, cambiar pregunta".</summary>
+    private static Rechazo? CambiarPorAviso(Salida s)
+    {
+        if (!HayAviso(s.Estado))
+        {
+            return Invalido("No hay un cambio de pregunta pendiente.");
+        }
+
+        s.Accion("Cambió la pregunta de la muerte súbita");
+        s.CancelarReloj();
+        CambiarPreguntaDeMuerteSubita(s);
+        return null;
+    }
+
+    /// <summary>R-CAC-15: el staff dijo "seguir con esta"; vuelve a correr R5 y se preguntará de nuevo tras 3 ciclos más.</summary>
+    private static Rechazo? SeguirPorAviso(Salida s)
+    {
+        if (!HayAviso(s.Estado))
+        {
+            return Invalido("No hay un cambio de pregunta pendiente.");
+        }
+
+        s.Emitir(new MuerteSubitaContinuada { En = s.Ahora });
+        s.IniciarReloj(TipoReloj.CaraACara, s.Estado.Config.Tiempos.CaraACara);
+        return null;
+    }
+
+    private static bool HayAviso(EstadoPartida e) =>
+        e.Fase == Fase.CaraACara && e.CaraACara is { Paso: PasoCara.MuerteSubita, CambioPendiente: true };
 
     /// <summary>Se rota la pareja (se jugó un ciclo completo, D-27) y entra un reemplazo, otra vez con botones; sin reemplazos, R-PRG-03.</summary>
     private static void CambiarPreguntaDeMuerteSubita(Salida s)

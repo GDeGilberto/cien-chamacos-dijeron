@@ -18,6 +18,9 @@ public sealed partial class Motor : IMotor
     /// <summary>Preguntas de desempate que se apartan al EMPEZAR (D-14).</summary>
     public const int PreguntasDeDesempate = 2;
 
+    /// <summary>Ciclos de muerte súbita sin acierto antes de preguntar al staff si cambia la pregunta (R-CAC-15, D-52).</summary>
+    public const int CiclosParaPreguntar = 3;
+
     /// <summary>Ciclos del cara a cara antes del tope (R-CAC-09).</summary>
     public const int TopeDeCiclos = 3;
 
@@ -96,6 +99,8 @@ public sealed partial class Motor : IMotor
         OtraVez => PedirOtraVez(s),
         ResponderCara c => ContestarCara(s, c.Numero),
         RepetidaCara => AnotarRepetidaCara(s),
+        CambiarPreguntaMuerteSubita => CambiarPorAviso(s),
+        SeguirMuerteSubita => SeguirPorAviso(s),
         AsignarControl c => DarControl(s, c.Equipo),
         ElegirPregunta c => ElegirOtra(s, c.PreguntaId),
         LanzarMoneda => Sortear(s, comando.CommandId),

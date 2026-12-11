@@ -59,6 +59,8 @@ internal static class C
     public static MarcarPrimero Primero(Equipo e) => new(e) { CommandId = NuevoId(), Rol = Rol.Staff };
     public static OtraVez OtraVez() => new() { CommandId = NuevoId(), Rol = Rol.Staff };
     public static ResponderCara Cara(int? n) => new(n) { CommandId = NuevoId(), Rol = Rol.Staff };
+    public static CambiarPreguntaMuerteSubita CambiarPregunta() => new() { CommandId = NuevoId(), Rol = Rol.Staff };
+    public static SeguirMuerteSubita Seguir() => new() { CommandId = NuevoId(), Rol = Rol.Staff };
     public static RepetidaCara RepetidaCara() => new() { CommandId = NuevoId(), Rol = Rol.Staff };
     public static AsignarControl Asignar(Equipo e) => new(e) { CommandId = NuevoId(), Rol = Rol.Staff };
     public static ElegirPregunta Elegir(string id) => new(id) { CommandId = NuevoId(), Rol = Rol.Staff };
@@ -163,6 +165,17 @@ internal sealed class Juego
 
     /// <summary>Fallan los dos en la ronda y entra la muerte súbita; sigue A, que ganó el botón (R-CAC-13).</summary>
     public Juego MuerteSubita() => FallanLosDos();
+
+    /// <summary>Fallan <paramref name="ciclos"/> ciclos completos (2 respuestas cada uno) en la muerte súbita; empieza A y sigue A.</summary>
+    public Juego CiclosFallidos(int ciclos)
+    {
+        for (var i = 0; i < ciclos * 2; i++)
+        {
+            Y(C.Cara(null));
+        }
+
+        return this;
+    }
 
     /// <summary>Muerte súbita desde BotonesAbiertos: <paramref name="ganador"/> acierta la #1 y se lleva el control (banco 30 × mult).</summary>
     public Juego ControlPorMuerteSubita(Equipo ganador)

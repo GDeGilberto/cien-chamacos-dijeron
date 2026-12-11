@@ -116,6 +116,44 @@ public sealed class ModoManualYOjoApiTests : IDisposable
         Assert.NotNull(proyector.Tablero(estado, DateTimeOffset.UnixEpoch).Pregunta);
     }
 
+    [Fact]
+    public async Task D_52_tras_3_ciclos_de_muerte_subita_el_staff_decide_y_el_aviso_sobrevive_al_log()
+    {
+        var cookie = await _fabrica.IniciarSesionAsync(Rol.Staff, FabricaDeJuego.PinStaff);
+        var id = await CrearAsync(cookie, null);
+        await using var staff = await _fabrica.ConectarAsync(cookie);
+        await staff.UnirseAsync(id, Rol.Staff);
+        await Mandar(staff, id, "EmpezarPartida");
+        await Mandar(staff, id, "SiguienteRonda");
+        await Mandar(staff, id, "MarcarPrimero", new { equipo = "A" });
+        for (var i = 0; i < 8; i++)
+        {
+            await Mandar(staff, id, "ResponderCara", new { numero = (int?)null }); // 2 del duelo + 3 ciclos
+        }
+
+        var proyector = _fabrica.Services.GetRequiredService<IProyector>();
+        var estado = (await Estado(id))!;
+        var vista = proyector.Staff(estado, DateTimeOffset.UnixEpoch);
+        Assert.True(vista.CambioPreguntaPendiente);
+        Assert.Contains(nameof(CambiarPreguntaMuerteSubita), vista.ComandosPermitidos);
+        Assert.Contains(nameof(SeguirMuerteSubita), vista.ComandosPermitidos);
+
+        await Mandar(staff, id, "SeguirMuerteSubita");
+        Assert.False(proyector.Staff((await Estado(id))!, DateTimeOffset.UnixEpoch).CambioPreguntaPendiente);
+
+        for (var i = 0; i < 6; i++)
+        {
+            await Mandar(staff, id, "ResponderCara", new { numero = (int?)null });
+        }
+
+        var anterior = (await Estado(id))!.Pregunta!.Id;
+        await Mandar(staff, id, "CambiarPreguntaMuerteSubita");
+        var despues = (await Estado(id))!;
+        Assert.NotEqual(anterior, despues.Pregunta!.Id);
+        Assert.Equal(PasoCara.EsperandoBoton, despues.CaraACara!.Paso);
+        Assert.False(proyector.Staff(despues, DateTimeOffset.UnixEpoch).CambioPreguntaPendiente);
+    }
+
     private async Task Mandar(Pantalla staff, string id, string tipo, object? payload = null)
     {
         var turno = (await Estado(id))!.TurnoId;

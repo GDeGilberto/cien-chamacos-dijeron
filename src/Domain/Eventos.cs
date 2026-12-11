@@ -124,6 +124,12 @@ public sealed record TopeAlcanzado : EventoJuego;
 /// <summary>Fallaron los dos en la ronda: muerte súbita, alternan respuestas hasta que alguien acierte (R-CAC-13, D-46).</summary>
 public sealed record MuerteSubitaIniciada : EventoJuego;
 
+/// <summary>Pasaron 3 ciclos de muerte súbita sin acierto y quedan reemplazos: el staff decide si cambia la pregunta (R-CAC-15, D-52).</summary>
+public sealed record CambioDePreguntaPedido : EventoJuego;
+
+/// <summary>El staff eligió seguir con la misma pregunta; la muerte súbita sigue (R-CAC-15, D-52).</summary>
+public sealed record MuerteSubitaContinuada : EventoJuego;
+
 /// <summary>2.º tope en el desempate: falta lanzar la moneda (R-DES-03).</summary>
 public sealed record SorteoPedido : EventoJuego;
 

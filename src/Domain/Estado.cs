@@ -85,7 +85,8 @@ public sealed record CaraACaraEstado(
     PasoCara Paso,
     Equipo? Primero,
     ImmutableList<IntentoCara> Intentos,
-    int Ciclo);
+    int Ciclo,
+    bool CambioPendiente = false);
 
 /// <summary>Qué tipo de respuesta fallada fue (D-39).</summary>
 public enum TipoFallo

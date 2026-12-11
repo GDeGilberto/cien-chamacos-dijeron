@@ -31,6 +31,7 @@ export class CaraStaff {
   protected readonly desempate = computed(() => this.a.comun()?.fase === 'Desempate');
   protected readonly ciclo = computed(() => etiquetaDeCiclo(this.a.comun()));
   protected readonly paso = computed<PasoCaraStaff>(() => {
+    if (this.a.vista()?.cambioPreguntaPendiente) return 'responde'; // R-CAC-15: la pantalla de fondo es la muerte súbita
     if (this.a.puede('ResponderCara')) return 'responde';
     if (this.a.puede('MarcarPrimero')) return 'boton';
     if (this.a.puede('LanzarMoneda')) return 'sorteo';
