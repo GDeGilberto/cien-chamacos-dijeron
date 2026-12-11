@@ -51,6 +51,7 @@ export class ConexionJuego implements OnDestroy {
   private ultimaEpoca: string | null = null;
   private esperas: (() => void)[] = [];
   private temporizadorAviso: ReturnType<typeof setTimeout> | null = null;
+  private sonidoInformado = false;
 
   readonly transporte = signal<EstadoTransporte>('desconectado');
   /** Tras reconectar, hasta que `Unirse` devuelva la vista completa. */
@@ -145,6 +146,15 @@ export class ConexionJuego implements OnDestroy {
     }
   }
 
+  /**
+   * El tablero avisa si ya activó el sonido (D-51). Se recuerda y se repite al volver a `Unirse` (el servidor cuenta cada
+   * conexión nueva como sin sonido); si la red falla, se reenvía al reconectar. Solo informa: nunca bloquea nada.
+   */
+  async informarSonido(activo: boolean): Promise<void> {
+    this.sonidoInformado = activo;
+    await this.enviarSonido();
+  }
+
   cerrarAviso() {
     this.aviso.set(null);
   }
@@ -213,6 +223,7 @@ export class ConexionJuego implements OnDestroy {
       // La vista de Unirse es la completa: reemplaza a la actual salvo que ya haya llegado una más nueva.
       this.recibir(sobre, true);
       this.esperandoVistaNueva.set(false);
+      if (this.sonidoInformado) void this.enviarSonido();
     } catch (e) {
       if (this.destruido || partida !== this.partidaId) return;
       if (e instanceof ErrorDelServidor && e.codigo === 'NoPermitido') {
@@ -221,6 +232,15 @@ export class ConexionJuego implements OnDestroy {
       }
       // Sigue bloqueado y vuelve a intentar en un momento (una sola cadena de reintentos).
       this.temporizadorUnirse = setTimeout(() => void this.unirse(), REINTENTO_UNIRSE_MS);
+    }
+  }
+
+  private async enviarSonido(): Promise<void> {
+    if (this.rol !== 'Tablero' || !this.partidaId || this.destruido || this.transporte() !== 'conectado') return;
+    try {
+      await this.fuente.informarSonido(this.sonidoInformado);
+    } catch {
+      /* solo informa: al volver a unirse se reenvía */
     }
   }
 

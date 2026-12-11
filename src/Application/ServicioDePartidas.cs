@@ -199,14 +199,14 @@ public sealed partial class ServicioDePartidas(
             return actor.Recordar(audio.CommandId, ResultadoComando.No(new Rechazo(CodigoRechazo.EstadoInvalido, "La partida ya terminó"), actor.Version));
         }
 
-        if (audio.Volumen is < 0 or > 100)
+        if (audio.Volumen is < 0 or > 100 || audio.VolumenMusica is < 0 or > 100)
         {
             return actor.Recordar(audio.CommandId, ResultadoComando.No(new Rechazo(CodigoRechazo.DatosInvalidos, "El volumen va de 0 a 100"), actor.Version));
         }
 
         try
         {
-            await publicador.AjustarAudioAsync(actor.PartidaId, new AudioVista(audio.Volumen, audio.Silenciado, audio.Musica, audio.Efectos), actor.Estado, _vida.Token);
+            await publicador.AjustarAudioAsync(actor.PartidaId, new AudioVista(audio.Volumen, audio.Silenciado, audio.Musica, audio.Efectos, audio.VolumenMusica), actor.Estado, _vida.Token);
         }
 #pragma warning disable CA1031 // Es solo sonido: si no se pudo publicar, la pantalla se pone al día en la siguiente vista.
         catch (Exception ex)

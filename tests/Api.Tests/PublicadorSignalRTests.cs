@@ -55,6 +55,58 @@ public sealed class PublicadorSignalRTests
         Assert.Null(publicador.Actualizar("p1", Rol.Staff, Estado(version: 1, banco: 99)));
     }
 
+    [Fact]
+    public void D_51_el_staff_ve_si_hay_tablero_y_si_activo_el_sonido()
+    {
+        var publicador = Crear();
+        Assert.Equal(new TableroVista(false, false), Tablero(publicador));
+
+        Assert.True(publicador.TableroConectado("p1", "c1"));
+        Assert.Equal(new TableroVista(true, false), Tablero(publicador));
+
+        Assert.Equal("p1", publicador.SonidoDelTablero("c1", true));
+        Assert.Equal(new TableroVista(true, true), Tablero(publicador));
+        Assert.Null(publicador.SonidoDelTablero("c1", true)); // sin cambio, no se republica
+
+        Assert.Equal("p1", publicador.TableroDesconectado("c1"));
+        Assert.Equal(new TableroVista(false, false), Tablero(publicador));
+        Assert.Null(publicador.TableroDesconectado("c1"));
+    }
+
+    [Fact]
+    public void D_51_con_dos_tableros_el_sonido_activo_es_el_de_cualquiera_y_se_conecta_hasta_que_se_van_los_dos()
+    {
+        var publicador = Crear();
+        publicador.TableroConectado("p1", "c1");
+        Assert.False(publicador.TableroConectado("p1", "c2")); // ya había uno: el staff no ve cambio
+        publicador.SonidoDelTablero("c2", true);
+        Assert.Equal(new TableroVista(true, true), Tablero(publicador));
+
+        publicador.TableroDesconectado("c2");
+        Assert.Equal(new TableroVista(true, false), Tablero(publicador));
+        publicador.TableroDesconectado("c1");
+        Assert.Equal(new TableroVista(false, false), Tablero(publicador));
+    }
+
+    [Fact]
+    public void D_51_el_audio_inicial_del_staff_trae_la_musica_a_100_y_sin_el_indicador_el_tablero_no_lo_ve()
+    {
+        var publicador = Crear();
+        publicador.TableroConectado("p1", "c1");
+        var staff = publicador.VistaActual("p1", Rol.Staff, Estado(1, 0)).Payload;
+        Assert.Equal(100, staff.GetProperty("audio").GetProperty("volumenMusica").GetInt32());
+        var tablero = publicador.VistaActual("p1", Rol.Tablero, Estado(1, 0)).Payload;
+        Assert.False(tablero.TryGetProperty("tablero", out _));
+    }
+
+    private static TableroVista Tablero(PublicadorSignalR publicador)
+    {
+        var json = publicador.Actualizar("p1", Rol.Staff, Estado(version: 1, banco: 0))?.Payload
+            ?? publicador.VistaActual("p1", Rol.Staff, Estado(version: 1, banco: 0)).Payload;
+        var t = json.GetProperty("tablero");
+        return new TableroVista(t.GetProperty("conectado").GetBoolean(), t.GetProperty("sonidoActivo").GetBoolean());
+    }
+
     private sealed class HubFalso : IHubContext<HubDeJuego>
     {
         public IHubClients Clients => throw new NotSupportedException();

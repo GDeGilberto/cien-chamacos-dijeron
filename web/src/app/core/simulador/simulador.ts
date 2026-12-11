@@ -85,6 +85,8 @@ export class SimuladorJuego {
   readonly epoca = nuevoCommandId();
   /** Preguntas editables (/api/preguntas simulado). La siguiente partida usa su estado actual (D-40). */
   readonly banco = new BancoSimulado();
+  /** Si el tablero (simulado) activó el sonido; lo que ve el staff en `tablero` (D-51). */
+  private sonidoDelTablero = false;
 
   constructor(
     private readonly opciones: { latenciaMs?: number; ahora?: () => number; sincronizar?: boolean } = {},
@@ -199,8 +201,23 @@ export class SimuladorJuego {
 
   vista(rol: RolPantalla): SobreVista {
     if (!this.estado) throw new Error('No hay partida');
-    const payload = rol === 'Tablero' ? vistaTablero(this.estado) : rol === 'Staff' ? vistaStaff(this.estado) : vistaPresentador(this.estado);
+    const payload =
+      rol === 'Tablero'
+        ? vistaTablero(this.estado)
+        : rol === 'Staff'
+          ? { ...vistaStaff(this.estado), tablero: { conectado: true, sonidoActivo: this.sonidoDelTablero } }
+          : vistaPresentador(this.estado);
     return { tipo: rol, epoca: this.epoca, seq: this.seq[rol], payload } as SobreVista;
+  }
+
+  /** El tablero dice si activó el sonido (D-51); el staff recibe su vista nueva. */
+  informarSonido(activo: boolean) {
+    if (this.sonidoDelTablero === activo) return;
+    this.sonidoDelTablero = activo;
+    if (!this.estado) return;
+    this.seq.Staff += 1;
+    const sobre = this.vista('Staff');
+    for (const o of this.oyentes) o.vista(sobre);
   }
 
   async enviar(sobre: SobreComando): Promise<ResultadoComando> {
@@ -287,6 +304,10 @@ export class FuenteSimulada implements FuenteDeVistas {
 
   enviar<T extends TipoComando>(sobre: SobreComando<T>): Promise<ResultadoComando> {
     return this.simulador.enviar(sobre as SobreComando);
+  }
+
+  async informarSonido(activo: boolean): Promise<void> {
+    this.simulador.informarSonido(activo);
   }
 
   async desconectar(): Promise<void> {

@@ -146,7 +146,7 @@ const SIN_TURNO_NUEVO: TipoComando[] = SIN_ACCION;
 const CICLOS_PARA_PREGUNTAR = 3;
 
 /** Lo que ve el staff mientras no haya tocado el sonido (igual que AudioVista.Inicial en C#). */
-export const AUDIO_INICIAL: AudioVista = { volumen: 70, silenciado: false, musica: true, efectos: true };
+export const AUDIO_INICIAL: AudioVista = { volumen: 70, silenciado: false, musica: true, efectos: true, volumenMusica: 100 };
 
 /** Como el servidor (D-48): lo no elegido se completa con el de por defecto del equipo o, si el rival ya lo tomó, con el primero libre. */
 function apariencia(nueva: PartidaNueva, q: Equipo): { avatar: string; color: string } {
@@ -753,8 +753,9 @@ function aplicar(e: EstadoSim, tipo: TipoComando, payload: PayloadsComando[TipoC
       return null;
     case 'AjustarAudio': {
       const a = payload as PayloadsComando['AjustarAudio'];
-      if (a.volumen < 0 || a.volumen > 100) return 'El volumen va de 0 a 100';
-      e.audio = { volumen: a.volumen, silenciado: a.silenciado, musica: a.musica, efectos: a.efectos ?? true };
+      const vm = a.volumenMusica ?? 100;
+      if (a.volumen < 0 || a.volumen > 100 || vm < 0 || vm > 100) return 'El volumen va de 0 a 100';
+      e.audio = { volumen: a.volumen, silenciado: a.silenciado, musica: a.musica, efectos: a.efectos ?? true, volumenMusica: vm };
       return null;
     }
     case 'AlternarPreguntaEnTablero':
@@ -942,6 +943,7 @@ export function vistaStaff(e: EstadoSim): VistaStaff {
     restantesPorMostrar: pendientes(e),
     audio: e.audio ?? AUDIO_INICIAL,
     preguntaEnTablero: !!preguntaVista(e, true),
+    tablero: { conectado: true, sonidoActivo: false },
     cambioPreguntaPendiente: !!e.cara?.cambioPendiente,
   };
 }

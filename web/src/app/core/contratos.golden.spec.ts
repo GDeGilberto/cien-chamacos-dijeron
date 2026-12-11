@@ -2,6 +2,7 @@
 // Si alguien cambia un record sin tocar contratos.ts (o al revés), esta prueba falla.
 import golden from './contratos.golden.json';
 import {
+  AudioVista,
   CasillaVista,
   CodigoRechazo,
   Equipo,
@@ -10,6 +11,7 @@ import {
   FalloVista,
   IntentoVista,
   MuerteSubitaVista,
+  TableroVista,
   PayloadsComando,
   PreguntaLibreVista,
   PreguntaVista,
@@ -41,10 +43,12 @@ const INTENTO = { equipo: true, jugador: true, noEsta: true, numero: true, texto
 const MUERTE_SUBITA = { habla: true, ciclo: true, deCiclos: true } satisfies Record<keyof MuerteSubitaVista, true>;
 const LIBRE = { id: true, categoria: true, texto: true } satisfies Record<keyof PreguntaLibreVista, true>;
 const FALLO = { id: true, tipo: true, equipo: true } satisfies Record<keyof FalloVista, true>;
+const AUDIO = { volumen: true, silenciado: true, musica: true, efectos: true, volumenMusica: true } satisfies Record<keyof AudioVista, true>;
+const TABLERO_STAFF = { conectado: true, sonidoActivo: true } satisfies Record<keyof TableroVista, true>;
 const TABLERO = { comun: true, pregunta: true, casillas: true, aviso: true, fallo: true, audio: true } satisfies Record<keyof VistaTablero, true>;
 const STAFF = {
   comun: true, pregunta: true, casillas: true, comandosPermitidos: true, puedeDeshacer: true, ultimaAccion: true,
-  aviso: true, preguntasLibres: true, beneficiario: true, restantesPorMostrar: true, audio: true, preguntaEnTablero: true, cambioPreguntaPendiente: true,
+  aviso: true, preguntasLibres: true, beneficiario: true, restantesPorMostrar: true, audio: true, preguntaEnTablero: true, tablero: true, cambioPreguntaPendiente: true,
 } satisfies Record<keyof VistaStaff, true>;
 const PRESENTADOR = { comun: true, pregunta: true, casillas: true, guion: true, siguiente: true } satisfies Record<keyof VistaPresentador, true>;
 const SOBRE_COMANDO = { tipo: true, commandId: true, turnoId: true, payload: true } satisfies Record<keyof SobreComando, true>;
@@ -65,7 +69,7 @@ void RECHAZOS;
 
 /** Campos del payload de cada comando (opcionales incluidos). */
 const PAYLOADS = {
-  EmpezarPartida: [], SiguienteRonda: [], TerminarPartida: [], CambiarModoManual: ['activo'], AlternarPreguntaEnTablero: [], AjustarAudio: ['volumen', 'silenciado', 'musica', 'efectos'], MarcarPrimero: ['equipo'],
+  EmpezarPartida: [], SiguienteRonda: [], TerminarPartida: [], CambiarModoManual: ['activo'], AlternarPreguntaEnTablero: [], AjustarAudio: ['volumen', 'silenciado', 'musica', 'efectos', 'volumenMusica'], MarcarPrimero: ['equipo'],
   OtraVez: [], ResponderCara: ['numero'], RepetidaCara: [], CambiarPreguntaMuerteSubita: [], SeguirMuerteSubita: [], AsignarControl: ['equipo'], ElegirPregunta: ['preguntaId'],
   LanzarMoneda: [], YaRepeti: [], Revelar: ['numero'], MarcarX: [], MarcarRepetida: [], DarMasTiempo: [],
   ResponderRobo: ['numero'], RepetidaRobo: [], ConfirmarReparto: ['equipo'], RevelarRestante: ['numero'], RevelarRestantes: [],
@@ -104,12 +108,15 @@ describe('Contrato contra el golden de C#', () => {
     expect(claves(tablero.pregunta)).toEqual(de(PREGUNTA));
     tablero.casillas.forEach((c) => expect(claves(c)).toEqual(de(CASILLA)));
     expect(claves(tablero.fallo)).toEqual(de(FALLO));
+    expect(claves(tablero.audio)).toEqual(de(AUDIO));
     expect(enUnion(tablero.fallo.tipo, FALLOS)).toBe(true);
     expect(enUnion(tablero.fallo.equipo, EQUIPOS)).toBe(true);
   });
 
   it('VistaStaff tiene los mismos campos y comandosPermitidos está en TipoComando', () => {
     expect(claves(staff)).toEqual(de(STAFF));
+    expect(claves(staff.audio)).toEqual(de(AUDIO));
+    expect(claves(staff.tablero)).toEqual(de(TABLERO_STAFF));
     revisarComun(staff.comun);
     staff.preguntasLibres.forEach((p) => expect(claves(p)).toEqual(de(LIBRE)));
     expect(staff.restantesPorMostrar.every((n) => typeof n === 'number')).toBe(true);

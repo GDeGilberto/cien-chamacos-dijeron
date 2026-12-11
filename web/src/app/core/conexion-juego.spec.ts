@@ -14,7 +14,8 @@ function vistaStaff(seq: number, turnoId = seq, partidaId = 'p1'): SobreVista {
       ciclo: null, modoManual: false, preguntaDesempate: null, ahoraEpochMs: Date.now(), intentos: [], muerteSubita: null, musica: 'deck-the-halls-dizzy-crow',
     },
     pregunta: null, casillas: [], comandosPermitidos: ['MarcarX'], puedeDeshacer: false, ultimaAccion: null, aviso: null,
-    preguntasLibres: [], beneficiario: null, restantesPorMostrar: [], audio: { volumen: 70, silenciado: false, musica: true, efectos: true }, preguntaEnTablero: false, cambioPreguntaPendiente: false,
+    preguntasLibres: [], beneficiario: null, restantesPorMostrar: [], audio: { volumen: 70, silenciado: false, musica: true, efectos: true, volumenMusica: 100 }, preguntaEnTablero: false, cambioPreguntaPendiente: false,
+    tablero: { conectado: true, sonidoActivo: false },
   };
   return { tipo: 'Staff', epoca: 'e1', seq, payload };
 }
@@ -42,6 +43,10 @@ class FuenteFalsa implements FuenteDeVistas {
     this.enviados.push(sobre);
     const r = this.respuestas.shift();
     return r ? r() : Promise.resolve(ACEPTADO);
+  }
+  sonidos: boolean[] = [];
+  async informarSonido(activo: boolean) {
+    this.sonidos.push(activo);
   }
   async desconectar() {
     return;
@@ -216,6 +221,46 @@ describe('ConexionJuego', () => {
 });
 
 describe('ConexionJuego en el tablero', () => {
+  async function tablero() {
+    const fuente = new FuenteFalsa();
+    fuente.unirseDevuelve = { ...vistaStaff(1), tipo: 'Tablero' } as SobreVista;
+    TestBed.configureTestingModule({ providers: [ConexionJuego, { provide: FUENTE_DE_VISTAS, useValue: fuente }] });
+    const conexion = TestBed.inject(ConexionJuego);
+    await conexion.iniciar('Tablero', 'p1');
+    return { fuente, conexion };
+  }
+
+  it('D-51: informa si activó el sonido y lo repite al volver a unirse (el servidor cuenta cada conexión como sin sonido)', async () => {
+    const { fuente, conexion } = await tablero();
+    await conexion.informarSonido(true);
+    expect(fuente.sonidos).toEqual([true]);
+
+    fuente.estado('reconectando');
+    fuente.estado('conectado');
+    await vi.waitFor(() => expect(fuente.sonidos).toEqual([true, true]));
+  });
+
+  it('D-51: sin activar no repite nada al reconectar, y un fallo de red al informar no revienta', async () => {
+    const { fuente, conexion } = await tablero();
+    await conexion.informarSonido(false);
+    fuente.estado('reconectando');
+    fuente.estado('conectado');
+    await vi.waitFor(() => expect(fuente.unidos).toBe(2));
+    expect(fuente.sonidos).toEqual([false]);
+
+    fuente.informarSonido = () => Promise.reject(new Error('red'));
+    await expect(conexion.informarSonido(true)).resolves.toBeUndefined();
+  });
+
+  it('D-51: solo el tablero informa su sonido', async () => {
+    const fuente = new FuenteFalsa();
+    TestBed.configureTestingModule({ providers: [ConexionJuego, { provide: FUENTE_DE_VISTAS, useValue: fuente }] });
+    const conexion = TestBed.inject(ConexionJuego);
+    await conexion.iniciar('Staff', 'p1');
+    await conexion.informarSonido(true);
+    expect(fuente.sonidos).toEqual([]);
+  });
+
   it('el aviso de Deshacer no nombra la respuesta', async () => {
     const fuente = new FuenteFalsa();
     fuente.unirseDevuelve = { ...vistaStaff(1), tipo: 'Tablero' } as SobreVista;

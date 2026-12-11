@@ -32,9 +32,10 @@ public sealed record CambiarModoManual(bool Activo) : Comando;
 /// Solo en esas fases; no es una acción deshacible ni cambia el turno.</summary>
 public sealed record AlternarPreguntaEnTablero : Comando;
 
-/// <summary>Sonido del tablero, mandado desde el celular del staff (D-41). Volumen 0 a 100. No es parte de la partida:
+/// <summary>Sonido del tablero, mandado desde el celular del staff (D-41, D-51). <see cref="Volumen"/> es el de los efectos y
+/// <see cref="VolumenMusica"/> el de la música (por defecto 100 = la base del tablero), los dos de 0 a 100. No es parte de la partida:
 /// no pasa por el motor, no genera eventos ni se guarda en el log; el servidor solo lo recuerda en memoria y lo pone en la vista.</summary>
-public sealed record AjustarAudio(int Volumen, bool Silenciado, bool Musica, bool Efectos = true) : Comando;
+public sealed record AjustarAudio(int Volumen, bool Silenciado, bool Musica, bool Efectos = true, int VolumenMusica = AudioVista.VolumenMusicaInicial) : Comando;
 
 // ---------- Cara a cara (R-CAC-*) ----------
 

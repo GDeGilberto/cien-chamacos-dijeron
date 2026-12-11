@@ -21,6 +21,8 @@ export interface FuenteDeVistas {
   unirse(partidaId: string, rol: RolPantalla): Promise<SobreVista>;
   /** `Enviar` del hub. Rechaza la promesa si la red falla (el llamador reintenta con el mismo commandId). */
   enviar(sobre: SobreComando): Promise<ResultadoComando>;
+  /** El tablero avisa si ya activó el sonido (D-51); el staff lo ve en `VistaStaff.tablero`. Solo lo usa el tablero. */
+  informarSonido(activo: boolean): Promise<void>;
   desconectar(): Promise<void>;
 }
 

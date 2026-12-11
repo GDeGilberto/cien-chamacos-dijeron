@@ -61,6 +61,7 @@ Catálogo de canciones del tablero (D-49). `catalogo.json` va embebido en el ser
 | Método | Argumentos | Devuelve |
 |---|---|---|
 | `Unirse` | `partidaId: string, rol: "Tablero" \| "Staff" \| "Presentador"` | El sobre `Vista` actual de ese rol. El rol se valida contra la cookie (el tablero no la necesita). Sin cookie solo se puede abrir la partida actual: la última creada o una activa |
+| `InformarSonido` | `activo: boolean` | Nada. Solo lo acepta una conexión unida como `Tablero` (otro rol, o sin `Unirse`, recibe `HubException`): el proyector avisa si ya activó el sonido de la PC (el navegador exige un clic) y el servidor lo refleja en `VistaStaff.tablero`. **No es un comando**: no pasa por el motor ni el log, y no pausa nada (D-51). Cada conexión nueva del tablero empieza con el sonido sin activar, así que repite el aviso tras cada `Unirse` |
 | `Enviar` | `SobreComando` | `ResultadoComando`. Solo lo acepta una conexión unida como `Staff`; el tablero y el presentador reciben `NoPermitido` con `version: 0` sin que el comando llegue a la partida |
 
 ```ts
@@ -117,7 +118,7 @@ Todos los manda el **staff**, salvo `RelojVencido` (sistema). El presentador es 
 | `AlternarPreguntaEnTablero` | — CaraACara y Desempate con pregunta abierta. Sin acción deshacible ni cambio de `turnoId` | D-45 |
 | `ConfirmarReparto` | `{ equipo: "A" \| "B" }` | FinRonda, con un equipo distinto del beneficiario actual (corrección; sin equipo → `EstadoInvalido`) | R-BAN-02, D-36 |
 | `AjustarMarcador` | `{ equipo, puntos, motivo }` | FinRonda (o no terminal en modo manual) | R-BAN-04, R-GEN-04 |
-| `AjustarAudio` | `{ volumen (0 a 100), silenciado, musica, efectos }` | Partida no terminal. No pasa por el motor ni va al log; sin `turnoId` | D-41 |
+| `AjustarAudio` | `{ volumen (0 a 100, efectos), silenciado, musica, efectos, volumenMusica? (0 a 100, por defecto 100) }` | Partida no terminal. No pasa por el motor ni va al log; sin `turnoId`. Cualquiera de los dos volúmenes fuera de 0 a 100 → `DatosInvalidos` | D-41, D-51 |
 | `RevelarRestante` | `{ numero }` | FinRonda, con esa respuesta sin salir y aún sin mostrar (si no → `DatosInvalidos`) | R-BAN-03, D-38 |
 | `RevelarRestantes` | — | FinRonda, con al menos una por mostrar (si no falta ninguna → `EstadoInvalido`) | R-BAN-03, D-38 |
 | `SiguienteRonda` | — | Preparando ya empezada, o FinRonda ya repartida y con todas las restantes mostradas (con alguna por mostrar → `EstadoInvalido`) | R-GEN-01, D-38 |
@@ -158,7 +159,8 @@ Ver `src/Domain/Vistas.cs`. Lo esencial:
 - `VistaStaff.comandosPermitidos` dice qué botones mostrar. La pantalla no decide reglas. El servidor lo calcula preguntándole al motor si aceptaría cada comando, así que nunca contradice a `Decidir`.
 - `VistaStaff.beneficiario` (`"A" | "B" | null`): en `FinRonda`, el equipo al que el servidor repartió el banco; null en las demás fases. La pantalla lo usa para mostrarlo y para ofrecer `ConfirmarReparto` al otro equipo (R-BAN-02).
 - `VistaStaff.restantesPorMostrar` (`number[]`): en `FinRonda`, los números de las respuestas que faltaron y el tablero aún no muestra; vacío en las demás fases o si no faltó ninguna. Con la lista vacía, `SiguienteRonda` está permitido (D-38).
-- `VistaTablero.audio` y `VistaStaff.audio` (`{ volumen, silenciado, musica, efectos } | null`): el sonido del tablero que fijó el staff con `AjustarAudio` (D-41). En el tablero es null si nunca se tocó (usa sus preferencias locales); en el staff siempre trae valores (de arranque: 70, false, true, true). Vive solo en memoria del servidor.
+- `VistaTablero.audio` y `VistaStaff.audio` (`{ volumen, silenciado, musica, efectos, volumenMusica } | null`; `volumen` es el de los efectos y `volumenMusica` el de la música, D-51): el sonido del tablero que fijó el staff con `AjustarAudio` (D-41). En el tablero es null si nunca se tocó (usa sus preferencias locales); en el staff siempre trae valores (de arranque: 70, false, true, true, 100). Vive solo en memoria del servidor. Un servidor o una vista sin `volumenMusica` (anterior a D-51) cuenta como 100: la música suena a su volumen base.
+- `VistaStaff.tablero` (`{ conectado, sonidoActivo }`, D-51): si hay un tablero conectado a la partida y si ya activó el sonido en su PC. Lo informa el tablero con `InformarSonido`; el servidor lo guarda en memoria junto a las conexiones y lo pone solo en la vista del staff (el tablero y el presentador no lo ven). Con varios tableros abiertos, `conectado` es "hay alguno" y `sonidoActivo` "alguno lo activó". Solo informa: no lo usa `VigilanteDeConexiones` ni pausa la partida.
 - `VistaStaff.preguntasLibres` (`{ id, categoria, texto }[]`) trae las preguntas que se pueden elegir en `PreguntasAgotadas` (R-PRG-03); vacío en las demás fases. Si viene vacío en esa fase, se sigue con la hoja impresa.
 - `VistaComun.ronda` es null antes de EMPEZAR y trae `numero: 0` en la pantalla "Reglas" (D-28).
 - `VistaComun.reloj`: corriendo trae `venceEpochMs`; en pausa, `restanteMs` (null en la pausa recuperada); con un aviso de tiempo pendiente, `restanteMs: 0` (el tablero muestra 0:00).

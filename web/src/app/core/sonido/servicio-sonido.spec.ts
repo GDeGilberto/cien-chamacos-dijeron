@@ -38,6 +38,60 @@ describe('ServicioSonido: lo que fija el staff (D-41)', () => {
   });
 });
 
+describe('ServicioSonido: volumen de la música y suspensión del audio (D-51)', () => {
+  it('el volumen de la música es independiente del de los efectos y el staff lo fija; sin el campo (servidor viejo) queda en 100', () => {
+    const s = TestBed.inject(ServicioSonido);
+    s.alVer(vista({ volumen: 30, silenciado: false, musica: true, efectos: true, volumenMusica: 45 }));
+    expect(s.volumen()).toBeCloseTo(0.3);
+    expect(s.volumenMusica()).toBeCloseTo(0.45);
+
+    s.ajustarVolumenMusica(0.8); // a mano en el tablero: los efectos no se mueven
+    expect(s.volumenMusica()).toBeCloseTo(0.8);
+    expect(s.volumen()).toBeCloseTo(0.3);
+    s.alVer(vista({ volumen: 30, silenciado: false, musica: true, efectos: true, volumenMusica: 45 })); // misma orden: no se repite
+    expect(s.volumenMusica()).toBeCloseTo(0.8);
+
+    s.alVer(vista({ volumen: 30, silenciado: false, musica: true, efectos: true })); // servidor viejo
+    expect(s.volumenMusica()).toBe(1);
+  });
+
+  it('las preferencias guardadas antes de D-51 no traen volumen de música: queda en su base', () => {
+    localStorage.setItem('ccd.sonido', JSON.stringify({ volumen: 0.4, silenciado: false, musica: true, efectos: true }));
+    try {
+      const s = TestBed.inject(ServicioSonido);
+      expect(s.volumen()).toBeCloseTo(0.4);
+      expect(s.volumenMusica()).toBe(1);
+    } finally {
+      localStorage.removeItem('ccd.sonido');
+    }
+  });
+
+  it('si el navegador suspende el audio deja de estar listo y al reanudarse vuelve; al volver a la pestaña se revisa', () => {
+    const s = TestBed.inject(ServicioSonido);
+    const motor = (s as unknown as { motor: Sintetizador & { yaActivado?: boolean } }).motor;
+    (s as unknown as { yaActivado: boolean }).yaActivado = true;
+    s.listo.set(true);
+
+    motor.alCambiarEstado!(false);
+    expect(s.listo()).toBe(false);
+    motor.alCambiarEstado!(true);
+    expect(s.listo()).toBe(true);
+
+    vi.spyOn(motor, 'corriendo').mockReturnValue(false);
+    const reanudar = vi.spyOn(motor, 'reanudar').mockReturnValue(undefined);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(s.listo()).toBe(false);
+    expect(reanudar).toHaveBeenCalled();
+  });
+
+  it('antes de activar por primera vez los cambios de estado del audio no lo dan por listo', () => {
+    const s = TestBed.inject(ServicioSonido);
+    const motor = (s as unknown as { motor: Sintetizador }).motor;
+    motor.alCambiarEstado!(true);
+    expect(s.listo()).toBe(false);
+  });
+});
+
 describe('ServicioSonido.emocion', () => {
   function listo() {
     const s = TestBed.inject(ServicioSonido);

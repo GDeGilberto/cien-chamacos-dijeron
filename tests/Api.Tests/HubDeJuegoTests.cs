@@ -98,6 +98,43 @@ public sealed class HubDeJuegoTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task D_51_el_staff_ve_el_tablero_conectado_su_sonido_y_cuando_se_va()
+    {
+        await using var staff = await _fabrica.ConectarAsync(_cookieStaff);
+        var inicial = await staff.UnirseAsync(_partidaId, Rol.Staff);
+        Assert.False(Tablero(inicial).GetProperty("conectado").GetBoolean());
+
+        var tablero = await _fabrica.ConectarAsync();
+        await tablero.UnirseAsync(_partidaId, Rol.Tablero);
+        var conectado = await staff.EsperarVistaAsync(v => Tablero(v).GetProperty("conectado").GetBoolean());
+        Assert.False(Tablero(conectado).GetProperty("sonidoActivo").GetBoolean());
+
+        await tablero.Conexion.InvokeCoreAsync("InformarSonido", typeof(object), [true]);
+        await staff.EsperarVistaAsync(v => Tablero(v).GetProperty("sonidoActivo").GetBoolean());
+
+        await tablero.DisposeAsync();
+        var fuera = await staff.EsperarVistaAsync(v => !Tablero(v).GetProperty("conectado").GetBoolean());
+        Assert.False(Tablero(fuera).GetProperty("sonidoActivo").GetBoolean());
+    }
+
+    [Fact]
+    public async Task D_51_solo_el_tablero_informa_su_sonido_y_el_tablero_no_ve_el_indicador()
+    {
+        await using var staff = await _fabrica.ConectarAsync(_cookieStaff);
+        await staff.UnirseAsync(_partidaId, Rol.Staff);
+        await Assert.ThrowsAsync<HubException>(() => staff.Conexion.InvokeCoreAsync("InformarSonido", typeof(object), [true]));
+
+        await using var sinUnirse = await _fabrica.ConectarAsync();
+        await Assert.ThrowsAsync<HubException>(() => sinUnirse.Conexion.InvokeCoreAsync("InformarSonido", typeof(object), [true]));
+
+        await using var tablero = await _fabrica.ConectarAsync();
+        var vista = await tablero.UnirseAsync(_partidaId, Rol.Tablero);
+        Assert.False(vista.GetProperty("payload").TryGetProperty("tablero", out _));
+    }
+
+    private static JsonElement Tablero(JsonElement sobre) => sobre.GetProperty("payload").GetProperty("tablero");
+
+    [Fact]
     public async Task ADR_0009_el_tablero_solo_recibe_vistas_de_tablero_sin_respuestas_sin_revelar()
     {
         await using var tablero = await _fabrica.ConectarAsync();

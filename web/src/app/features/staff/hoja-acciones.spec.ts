@@ -60,7 +60,7 @@ describe('Hoja de más acciones (P-STF-20/21)', () => {
         f.detectChanges();
         expect(silencio.getAttribute('aria-checked')).toBe('true');
       });
-      expect(sim.estadoActual!.audio).toEqual({ volumen: 70, silenciado: true, musica: true, efectos: true });
+      expect(sim.estadoActual!.audio).toEqual({ volumen: 70, silenciado: true, musica: true, efectos: true, volumenMusica: 100 });
     } finally {
       sim.cerrar();
     }
@@ -71,16 +71,18 @@ describe('Hoja de más acciones (P-STF-20/21)', () => {
     try {
       const interruptor = (texto: string) => [...hoja()!.querySelectorAll('[role="switch"]')].find((b) => b.textContent?.includes(texto)) as HTMLButtonElement;
       const volumen = () => hoja()!.querySelector<HTMLInputElement>('#sonido-volumen')!;
+      const volumenMusica = () => hoja()!.querySelector<HTMLInputElement>('#sonido-volumen-musica')!;
       expect(interruptor(t.sonidoMusica).disabled).toBe(false);
       expect(interruptor(t.sonidoEfectos).disabled).toBe(false);
       expect(volumen().disabled).toBe(false);
+      expect(volumenMusica().disabled).toBe(false);
 
       interruptor(t.sonidoEfectos).click(); // los efectos se apagan solos, la música sigue
       await vi.waitFor(() => {
         f.detectChanges();
         expect(interruptor(t.sonidoEfectos).getAttribute('aria-checked')).toBe('false');
       });
-      expect(sim.estadoActual!.audio).toEqual({ volumen: 70, silenciado: false, musica: true, efectos: false });
+      expect(sim.estadoActual!.audio).toEqual({ volumen: 70, silenciado: false, musica: true, efectos: false, volumenMusica: 100 });
 
       interruptor(t.sonidoSilencio).click();
       await vi.waitFor(() => {
@@ -89,9 +91,50 @@ describe('Hoja de más acciones (P-STF-20/21)', () => {
       });
       expect(interruptor(t.sonidoEfectos).disabled).toBe(true);
       expect(volumen().disabled).toBe(true);
+      expect(volumenMusica().disabled).toBe(true);
       // Lo que estaba prendido o apagado se conserva para cuando se quite el silencio.
       expect(interruptor(t.sonidoMusica).getAttribute('aria-checked')).toBe('true');
       expect(interruptor(t.sonidoEfectos).getAttribute('aria-checked')).toBe('false');
+    } finally {
+      sim.cerrar();
+    }
+  });
+
+  it('D-51: la música y los efectos tienen barras separadas y cada una manda solo su volumen', async () => {
+    const { f, sim, hoja } = await abrirHoja(ESCENAS['ronda']);
+    try {
+      expect(hoja()!.textContent).toContain(t.sonidoVolumenMusica);
+      expect(hoja()!.textContent).toContain(t.sonidoVolumenEfectos);
+      const mover = (id: string, valor: string) => {
+        const barra = hoja()!.querySelector<HTMLInputElement>(id)!;
+        barra.value = valor;
+        barra.dispatchEvent(new Event('change'));
+      };
+      mover('#sonido-volumen-musica', '30');
+      await vi.waitFor(() => expect(sim.estadoActual!.audio).toEqual({ volumen: 70, silenciado: false, musica: true, efectos: true, volumenMusica: 30 }));
+      f.detectChanges();
+      mover('#sonido-volumen', '55');
+      await vi.waitFor(() => expect(sim.estadoActual!.audio).toEqual({ volumen: 55, silenciado: false, musica: true, efectos: true, volumenMusica: 30 }));
+    } finally {
+      sim.cerrar();
+    }
+  });
+
+  it('D-51: el estado del tablero sale verde si está conectado con sonido y rojo si no', async () => {
+    const { f, sim, hoja } = await abrirHoja(ESCENAS['ronda']);
+    try {
+      const estado = (cual: string) => hoja()!.querySelector<HTMLElement>(`[data-estado="${cual}"]`)!;
+      expect(estado('tablero').textContent).toContain(t.tableroConectado);
+      expect(estado('tablero').classList).toContain('ok');
+      expect(estado('sonido').textContent).toContain(t.sonidoSinActivar);
+      expect(estado('sonido').classList).toContain('mal');
+
+      sim.informarSonido(true);
+      await vi.waitFor(() => {
+        f.detectChanges();
+        expect(estado('sonido').textContent).toContain(t.sonidoActivo);
+      });
+      expect(estado('sonido').classList).toContain('ok');
     } finally {
       sim.cerrar();
     }
