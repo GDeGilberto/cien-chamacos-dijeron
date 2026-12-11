@@ -26,7 +26,7 @@ public sealed record PreguntaLibreVista(string Id, string Categoria, string Text
 public sealed record IntentoVista(Equipo Equipo, string Jugador, bool NoEsta, int? Numero, string? Texto, int? Puntos);
 
 /// <summary>Lo común a las tres pantallas.
-/// <para><see cref="Ciclo"/>: ciclo del cara a cara (1..3), null fuera de él. <see cref="PreguntaDesempate"/>: 1 o 2
+/// <para><see cref="Ciclo"/>: ciclo del cara a cara (1..3, solo sube en el desempate; la muerte súbita no entra en esta cuenta y su ciclo va en <see cref="MuerteSubita"/>), null fuera de él. <see cref="PreguntaDesempate"/>: 1 o 2
 /// en el desempate, null fuera de él. <see cref="AhoraEpochMs"/>: hora del servidor al proyectar, para corregir el
 /// desfase del reloj del cliente. <see cref="Intentos"/>: lo ya dicho en el cara a cara actual.
 /// <see cref="MuerteSubita"/>: null salvo durante la muerte súbita de la ronda (R-CAC-13).

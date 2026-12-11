@@ -1,5 +1,4 @@
 import { TestBed } from '@angular/core/testing';
-import { Mascota } from '../mascota';
 import { Avatar } from './avatar';
 import { AVATAR_ESTADOS, AVATAR_IDS, AvatarEstado, AvatarId, COLOR_CUERPO_DEFECTO } from './avatar-datos';
 
@@ -90,20 +89,5 @@ describe('Avatar', () => {
     const bloque = css.slice(css.indexOf('prefers-reduced-motion'));
     expect(bloque).toContain('animation: none');
     expect(bloque).toContain('transition: none');
-  });
-});
-
-describe('Mascota (usa el avatar nuevo)', () => {
-  it('dibuja app-avatar «chamaco» en oro y mapea gesto -> estado', () => {
-    for (const gesto of ['feliz', 'ay', 'ladron', 'celebra'] as const) {
-      const f = TestBed.createComponent(Mascota);
-      f.componentRef.setInput('gesto', gesto);
-      f.componentRef.setInput('tamano', 150);
-      f.detectChanges();
-      const av = (f.nativeElement as HTMLElement).querySelector('app-avatar')!;
-      expect(av.classList.contains(`e-${gesto}`)).toBe(true);
-      expect(av.querySelector('svg')!.getAttribute('width')).toBe('150');
-      expect(av.querySelector('.adorno')).not.toBeNull();
-    }
   });
 });

@@ -73,7 +73,7 @@ Términos del juego y técnicos. Las reglas están en [03-reglas-del-juego.md](0
 | **Pausa del sistema** | Automática (se cayó el staff) o de recuperación. Solo la quita el staff |
 | **Pausa recuperada** | Estado tras un reinicio del servidor: la partida se reconstruye desde el log y ningún reloj se dispara solo (R-PAU-05) |
 | **Preguntas agotadas** | Estado cuando falta una pregunta y no queda reserva: pausa y el staff elige una a mano (R-PRG-03) |
-| **Reserva** | Preguntas apartadas al EMPEZAR: rondas + 2 de reemplazo + 1 de desempate (+5 de dinero) |
+| **Reserva** | Preguntas apartadas al EMPEZAR: rondas + 2 de reemplazo + 2 de desempate (8 con 4 rondas; +5 de dinero) |
 | **Revisada** | Marca de una pregunta apta para jugarse (R-PRG-02) |
 | **Vista por rol** | Lo que recibe cada rol, con su propio `seq` ([ADR 0009](adr/0009-vistas-por-rol.md)) |
 | **`seq`** | Número de secuencia de la vista de un rol. Si hay un hueco, el cliente pide el estado completo |

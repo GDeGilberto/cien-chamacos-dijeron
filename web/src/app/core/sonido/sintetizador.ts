@@ -3,12 +3,8 @@ import { esCueEmocion, planEmocion, Soplo, Voz } from './emocion';
 
 type Onda = OscillatorType;
 
-/** Notas en Hz (afinación estándar): suficientes para los efectos y la melodía propia. */
+/** Notas en Hz (afinación estándar): los que usan los efectos. */
 const N = {
-  C3: 130.81,
-  G3: 196,
-  A3: 220,
-  F3: 174.61,
   C4: 261.63,
   D4: 293.66,
   E4: 329.63,
@@ -17,7 +13,6 @@ const N = {
   A4: 440,
   B4: 493.88,
   C5: 523.25,
-  D5: 587.33,
   E5: 659.25,
   G5: 783.99,
   A5: 880,
@@ -27,20 +22,15 @@ const N = {
 
 /**
  * Todo el audio del juego se genera aquí con Web Audio: no hay archivos, ni licencias, ni peso extra (ADR 0017:
- * nada del programa original). Los efectos y la música salen de osciladores.
+ * nada del programa original). Los efectos salen de osciladores y ruido filtrado. La música de la partida es una canción real (`core/musica-tablero.ts`).
  */
 export class Sintetizador {
   private ctx: AudioContext | null = null;
   private efectos!: GainNode;
-  private musica!: GainNode;
-  private temporizadorMusica: ReturnType<typeof setInterval> | null = null;
-  private proximoCompas = 0;
-  private compas = 0;
   private volumen = 0.7;
   private silenciado = false;
-  /** Efectos (aciertos, X, aplausos) aparte de la música: se pueden apagar solos. */
+  /** Efectos (aciertos, X, aplausos): se pueden apagar solos. */
   private efectosActivos = true;
-  private musicaBaja = false;
 
   /** Debe llamarse dentro de un gesto del usuario (política de autoplay). Devuelve si quedó listo. */
   async activar(): Promise<boolean> {
@@ -48,9 +38,7 @@ export class Sintetizador {
     if (!this.ctx) {
       this.ctx = new AudioContext();
       this.efectos = this.ctx.createGain();
-      this.musica = this.ctx.createGain();
       this.efectos.connect(this.ctx.destination);
-      this.musica.connect(this.ctx.destination);
       this.aplicarVolumen();
     }
     if (this.ctx.state === 'suspended') await this.ctx.resume();
@@ -69,8 +57,6 @@ export class Sintetizador {
     const base = this.silenciado ? 0 : this.volumen;
     const t = this.ctx.currentTime;
     this.efectos.gain.setTargetAtTime(this.efectosActivos ? base : 0, t, 0.02);
-    // La música siempre queda por debajo de los efectos.
-    this.musica.gain.setTargetAtTime(base * (this.musicaBaja ? 0.12 : 0.3), t, 0.15);
   }
 
   private tono(
@@ -251,10 +237,6 @@ export class Sintetizador {
     src.stop(inicio + dur + 0.05);
   }
 
-  private bombo(destino: GainNode, t: number) {
-    this.tono(destino, 150, t, 0.18, 'sine', 0.9, 45);
-  }
-
   /** Aplausos: muchas palmadas de ruido en ráfaga de unos 2 s. */
   private aplausos(t: number) {
     for (let i = 0; i < 34; i++) {
@@ -270,66 +252,7 @@ export class Sintetizador {
     }
   }
 
-  /** Música de fondo estilo concurso de TV: bombo, palmada, platillo, bajo corrido y metales cortos (C – F – G – C). */
-  iniciarMusica() {
-    if (!this.ctx || this.temporizadorMusica) return;
-    this.proximoCompas = this.ctx.currentTime + 0.1;
-    this.compas = 0;
-    const programar = () => {
-      const c = this.ctx!;
-      while (this.proximoCompas < c.currentTime + 0.6) {
-        this.compasMusical(this.proximoCompas, this.compas % 4);
-        this.proximoCompas += 2; // 120 bpm: 4 tiempos en 2 s; 16 pasos de 0,125 s
-        this.compas++;
-      }
-    };
-    programar();
-    this.temporizadorMusica = setInterval(programar, 200);
-  }
-
-  detenerMusica() {
-    if (this.temporizadorMusica) clearInterval(this.temporizadorMusica);
-    this.temporizadorMusica = null;
-  }
-
-  /** Durante las rondas la música baja para no tapar al presentador. */
-  bajarMusica(baja: boolean) {
-    this.musicaBaja = baja;
-    this.aplicarVolumen();
-  }
-
-  private compasMusical(t: number, i: number) {
-    const m = this.musica;
-    const paso = 0.125;
-    const raiz = [N.C3, N.F3, N.G3, N.C3][i];
-    const acorde = [
-      [N.C5, N.E5, N.G5],
-      [N.C5, N.F4 * 2, N.A5],
-      [N.D5, N.G4 * 2, N.B4 * 2],
-      [N.C5, N.E5, N.G5],
-    ][i];
-    for (let k = 0; k < 16; k++) {
-      const tk = t + k * paso;
-      if (k % 4 === 0) this.bombo(m, tk);
-      if (k === 4 || k === 12) this.soplo(m, tk, 0.12, 0.35, 'bandpass', 1800); // palmada
-      if (k % 4 === 2) this.soplo(m, tk, 0.05, 0.18, 'highpass', 7000); // platillo cerrado
-      // Bajo corrido en corcheas: raíz, raíz, octava, raíz.
-      if (k % 2 === 0)
-        this.tono(m, [raiz, raiz, raiz * 2, raiz][(k / 2) % 4], tk, 0.11, 'sawtooth', 0.28);
-    }
-    // Metales cortos sincopados (pasos 3, 6, 10, 14).
-    [3, 6, 10, 14].forEach((k) =>
-      acorde.forEach((f) => this.tono(m, f, t + k * paso, 0.1, 'square', 0.1)),
-    );
-    // Remate al final de la vuelta.
-    if (i === 3)
-      [N.C5, N.E5, N.G5, N.C6].forEach((f, k) =>
-        this.tono(m, f, t + 1.5 + k * paso, 0.12, 'triangle', 0.25),
-      );
-  }
-
   cerrar() {
-    this.detenerMusica();
     void this.ctx?.close();
     this.ctx = null;
   }

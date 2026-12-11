@@ -9,7 +9,7 @@ import { Reloj } from '../../../shared/ui/reloj';
 import { RejillaRespuestas } from './rejilla-respuestas';
 
 /**
- * P-TAB-17 Robo: el rival tiene una sola respuesta en 10 s. Conserva el dramatismo (¡ROBO!, mascota, reloj rojo)
+ * P-TAB-17 Robo: el rival tiene una sola respuesta en 10 s. Conserva el dramatismo (¡ROBO!, reloj rojo)
  * pero deja ver el tablero: las respuestas reveladas se quedan con su texto y las demás siguen ocultas.
  */
 @Component({

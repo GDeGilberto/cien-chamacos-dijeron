@@ -77,8 +77,6 @@ export class ServicioSonido {
         } catch {
           /* sin almacenamiento: se queda en memoria */
         }
-        // La música de fondo ahora es la canción de la partida (MusicaTablero); el sintetizador ya no la toca.
-        this.motor.detenerMusica();
       });
     });
   }
@@ -130,12 +128,6 @@ export class ServicioSonido {
     const cues: Cue[] = detectarCues(this.vistaPrevia, vista);
     this.vistaPrevia = vista;
     cues.forEach((c) => this.sonar(c));
-    // La música sube en espera/presentación/final y baja mientras se juega una ronda.
-    const enRonda =
-      !!vista &&
-      ['CaraACara', 'Desempate', 'Control', 'Robo', 'FinRonda'].includes(vista.comun.fase) &&
-      (vista.comun.ronda?.numero ?? 0) > 0;
-    this.motor.bajarMusica(enRonda);
     const c = vista?.comun;
     // El reloj solo cuenta si corre: en pausa o modo manual no hay tic-tac.
     this.vence = c && c.reloj && !c.pausa && !c.modoManual ? c.reloj.venceEpochMs : null;

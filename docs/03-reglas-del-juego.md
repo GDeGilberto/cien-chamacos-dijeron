@@ -71,7 +71,7 @@ Las ❓ del plan quedaron cerradas por D18 (preguntas 8 a 15) y R-CAC-01/02 camb
 |---|---|---|
 | R-PRE-01 | La configuración se hace en el admin. En Navidad no hay admin web: entra por archivo (ver [Dudas](#dudas-abiertas), D-01) | Parcial |
 | R-PRE-02 | PIN por rol de 4 dígitos; 5 fallos queman el QR | Parcial (ver [08-seguridad.md](08-seguridad.md)) |
-| R-PRE-03 | EMPEZAR exige staff conectado y preguntas suficientes: rondas + 2 de reemplazo + 1 de desempate (+5 si hay ronda de dinero). *Resuelta por D18, pregunta 15* | Sí |
+| R-PRE-03 | EMPEZAR exige staff conectado y preguntas suficientes: rondas + 2 de reemplazo + 2 de desempate (8 con las 4 rondas por defecto; ver «Por qué son 8» en R-PRE-03) (+5 si hay ronda de dinero). *Resuelta por D18, pregunta 15; corregida por D-14 y D-20* | Sí |
 
 ### Preguntas (R-PRG)
 
@@ -158,7 +158,7 @@ Las ❓ del plan quedaron cerradas por D18 (preguntas 8 a 15) y R-CAC-01/02 camb
 | ID | Regla | Navidad |
 |---|---|---|
 | R-PAU-01 | Pausa operativa (la pone el dueño) y pausa del sistema (automática o de recuperación, la quita el staff) | Sí |
-| R-PAU-02 | Al reanudar: un turno vuelve a esperar "Ya repetí" (en modo manual sigue respondiendo); el robo sigue con lo que quedaba, con mínimo 5 s. *Resuelta por D18, pregunta 11* | Sí |
+| R-PAU-02 | Al reanudar: un turno vuelve a esperar "Ya repetí" (en modo manual sigue respondiendo); el robo sigue con lo que quedaba, con mínimo 5 s; en el cara a cara el R5 arranca de nuevo con 5 s completos (D-03). *Resuelta por D18, pregunta 11* | Sí |
 | R-PAU-03 | En pausa no hay botones de juego ni Deshacer | Sí |
 | R-PAU-04 | Pausa automática si se caen todos los que conducen. En Navidad basta con que se caiga el staff (no hay traspaso) | Sí |
 | R-PAU-05 | Pausa recuperada tras un reinicio; ningún reloj se dispara solo | Sí |
@@ -262,11 +262,25 @@ Cada viñeta "Entonces" es una aserción. Lo que no se menciona no cambia.
 
 - **Dado** staff conectado y solo 6 preguntas revisadas
 - **Cuando** el staff manda `EmpezarPartida`
-- **Entonces** rechazo `PreguntasInsuficientes` (hacen falta 4 + 2 + 1 = 7); la partida sigue en `Emparejando`.
+- **Entonces** rechazo `PreguntasInsuficientes` (hacen falta 4 + 2 + 2 = 8); la partida sigue en `Emparejando`.
+
+- **Dado** staff conectado y 7 preguntas revisadas
+- **Cuando** el staff manda `EmpezarPartida`
+- **Entonces** rechazo `PreguntasInsuficientes` ("Hacen falta 8 preguntas y hay 7"): con 7 todavía falta una de desempate.
 
 - **Dado** staff conectado y 9 preguntas revisadas (P1–P9)
 - **Cuando** el staff manda `EmpezarPartida`
-- **Entonces** se reservan 7: 4 de ronda, 2 de reemplazo y 1 de desempate; P8 y P9 quedan libres; estado `Reglas`; ronda 0; marcador 0 – 0.
+- **Entonces** se reservan 8: P1–P4 de ronda, P5–P6 de reemplazo y P7–P8 de desempate; solo P9 queda libre; estado `Reglas`; ronda 0; marcador 0 – 0.
+
+**Por qué son 8** (`MotorPartida.Empezar`: `rondas + PreguntasDeReemplazo + PreguntasDeDesempate`). Todas se apartan al EMPEZAR para que, una vez en marcha, el juego nunca se quede sin pregunta ni repita una ya usada:
+
+| Cuántas | Para qué | De dónde sale la regla |
+|---|---|---|
+| 4 | Una por ronda: son tantas como multiplicadores de la partida (por defecto 1, 1, 2 y 3) | R-GEN-01 |
+| 2 | Reemplazos: solo entran si la partida configura `ciclosMuerteSubita` y nadie acierta en la muerte súbita (R-CAC-14). Por defecto no se gastan, pero se reservan igual por si se activa | R-CAC-14, D-46, D-47 |
+| 2 | Desempate: la primera decide el empate; si fallan los dos tres veces seguidas (tope de 3 ciclos) entra la segunda, y si también llega al tope se sortea con moneda. Por eso son como máximo 2 | R-DES-03, D-14, D-20 |
+
+Si la partida tiene otro número de rondas, la cuenta es rondas + 2 + 2. La ronda de dinero (R-DIN) suma sus propias preguntas aparte.
 
 ### R-PRG-01 · 3 a 8 respuestas
 
@@ -280,7 +294,7 @@ Cada viñeta "Entonces" es una aserción. Lo que no se menciona no cambia.
 - **Cuando** el staff manda `EmpezarPartida`
 - **Entonces** rechazo `PreguntasInsuficientes`: P8 no cuenta.
 
-- **Dado** P1 jugada en la ronda 1 y la ronda 2 en tope de ciclos (R-CAC-09)
+- **Dado** P1 jugada en la ronda 1 y la ronda 2 con `ciclosMuerteSubita` configurado y cumplido sin acierto (R-CAC-14)
 - **Cuando** se pide pregunta de reemplazo
 - **Entonces** sale P5, nunca P1 ni otra ya usada en la partida.
 
@@ -288,11 +302,11 @@ Cada viñeta "Entonces" es una aserción. Lo que no se menciona no cambia.
 
 - **Dado** ronda 3 con `ciclosMuerteSubita` configurado (R-CAC-14), P5 y P6 ya usadas como reemplazo, y P3 en muerte súbita
 - **Cuando** se cumplen los ciclos sin acierto
-- **Entonces** estado `PreguntasAgotadas` (pausa, sin relojes); el staff ve las revisadas no usadas en la partida (P8, P9).
+- **Entonces** estado `PreguntasAgotadas` (pausa, sin relojes); el staff ve las revisadas no usadas en la partida (solo P9: P7 y P8 siguen reservadas para el desempate).
 
 - **Dado** `PreguntasAgotadas`
-- **Cuando** el staff manda `ElegirPregunta(P8)`
-- **Entonces** cara a cara con P8, ciclo 1, `BotonesAbiertos`; P8 queda usada en esta partida.
+- **Cuando** el staff manda `ElegirPregunta(P9)`
+- **Entonces** cara a cara con P9, ciclo 1, `BotonesAbiertos`; P9 queda usada en esta partida.
 
 - **Dado** la partida terminó (o se abandonó) con P1–P8 usadas
 - **Cuando** se crea otra partida con orden aleatorio (D-43)
@@ -556,7 +570,7 @@ En la ronda ya no hay ciclos ni tope: ver R-CAC-13. La pregunta de reemplazo sol
 
 - **Dado** ronda 4 repartida, marcador 200 – 200
 - **Cuando** el staff manda `SiguienteRonda`
-- **Entonces** estado `Desempate` con P7 (la reservada), ciclo 1, `BotonesAbiertos`.
+- **Entonces** estado `Desempate` con P7 (la primera de las 2 reservadas), ciclo 1, `BotonesAbiertos`.
 
 ### R-DES-02 · Solo decide el ganador
 
@@ -569,7 +583,7 @@ En la ronda ya no hay ciclos ni tope: ver R-CAC-13. La pregunta de reemplazo sol
 ### R-DES-03 · Segunda pregunta y sorteo
 
 - **Dado** `Desempate` con P7 y fallan los dos en el ciclo 3
-- **Entonces** segunda pregunta de desempate, ciclo 1 (de dónde sale: ver D-14).
+- **Entonces** segunda pregunta de desempate (P8, la otra reservada al EMPEZAR; ver D-14), ciclo 1.
 
 - **Dado** la segunda pregunta también llega al tope
 - **Entonces** estado `Sorteo`.
@@ -953,7 +967,7 @@ Ambigüedades que el documento no resolvía. Se eligió lo más simple; Gilberto
 | D-46 | Muerte súbita (8 dic 2026, reemplaza a R-CAC-08 y R-CAC-09 **en la ronda**). Si el primero falla y el rival también, no se rota la pareja ni se cambia la pregunta: entra `MuerteSubita` con la misma pregunta. Los dos jugadores del duelo alternan una respuesta cada uno (R5 y "Dar más tiempo" como siempre); la alternancia sigue sin pausa: primero, rival, primero, rival… (tras los dos fallos del duelo vuelve a hablar quien ganó el botón). El primero en acertar gana el control y su respuesta suma al banco; fallar no es X ni se descarta. No hay "Repetida" (no hay nada revelado). El desempate no cambia. Consecuencias: por defecto la ronda no gasta reemplazos, y desaparecen el paso `EligeControl` y el evento `EleccionDeControlPedida`; los 2 reemplazos se siguen reservando al EMPEZAR por si se activa D-47 |
 | D-47 | Cambio de pregunta opcional en la muerte súbita (8 dic 2026). `ConfigPartida.CiclosMuerteSubita` (`ciclosMuerteSubita` en `POST /api/partidas`, entero 1 a 10, vacío = nunca; **por defecto vacío**). Con N, tras N ciclos de muerte súbita sin acierto la pareja rota y entra el siguiente reemplazo con botones nuevos (ciclo 1); si no quedan, `PreguntasAgotadas`. Falta el control en la pantalla de configurar partida (pendiente de diseño en Figma) |
 | D-48 | Avatar y color por equipo (9 dic 2026). Cada equipo elige, al crear la partida, uno de 8 avatares (`chamaco`, `bolita`, `nube`, `estrella`, `gota`, `panal`, `pastilla`, `arbolito`) y uno de 12 colores (`oro`, `naranja`, `coral`, `rojo`, `rosa`, `violeta`, `azul`, `celeste`, `cian`, `menta`, `lima`, `crema`). `EquipoConfig.Avatar/Color` (`avatar` y `color` en cada equipo de `POST /api/partidas`; ids en minúscula) y `EquipoVista.Avatar/Color` en las tres vistas. **Los equipos no repiten avatar ni color**: el servidor responde 400 si coinciden o si un id no existe; lo que no se elige se completa con el de por defecto (A: chamaco/oro, B: bolita/naranja) o, si el rival ya lo tomó, con el primero libre. Las partidas guardadas antes no traen el campo y usan los de por defecto. El avatar no habla: expresa 9 estados (espera, feliz, celebra, ay, triste, pensando, ladrón, sorpresa, pausa) y hace sonidos de emoción sintetizados. Diseño aprobado en Figma (hoja «Avatares — 8 para elegir», v0.17); guía de creación en el vault, `06 IA/Creado por IA/Cien Chamacos Dijeron - avatares, guia de creacion.md` |
-| D-49 | Música de la partida (10 dic 2026). En el repo viaja **una sola** canción, la de por defecto (`deck-the-halls-dizzy-crow`, Deck the Halls de Dizzy Crow, CC BY 4.0, convertida a Opus en `web/public/musica/deck-the-halls.opus`). Las otras 32 del catálogo (`src/Infrastructure/Musica/catalogo.json`, con autor, licencia y fuente) **se descargan a pedido del staff** desde su fuente original al volumen `/data/musica`, para que quien instale el juego solo baje la que le interese (`POST /api/musica/{id}/descargar`; ver [06-contratos.md](06-contratos.md) y [08-seguridad.md](08-seguridad.md)). `SolicitudPartida.Musica` (`musica` en `POST /api/partidas`, id de pista) se guarda en `ConfigPartida.Musica`; sin valor o en partidas guardadas antes cuenta como la de por defecto. El servidor responde 400 (`musica`) si el id no existe o si la pista no está descargada. La vista de los tres roles trae `comun.musica` (id ya resuelto, nunca null); si el archivo no está (404), el cliente cae a la de por defecto. Descargar o borrar música no afecta a una partida en curso. Música del programa original: prohibida (ADR 0017) |
+| D-49 | Música de la partida (10 dic 2026). En el repo viaja **una sola** canción, la de por defecto (`deck-the-halls-dizzy-crow`, Deck the Halls de Dizzy Crow, CC BY 4.0, convertida a Opus en `web/public/musica/deck-the-halls.opus`). Las otras 27 del catálogo (`src/Infrastructure/Musica/catalogo.json`, con autor, licencia y fuente) **se descargan a pedido del staff** desde su fuente original al volumen `/data/musica`, para que quien instale el juego solo baje la que le interese (`POST /api/musica/{id}/descargar`; ver [06-contratos.md](06-contratos.md) y [08-seguridad.md](08-seguridad.md)). `SolicitudPartida.Musica` (`musica` en `POST /api/partidas`, id de pista) se guarda en `ConfigPartida.Musica`; sin valor o en partidas guardadas antes cuenta como la de por defecto. El servidor responde 400 (`musica`) si el id no existe o si la pista no está descargada. La vista de los tres roles trae `comun.musica` (id ya resuelto, nunca null); si el archivo no está (404), el cliente cae a la de por defecto. Descargar o borrar música no afecta a una partida en curso. Música del programa original: prohibida (ADR 0017) |
 | D-50 | Pregunta visible al presionar y música en la pausa (10 dic 2026). Ajuste a D-45 y D-49 tras probar la partida: (1) en el cara a cara y el desempate el tablero **muestra la pregunta en cuanto alguien presiona el botón** (`PrimeroMarcado` enciende `PreguntaEnTablero`), porque ya la oyeron; sigue naciendo oculta al abrir cada pregunta y el ojo del staff todavía puede ocultarla o volver a mostrarla; (2) la **música de la partida sigue sonando durante la pausa** (antes se pausaba); solo la cortan el silencio, el interruptor de música, el volumen 0 o el fin de la partida |
 
 ## Dudas abiertas (historial)

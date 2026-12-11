@@ -63,7 +63,7 @@ public sealed class MusicaTests : IDisposable
     {
         var catalogo = CatalogoDeMusica.Cargar();
 
-        Assert.Equal(33, catalogo.Pistas.Count);
+        Assert.Equal(28, catalogo.Pistas.Count);
         Assert.Equal(catalogo.Pistas.Count, catalogo.Pistas.Select(p => p.Id).Distinct().Count());
         Assert.Single(catalogo.Pistas, p => p.PorDefecto);
         Assert.Equal("deck-the-halls-dizzy-crow", catalogo.PorDefecto.Id);
