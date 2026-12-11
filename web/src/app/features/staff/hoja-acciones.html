@@ -19,6 +19,14 @@
         @if (a.audio(); as au) {
           <li class="sonido" role="group" [attr.aria-label]="t.sonidoTitulo">
             <p class="c-rotulo">{{ t.sonidoTitulo }}</p>
+            @if (a.tablero(); as tab) {
+              <p class="estado c-nota" data-estado="tablero" [class.ok]="tab.conectado" [class.mal]="!tab.conectado">
+                <span class="punto" aria-hidden="true"></span>{{ tab.conectado ? t.tableroConectado : t.tableroSinConexion }}
+              </p>
+              <p class="estado c-nota" data-estado="sonido" [class.ok]="tab.conectado && tab.sonidoActivo" [class.mal]="!tab.conectado || !tab.sonidoActivo">
+                <span class="punto" aria-hidden="true"></span>{{ tab.conectado && tab.sonidoActivo ? t.sonidoActivo : t.sonidoSinActivar }}
+              </p>
+            }
             <button type="button" class="opcion c-cuerpo-grande" role="switch" [attr.aria-checked]="au.silenciado" [disabled]="a.bloqueado() || !!a.pendiente()" (click)="a.ajustarAudio({ silenciado: !au.silenciado })">
               {{ t.sonidoSilencio }} <span class="interruptor" [class.on]="au.silenciado" aria-hidden="true"></span>
             </button>
@@ -28,8 +36,12 @@
             <button type="button" class="opcion c-cuerpo-grande" role="switch" [attr.aria-checked]="au.efectos" [disabled]="au.silenciado || a.bloqueado() || !!a.pendiente()" (click)="a.ajustarAudio({ efectos: !au.efectos })">
               {{ t.sonidoEfectos }} <span class="interruptor" [class.on]="au.efectos" aria-hidden="true"></span>
             </button>
+            <label class="c-cuerpo volumen" [class.apagado]="au.silenciado" for="sonido-volumen-musica">
+              {{ t.sonidoVolumenMusica }} <span class="c-nota">{{ au.volumenMusica ?? 100 }}</span>
+              <input id="sonido-volumen-musica" type="range" min="0" max="100" step="5" [value]="au.volumenMusica ?? 100" [disabled]="au.silenciado || a.bloqueado() || !!a.pendiente()" (change)="cambiarVolumenMusica($event)" />
+            </label>
             <label class="c-cuerpo volumen" [class.apagado]="au.silenciado" for="sonido-volumen">
-              {{ t.sonidoVolumen }} <span class="c-nota">{{ au.volumen }}</span>
+              {{ t.sonidoVolumenEfectos }} <span class="c-nota">{{ au.volumen }}</span>
               <input id="sonido-volumen" type="range" min="0" max="100" step="5" [value]="au.volumen" [disabled]="au.silenciado || a.bloqueado() || !!a.pendiente()" (change)="cambiarVolumen($event)" />
             </label>
             <p class="c-nota ayuda">{{ t.sonidoAyuda }}</p>

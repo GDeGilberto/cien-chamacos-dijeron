@@ -166,13 +166,22 @@ export interface FalloVista {
  * En FinRonda, las casillas que faltaron llegan con `revelada: false`, `texto` y `puntos: 0` solo cuando el staff
  * las mostró (RevelarRestante); mientras tanto siguen sin texto (D-38).
  */
-/** Sonido del tablero que fijó el staff (D-41). Volumen de 0 a 100. No es parte de la partida: no hay eventos ni log. */
+/** Sonido del tablero que fijó el staff (D-41, D-51). Volúmenes de 0 a 100. No es parte de la partida: no hay eventos ni log. */
 export interface AudioVista {
+  /** Volumen de los efectos (aciertos, X, aplausos). */
   volumen: number;
   silenciado: boolean;
   musica: boolean;
   /** Efectos de sonido (aciertos, X, aplausos); el silencio general los apaga junto con la música. */
   efectos: boolean;
+  /** Volumen de la música de fondo, aparte del de los efectos (D-51). 100 = su volumen base. Un servidor viejo no lo manda: se toma 100. */
+  volumenMusica?: number;
+}
+
+/** Lo que el staff ve del proyector (D-51): si hay un tablero conectado y si ya activó el sonido (el navegador exige un clic). */
+export interface TableroVista {
+  conectado: boolean;
+  sonidoActivo: boolean;
 }
 
 export interface VistaTablero {
@@ -204,6 +213,8 @@ export interface VistaStaff {
   audio: AudioVista;
   /** Si el tablero muestra ahora la pregunta; en el cara a cara y el desempate lo cambia el ojo (D-45). */
   preguntaEnTablero: boolean;
+  /** Si el tablero está conectado y con el sonido activado (D-51); solo informa, no pausa nada. */
+  tablero: TableroVista;
 }
 
 export interface VistaPresentador {
@@ -268,7 +279,7 @@ export interface PayloadsComando {
   RevelarRestantes: Record<string, never>;
   AjustarMarcador: { equipo: Equipo; puntos: number; motivo: string };
   /** Sonido del tablero desde el celular del staff (D-41). No pasa por el motor ni se guarda en el log; no lleva turnoId. */
-  AjustarAudio: { volumen: number; silenciado: boolean; musica: boolean; efectos: boolean };
+  AjustarAudio: { volumen: number; silenciado: boolean; musica: boolean; efectos: boolean; volumenMusica: number };
   Pausar: Record<string, never>;
   Reanudar: Record<string, never>;
   Deshacer: Record<string, never>;

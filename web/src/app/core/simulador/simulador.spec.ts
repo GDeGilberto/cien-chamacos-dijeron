@@ -95,17 +95,18 @@ describe('SimuladorJuego', () => {
   it('el audio del staff llega a la vista del tablero sin gastar turno ni deshacer (D-41)', async () => {
     for (const [tipo, payload] of GUION_DEMO.slice(0, 6)) await mandar(tipo, payload ?? {});
     expect(tablero(sim).audio).toBeNull();
-    expect(staff(sim).audio).toEqual({ volumen: 70, silenciado: false, musica: true, efectos: true });
+    expect(staff(sim).audio).toEqual({ volumen: 70, silenciado: false, musica: true, efectos: true, volumenMusica: 100 });
     const antes = staff(sim);
 
-    const r = await mandar('AjustarAudio', { volumen: 25, silenciado: true, musica: false, efectos: false });
+    const r = await mandar('AjustarAudio', { volumen: 25, silenciado: true, musica: false, efectos: false, volumenMusica: 40 });
 
     expect(r.aceptado).toBe(true);
-    expect(tablero(sim).audio).toEqual({ volumen: 25, silenciado: true, musica: false, efectos: false });
-    expect(staff(sim).audio).toEqual({ volumen: 25, silenciado: true, musica: false, efectos: false });
+    expect(tablero(sim).audio).toEqual({ volumen: 25, silenciado: true, musica: false, efectos: false, volumenMusica: 40 });
+    expect(staff(sim).audio).toEqual({ volumen: 25, silenciado: true, musica: false, efectos: false, volumenMusica: 40 });
     expect(staff(sim).comun.turnoId).toBe(antes.comun.turnoId);
     expect(staff(sim).puedeDeshacer).toBe(antes.puedeDeshacer);
-    expect((await mandar('AjustarAudio', { volumen: 101, silenciado: false, musica: true, efectos: true })).aceptado).toBe(false);
+    expect((await mandar('AjustarAudio', { volumen: 101, silenciado: false, musica: true, efectos: true, volumenMusica: 100 })).aceptado).toBe(false);
+    expect((await mandar('AjustarAudio', { volumen: 50, silenciado: false, musica: true, efectos: true, volumenMusica: 101 })).aceptado).toBe(false);
   });
 
   it('RevelarRestante con el mismo commandId se aplica una sola vez', async () => {

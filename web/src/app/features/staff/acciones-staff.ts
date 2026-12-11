@@ -13,6 +13,8 @@ export class AccionesStaff {
   readonly modoManual = computed(() => this.comun()?.modoManual ?? false);
   /** D-41: el sonido del tablero que ve el staff; null si el servidor no lo manda. */
   readonly audio = computed(() => this.vista()?.audio ?? null);
+  /** D-51: si el tablero está conectado y con el sonido activado en la PC; null si el servidor no lo manda. */
+  readonly tablero = computed(() => this.vista()?.tablero ?? null);
   readonly bloqueado = this.conexion.bloqueado;
   readonly pendiente = this.conexion.pendiente;
   /** Hoja de "Más acciones" (P-STF-20). */
@@ -30,10 +32,11 @@ export class AccionesStaff {
   }
 
   /** Cambia una parte del sonido del tablero y conserva el resto (D-41). */
-  ajustarAudio(cambio: Partial<{ volumen: number; silenciado: boolean; musica: boolean; efectos: boolean }>) {
+  ajustarAudio(cambio: Partial<{ volumen: number; silenciado: boolean; musica: boolean; efectos: boolean; volumenMusica: number }>) {
     const actual = this.audio();
     if (!actual) return null;
-    return this.enviar('AjustarAudio', { ...actual, ...cambio });
+    // Un servidor viejo no manda volumenMusica: se toma el de base (100).
+    return this.enviar('AjustarAudio', { ...actual, volumenMusica: actual.volumenMusica ?? 100, ...cambio });
   }
 
   esperando(tipo: TipoComando): boolean {

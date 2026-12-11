@@ -70,8 +70,13 @@
   }
 
   <app-control-sonido />
+  <app-activar-sonido />
 
   @if (conexion.reconectando()) {
-    <p class="banner-conexion" role="status">{{ t.sinConexion }}</p>
+    @if (sinConexionLarga()) {
+      <app-letrero-reconectando />
+    } @else {
+      <p class="banner-conexion" role="status">{{ t.sinConexion }}</p>
+    }
   }
 </app-escenario>

@@ -11,7 +11,10 @@ export { CUE_POR_ESTADO } from './emocion';
 const CLAVE = 'ccd.sonido';
 
 interface Preferencias {
+  /** Volumen de los efectos (0 a 1). */
   volumen: number;
+  /** Volumen de la música (0 a 1) sobre su base; 1 = como sonaba antes de tener barra propia (D-51). */
+  volumenMusica: number;
   silenciado: boolean;
   musica: boolean;
   efectos: boolean;
@@ -22,12 +25,14 @@ function leer(): Preferencias {
     const p = JSON.parse(localStorage.getItem(CLAVE) ?? '{}') as Partial<Preferencias>;
     return {
       volumen: typeof p.volumen === 'number' ? Math.min(1, Math.max(0, p.volumen)) : 0.7,
+      // Preferencias guardadas antes de D-51 no lo traen: la música queda a su volumen base.
+      volumenMusica: typeof p.volumenMusica === 'number' ? Math.min(1, Math.max(0, p.volumenMusica)) : 1,
       silenciado: p.silenciado === true,
       musica: p.musica !== false,
       efectos: p.efectos !== false,
     };
   } catch {
-    return { volumen: 0.7, silenciado: false, musica: true, efectos: true };
+    return { volumen: 0.7, volumenMusica: 1, silenciado: false, musica: true, efectos: true };
   }
 }
 
@@ -39,7 +44,10 @@ function leer(): Preferencias {
 export class ServicioSonido {
   private readonly motor = new Sintetizador();
   private readonly inicial = leer();
+  /** Volumen de los efectos. */
   readonly volumen = signal(this.inicial.volumen);
+  /** Volumen de la música, aparte del de los efectos (D-51). */
+  readonly volumenMusica = signal(this.inicial.volumenMusica);
   readonly silenciado = signal(this.inicial.silenciado);
   readonly musica = signal(this.inicial.musica);
   readonly efectos = signal(this.inicial.efectos);
@@ -47,7 +55,7 @@ export class ServicioSonido {
   /** Sube con cada efecto grande (todo menos el tic y el botón): la música de la partida baja un rato. */
   readonly efectoGrande = signal(0);
   /** Lo que se ve en el control: apagado si está en silencio o con volumen 0. */
-  readonly suena = computed(() => this.listo() && !this.silenciado() && this.volumen() > 0);
+  readonly suena = computed(() => this.listo() && !this.silenciado() && (this.volumen() > 0 || this.volumenMusica() > 0));
 
   private vistaPrevia: VistaTablero | null = null;
   private ultimoTic: number | null = null;
@@ -59,13 +67,26 @@ export class ServicioSonido {
       () => this.tic(this.vence === null ? null : this.vence - this.reloj.ahora()),
       200,
     );
+    // D-51: si el navegador suspende el audio (pestaña en segundo plano, bloqueo), el sonido deja de estar listo y el
+    // tablero vuelve a pedir "Activar sonido"; si el navegador lo reanuda solo, vuelve a estar listo.
+    this.motor.alCambiarEstado = (corriendo) => {
+      if (this.yaActivado) this.listo.set(corriendo);
+    };
+    const alVolver = () => {
+      if (document.visibilityState !== 'visible' || !this.yaActivado) return;
+      this.listo.set(this.motor.corriendo());
+      this.motor.reanudar();
+    };
+    document.addEventListener('visibilitychange', alVolver);
     inject(DestroyRef).onDestroy(() => {
       clearInterval(ritmo);
+      document.removeEventListener('visibilitychange', alVolver);
       this.motor.cerrar();
     });
     effect(() => {
       const prefs: Preferencias = {
         volumen: this.volumen(),
+        volumenMusica: this.volumenMusica(),
         silenciado: this.silenciado(),
         musica: this.musica(),
         efectos: this.efectos(),
@@ -81,12 +102,17 @@ export class ServicioSonido {
     });
   }
 
+  /** Ya hubo un clic que activó el audio alguna vez; si luego se suspende, `listo` baja pero esto no. */
+  private yaActivado = false;
+
   async activar() {
     const ok = await this.motor.activar();
     this.listo.set(ok);
     if (ok) {
       this.motor.ajustar(this.volumen(), this.silenciado(), this.efectos());
-      this.sonar('inicioRonda');
+      // La campanita de bienvenida solo la primera vez: reactivar tras una suspensión no debe repetirla.
+      if (!this.yaActivado) this.sonar('inicioRonda');
+      this.yaActivado = true;
     }
   }
 
@@ -102,8 +128,15 @@ export class ServicioSonido {
     this.efectos.update((e) => !e);
   }
 
+  /** Volumen de los efectos. */
   ajustarVolumen(v: number) {
     this.volumen.set(Math.min(1, Math.max(0, v)));
+    if (v > 0) this.silenciado.set(false);
+  }
+
+  /** Volumen de la música (D-51). */
+  ajustarVolumenMusica(v: number) {
+    this.volumenMusica.set(Math.min(1, Math.max(0, v)));
     if (v > 0) this.silenciado.set(false);
   }
 
@@ -114,9 +147,10 @@ export class ServicioSonido {
   private aplicarDelStaff(audio: AudioVista | null | undefined) {
     if (!audio) return;
     const previo = this.audioDelStaff;
-    if (previo && previo.volumen === audio.volumen && previo.silenciado === audio.silenciado && previo.musica === audio.musica && (previo.efectos ?? true) === (audio.efectos ?? true)) return;
+    if (previo && previo.volumen === audio.volumen && previo.silenciado === audio.silenciado && previo.musica === audio.musica && (previo.efectos ?? true) === (audio.efectos ?? true) && (previo.volumenMusica ?? 100) === (audio.volumenMusica ?? 100)) return;
     this.audioDelStaff = audio;
     this.volumen.set(Math.min(1, Math.max(0, audio.volumen / 100)));
+    this.volumenMusica.set(Math.min(1, Math.max(0, (audio.volumenMusica ?? 100) / 100)));
     this.silenciado.set(audio.silenciado);
     this.musica.set(audio.musica);
     this.efectos.set(audio.efectos ?? true);

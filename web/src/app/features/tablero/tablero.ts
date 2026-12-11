@@ -20,7 +20,9 @@ import { MusicaTablero } from '../../core/musica-tablero';
 import { ServicioSonido } from '../../core/sonido/servicio-sonido';
 import { Aviso } from '../../shared/ui/aviso';
 import { Confeti } from '../../shared/ui/confeti';
+import { ActivarSonido } from '../../shared/ui/activar-sonido';
 import { ControlSonido } from '../../shared/ui/control-sonido';
+import { LetreroReconectando } from '../../shared/ui/letrero-reconectando';
 import { Escenario } from './escenario';
 import { CaraACaraTablero } from './pantallas/cara-a-cara';
 import { EmpateTablero } from './pantallas/empate';
@@ -53,6 +55,8 @@ export type PantallaDeTablero =
 const INICIO_RONDA_MS = 4000;
 const CONTROL_MS = 3000;
 const X_MS = 2200;
+/** Tras tanto sin conexión sale el letrero central; antes (corte breve) solo la píldora de la esquina (D-51). */
+export const SIN_CONEXION_LETRERO_MS = 3000;
 /** R-DSH-04: el aviso de Deshacer dura 3 s. */
 const DESHACER_MS = 3000;
 
@@ -111,6 +115,8 @@ export function pantallaPara(vista: VistaTablero | null, sinPartida: boolean): P
     Escenario,
     Aviso,
     ControlSonido,
+    ActivarSonido,
+    LetreroReconectando,
     Confeti,
     EsperaTablero,
     PresentacionTablero,
@@ -169,6 +175,8 @@ export class PantallaTablero implements OnInit {
     const texto = avisoParaLetrero(v?.aviso ?? null);
     return texto === this.t.seDeshizo && this.deshacerVencido() === v ? null : texto;
   });
+  /** Lleva más de 3 s sin conexión: letrero central en vez de la píldora. */
+  protected readonly sinConexionLarga = signal(false);
   protected readonly pantalla = computed(() =>
     pantallaPara(this.vista(), this.seguidor.partidaId() === ''),
   );
@@ -202,6 +210,23 @@ export class PantallaTablero implements OnInit {
     inject(DestroyRef).onDestroy(() =>
       Object.values(temporizadores).forEach((t) => clearTimeout(t)),
     );
+    // D-51: un corte breve solo muestra la píldora; pasados 3 s sin conexión, el letrero central.
+    effect(() => {
+      const sin = this.conexion.reconectando();
+      untracked(() => {
+        clearTimeout(temporizadores['sinConexion']);
+        if (!sin) {
+          this.sinConexionLarga.set(false);
+          return;
+        }
+        temporizadores['sinConexion'] = setTimeout(() => this.sinConexionLarga.set(true), SIN_CONEXION_LETRERO_MS);
+      });
+    });
+    // D-51: el staff ve si el sonido de esta PC está activo. Se avisa con cada cambio (y de nuevo al reconectar: ConexionJuego).
+    effect(() => {
+      const activo = this.sonido.listo();
+      untracked(() => void this.conexion.informarSonido(activo));
+    });
     // Cada vista nueva con "Se deshizo…" (otro Deshacer, o la misma tras reconectar) vuelve a contar 3 s.
     effect(() => {
       const v = this.vista();

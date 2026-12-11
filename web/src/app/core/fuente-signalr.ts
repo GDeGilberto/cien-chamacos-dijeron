@@ -63,6 +63,12 @@ export class FuenteSignalR implements FuenteDeVistas {
     return hub.invoke<ResultadoComando>('Enviar', sobre).catch((e: unknown) => Promise.reject(traducirError(e)));
   }
 
+  informarSonido(activo: boolean): Promise<void> {
+    const hub = this.hub();
+    if (hub.state !== HubConnectionState.Connected) return Promise.reject(new Error('Sin conexión'));
+    return hub.invoke('InformarSonido', activo).catch((e: unknown) => Promise.reject(traducirError(e)));
+  }
+
   async desconectar(): Promise<void> {
     this.cerrada = true;
     await this.conexion?.stop();

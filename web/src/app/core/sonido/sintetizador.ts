@@ -32,6 +32,18 @@ export class Sintetizador {
   /** Efectos (aciertos, X, aplausos): se pueden apagar solos. */
   private efectosActivos = true;
 
+  /** El navegador puede suspender el audio (pestaña en segundo plano, bloqueo): avisa si volvió a sonar o quedó mudo (D-51). */
+  alCambiarEstado: ((corriendo: boolean) => void) | null = null;
+
+  corriendo(): boolean {
+    return this.ctx?.state === 'running';
+  }
+
+  /** Intenta reanudar sin gesto del usuario (a veces el navegador lo permite); el resultado llega por `alCambiarEstado`. */
+  reanudar(): void {
+    if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
+  }
+
   /** Debe llamarse dentro de un gesto del usuario (política de autoplay). Devuelve si quedó listo. */
   async activar(): Promise<boolean> {
     if (typeof AudioContext === 'undefined') return false;
@@ -39,6 +51,8 @@ export class Sintetizador {
       this.ctx = new AudioContext();
       this.efectos = this.ctx.createGain();
       this.efectos.connect(this.ctx.destination);
+      const ctx = this.ctx;
+      ctx.onstatechange = () => this.alCambiarEstado?.(ctx.state === 'running');
       this.aplicarVolumen();
     }
     if (this.ctx.state === 'suspended') await this.ctx.resume();
