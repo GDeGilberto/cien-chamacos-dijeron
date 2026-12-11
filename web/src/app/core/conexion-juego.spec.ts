@@ -83,10 +83,29 @@ describe('ConexionJuego', () => {
     expect(conexion.recibir({ ...vistaStaff(3), epoca: 'e2' })).toBe(true);
   });
 
-  it('la vista de Unirse siempre reemplaza a la actual', () => {
+  it('la vista de Unirse reemplaza a la actual si es de otra época o no es más vieja', () => {
     conexion.recibir(vistaStaff(9));
-    expect(conexion.recibir(vistaStaff(4), true)).toBe(true);
-    expect(conexion.seq()).toBe(4);
+    expect(conexion.recibir(vistaStaff(9), true)).toBe(true);
+    expect(conexion.recibir(vistaStaff(12), true)).toBe(true);
+    expect(conexion.recibir({ ...vistaStaff(2), epoca: 'e2' }, true)).toBe(true);
+    expect(conexion.seq()).toBe(2);
+  });
+
+  it('la respuesta de Unirse más vieja que una vista ya recibida no la pisa ni hace retroceder el seq', () => {
+    conexion.recibir(vistaStaff(9));
+    expect(conexion.recibir(vistaStaff(4), true)).toBe(false);
+    expect(conexion.seq()).toBe(9);
+    expect(conexion.recibir(vistaStaff(10))).toBe(true);
+  });
+
+  it('cuenta las vistas completas aceptadas, no las normales ni las descartadas', () => {
+    const antes = conexion.entregasCompletas();
+    conexion.recibir(vistaStaff(20));
+    expect(conexion.entregasCompletas()).toBe(antes);
+    conexion.recibir(vistaStaff(3), true);
+    expect(conexion.entregasCompletas()).toBe(antes);
+    conexion.recibir(vistaStaff(21), true);
+    expect(conexion.entregasCompletas()).toBe(antes + 1);
   });
 
   it('ignora vistas de otro rol o de otra partida', () => {
