@@ -64,6 +64,8 @@ public sealed partial class Motor
         CicloFallido => Cara(e, c => new CaraACaraEstado(PasoCara.EsperandoBoton, null, [], c.Ciclo + 1)),
         TopeAlcanzado => e with { Topes = e.Topes + 1 },
         MuerteSubitaIniciada => Cara(e, c => c with { Paso = PasoCara.MuerteSubita }),
+        CambioDePreguntaPedido => Cara(e, c => c with { CambioPendiente = true }),
+        MuerteSubitaContinuada => Cara(e, c => c with { CambioPendiente = false }),
         SorteoPedido => Cara(e, c => c with { Paso = PasoCara.Sorteo, Primero = null, Intentos = [] }),
         ControlGanado x => ControlPara(e, x.Equipo),
         RepetidaAnotada => e, // el aviso lo limpia el RelojIniciado que sigue; en el robo se conserva (R-ROB-03)

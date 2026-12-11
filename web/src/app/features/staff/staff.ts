@@ -92,7 +92,7 @@ export class PantallaStaff implements OnInit {
   /** El aviso de la vista que no es de tiempo (anuncios, propuesta de reparto…) va como nota. */
   protected readonly nota = computed(() => {
     const v = this.a.vista();
-    return v?.aviso && !this.modal() && !v.comun.pausa ? v.aviso : null;
+    return v?.aviso && !this.modal() && !this.cambioPregunta() && !v.comun.pausa ? v.aviso : null;
   });
 
   /** P-STF-05 / P-STF-09: el reloj venció y el servidor pide decidir. */
@@ -104,6 +104,12 @@ export class PantallaStaff implements OnInit {
     if (fase === 'Robo' && this.a.puede('ResponderRobo')) return { titulo: v.aviso, pregunta: this.t.marcarNoEsta, tipo: 'ResponderRobo' as const };
     if (this.a.puede('ResponderCara')) return { titulo: v.aviso, pregunta: this.t.marcarNoEsta, tipo: 'ResponderCara' as const };
     return null;
+  });
+
+  /** R-CAC-15, D-52: tras 3 ciclos de muerte súbita sin acierto, el staff decide. No se cierra con Escape: hay que elegir. */
+  protected readonly cambioPregunta = computed(() => {
+    const v = this.a.vista();
+    return !!v?.cambioPreguntaPendiente && !v.comun.pausa && this.a.puede('CambiarPreguntaMuerteSubita');
   });
 
   private enControl(): string {

@@ -195,6 +195,31 @@ describe('SimuladorJuego', () => {
       expect(staff(sim).comun.banco).toBeGreaterThan(0);
     });
 
+    it('sin ciclos configurados, tras 3 ciclos pide decidir; seguir y cambiar (R-CAC-15, D-52)', async () => {
+      await hastaMuerteSubita();
+      for (let i = 0; i < 5; i++) await mandar('ResponderCara', { numero: null });
+      expect(staff(sim).cambioPreguntaPendiente).toBe(false);
+      await mandar('ResponderCara', { numero: null }); // 6 respuestas de muerte súbita = 3 ciclos
+      expect(staff(sim).cambioPreguntaPendiente).toBe(true);
+      expect(staff(sim).comun.reloj).toBeNull();
+      expect(staff(sim).comandosPermitidos).toEqual(expect.arrayContaining(['CambiarPreguntaMuerteSubita', 'SeguirMuerteSubita']));
+      expect(staff(sim).comandosPermitidos).not.toContain('ResponderCara');
+      const antes = staff(sim).pregunta!.texto;
+
+      await mandar('SeguirMuerteSubita');
+      expect(staff(sim).cambioPreguntaPendiente).toBe(false);
+      expect(staff(sim).comandosPermitidos).toContain('ResponderCara');
+      expect(staff(sim).pregunta!.texto).toBe(antes);
+
+      for (let i = 0; i < 6; i++) await mandar('ResponderCara', { numero: null });
+      expect(staff(sim).cambioPreguntaPendiente).toBe(true);
+      await mandar('CambiarPreguntaMuerteSubita');
+      expect(staff(sim).cambioPreguntaPendiente).toBe(false);
+      expect(staff(sim).comun.muerteSubita).toBeNull();
+      expect(staff(sim).comandosPermitidos).toContain('MarcarPrimero');
+      expect(staff(sim).pregunta!.texto).not.toBe(antes);
+    });
+
     it('con ciclos configurados cambia la pregunta por un reemplazo con botones nuevos (R-CAC-14)', async () => {
       sim.crearPartida({ ...PARTIDA_EJEMPLO, ciclosMuerteSubita: 1 }, 'p2');
       await hastaMuerteSubita();

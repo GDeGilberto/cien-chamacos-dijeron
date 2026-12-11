@@ -147,6 +147,30 @@
   </div>
 }
 
+@if (cambioPregunta()) {
+  <div class="velo">
+    <div class="modal pregunta" appDialogo role="alertdialog" aria-modal="true" aria-labelledby="cambio-titulo" aria-describedby="cambio-detalle">
+      <p id="cambio-titulo" class="c-titulo amarillo">{{ t.cambioPreguntaTitulo }}</p>
+      <p id="cambio-detalle" class="c-cuerpo-grande">{{ t.cambioPreguntaDetalle }}</p>
+      <app-boton-staff
+        tipo="siguiente"
+        tamano="grande"
+        [esperando]="a.esperando('CambiarPreguntaMuerteSubita')"
+        [deshabilitado]="a.deshabilitado('CambiarPreguntaMuerteSubita')"
+        (pulsar)="a.enviar('CambiarPreguntaMuerteSubita', {})"
+        >{{ t.cambioPreguntaSi }}</app-boton-staff
+      >
+      <app-boton-staff
+        tipo="secundario"
+        [esperando]="a.esperando('SeguirMuerteSubita')"
+        [deshabilitado]="a.deshabilitado('SeguirMuerteSubita')"
+        (pulsar)="a.enviar('SeguirMuerteSubita', {})"
+        >{{ t.seguirConEsta }}</app-boton-staff
+      >
+    </div>
+  </div>
+}
+
 @if (c?.pausa; as pausa) {
   <div class="velo pausa" role="dialog" aria-modal="true" aria-labelledby="pausa-titulo">
     <div class="modal" appDialogo>

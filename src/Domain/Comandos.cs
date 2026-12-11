@@ -39,6 +39,12 @@ public sealed record AjustarAudio(int Volumen, bool Silenciado, bool Musica, boo
 
 // ---------- Cara a cara (R-CAC-*) ----------
 
+/// <summary>Responde "sí" al aviso de la muerte súbita: entra una pregunta de reemplazo (R-CAC-15, D-52).</summary>
+public sealed record CambiarPreguntaMuerteSubita : Comando;
+
+/// <summary>Responde "seguir con esta" al aviso de la muerte súbita: misma pregunta, se vuelve a preguntar 3 ciclos después (R-CAC-15, D-52).</summary>
+public sealed record SeguirMuerteSubita : Comando;
+
 /// <summary>El staff marca qué equipo ganó el botón (R-CAC-01, D19).</summary>
 public sealed record MarcarPrimero(Equipo Equipo) : Comando;
 

@@ -48,7 +48,7 @@ const TABLERO_STAFF = { conectado: true, sonidoActivo: true } satisfies Record<k
 const TABLERO = { comun: true, pregunta: true, casillas: true, aviso: true, fallo: true, audio: true } satisfies Record<keyof VistaTablero, true>;
 const STAFF = {
   comun: true, pregunta: true, casillas: true, comandosPermitidos: true, puedeDeshacer: true, ultimaAccion: true,
-  aviso: true, preguntasLibres: true, beneficiario: true, restantesPorMostrar: true, audio: true, preguntaEnTablero: true, tablero: true,
+  aviso: true, preguntasLibres: true, beneficiario: true, restantesPorMostrar: true, audio: true, preguntaEnTablero: true, tablero: true, cambioPreguntaPendiente: true,
 } satisfies Record<keyof VistaStaff, true>;
 const PRESENTADOR = { comun: true, pregunta: true, casillas: true, guion: true, siguiente: true } satisfies Record<keyof VistaPresentador, true>;
 const SOBRE_COMANDO = { tipo: true, commandId: true, turnoId: true, payload: true } satisfies Record<keyof SobreComando, true>;
@@ -70,7 +70,7 @@ void RECHAZOS;
 /** Campos del payload de cada comando (opcionales incluidos). */
 const PAYLOADS = {
   EmpezarPartida: [], SiguienteRonda: [], TerminarPartida: [], CambiarModoManual: ['activo'], AlternarPreguntaEnTablero: [], AjustarAudio: ['volumen', 'silenciado', 'musica', 'efectos', 'volumenMusica'], MarcarPrimero: ['equipo'],
-  OtraVez: [], ResponderCara: ['numero'], RepetidaCara: [], AsignarControl: ['equipo'], ElegirPregunta: ['preguntaId'],
+  OtraVez: [], ResponderCara: ['numero'], RepetidaCara: [], CambiarPreguntaMuerteSubita: [], SeguirMuerteSubita: [], AsignarControl: ['equipo'], ElegirPregunta: ['preguntaId'],
   LanzarMoneda: [], YaRepeti: [], Revelar: ['numero'], MarcarX: [], MarcarRepetida: [], DarMasTiempo: [],
   ResponderRobo: ['numero'], RepetidaRobo: [], ConfirmarReparto: ['equipo'], RevelarRestante: ['numero'], RevelarRestantes: [],
   AjustarMarcador: ['equipo', 'puntos', 'motivo'], Pausar: [], Reanudar: [], Deshacer: [], RelojVencido: ['timerId', 'generacion'],

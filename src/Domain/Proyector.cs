@@ -41,7 +41,8 @@ public sealed class Proyector(IMotor motor) : IProyector
             libres,
             estado.Fase == Fase.FinRonda ? estado.Beneficiario : null,
             Motor.Pendientes(estado),
-            PreguntaEnTablero: PreguntaEnTablero(estado));
+            PreguntaEnTablero: PreguntaEnTablero(estado),
+            CambioPreguntaPendiente: estado.CaraACara is { Paso: PasoCara.MuerteSubita, CambioPendiente: true });
     }
 
     public VistaPresentador Presentador(EstadoPartida estado, DateTimeOffset ahora)
@@ -83,6 +84,8 @@ public sealed class Proyector(IMotor motor) : IProyector
             new OtraVez { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
             new ResponderCara(null) { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
             new RepetidaCara { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new CambiarPreguntaMuerteSubita { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
+            new SeguirMuerteSubita { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
             new AsignarControl(Equipo.A) { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
             new ElegirPregunta(libre) { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
             new LanzarMoneda { CommandId = id, Rol = Rol.Staff, TurnoId = turno },
@@ -259,6 +262,8 @@ public sealed class Proyector(IMotor motor) : IProyector
 
         return e.Fase switch
         {
+            Fase.CaraACara when e.CaraACara is { Paso: PasoCara.MuerteSubita, CambioPendiente: true } =>
+                "Nadie le atina: ¿cambiamos de pregunta o seguimos con esta?",
             Fase.CaraACara when e.CaraACara?.Paso == PasoCara.MuerteSubita =>
                 $"Muerte súbita: responde {Motor.JugadorDeCara(e, Motor.EquipoQueHabla(e)) ?? Nombre(e, Motor.EquipoQueHabla(e))}.",
             Fase.Desempate when e.CaraACara?.Paso == PasoCara.Sorteo => "Siguen empatados: lanza la moneda.",

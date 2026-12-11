@@ -195,7 +195,8 @@
       "tablero": {
         "conectado": true,
         "sonidoActivo": false
-      }
+      },
+      "cambioPreguntaPendiente": false
     },
     "presentador": {
       "comun": {
@@ -314,6 +315,18 @@
     },
     {
       "tipo": "RepetidaCara",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {}
+    },
+    {
+      "tipo": "CambiarPreguntaMuerteSubita",
+      "commandId": "11111111-2222-3333-4444-555555555555",
+      "turnoId": 42,
+      "payload": {}
+    },
+    {
+      "tipo": "SeguirMuerteSubita",
       "commandId": "11111111-2222-3333-4444-555555555555",
       "turnoId": 42,
       "payload": {}

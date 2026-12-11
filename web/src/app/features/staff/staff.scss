@@ -97,6 +97,10 @@ main {
   background: var(--color-navy-900);
   text-align: center;
 }
+.pregunta .modal,
+.modal.pregunta {
+  border-color: var(--color-gold-500);
+}
 .pausa .modal {
   border-color: var(--color-gold-500);
 }

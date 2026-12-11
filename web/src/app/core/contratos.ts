@@ -215,6 +215,8 @@ export interface VistaStaff {
   preguntaEnTablero: boolean;
   /** Si el tablero está conectado y con el sonido activado (D-51); solo informa, no pausa nada. */
   tablero: TableroVista;
+  /** R-CAC-15, D-52: pasaron 3 ciclos de muerte súbita sin acierto y el staff debe decidir si cambia la pregunta. */
+  cambioPreguntaPendiente: boolean;
 }
 
 export interface VistaPresentador {
@@ -261,6 +263,10 @@ export interface PayloadsComando {
   OtraVez: Record<string, never>;
   ResponderCara: { numero: number | null };
   RepetidaCara: Record<string, never>;
+  /** "Sí, cambiar pregunta" en el aviso de la muerte súbita: entra un reemplazo (R-CAC-15, D-52). */
+  CambiarPreguntaMuerteSubita: Record<string, never>;
+  /** "Seguir con esta": misma pregunta; vuelve a preguntar 3 ciclos después (R-CAC-15, D-52). */
+  SeguirMuerteSubita: Record<string, never>;
   AsignarControl: { equipo: Equipo };
   ElegirPregunta: { preguntaId: string };
   LanzarMoneda: Record<string, never>;

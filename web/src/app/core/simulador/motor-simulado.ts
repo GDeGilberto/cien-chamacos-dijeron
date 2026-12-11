@@ -50,6 +50,8 @@ export interface CaraSim {
   puntosPrimero: number | null;
   ciclo: number;
   topes: number;
+  /** R-CAC-15, D-52: pasaron 3 ciclos de muerte súbita sin acierto y el staff debe decidir si cambia la pregunta. Sin reloj. */
+  cambioPendiente?: boolean;
 }
 
 export interface EstadoSim {
@@ -139,6 +141,9 @@ const SIN_ACCION: TipoComando[] = [
   'RevelarRestantes',
 ];
 const SIN_TURNO_NUEVO: TipoComando[] = SIN_ACCION;
+
+/** R-CAC-15, D-52: ciclos de muerte súbita sin acierto antes de preguntar al staff si cambia la pregunta. */
+const CICLOS_PARA_PREGUNTAR = 3;
 
 /** Lo que ve el staff mientras no haya tocado el sonido (igual que AudioVista.Inicial en C#). */
 export const AUDIO_INICIAL: AudioVista = { volumen: 70, silenciado: false, musica: true, efectos: true, volumenMusica: 100 };
@@ -390,8 +395,9 @@ export function permitidos(e: EstadoSim): TipoComando[] {
         lista.push('ResponderCara');
         if (e.reveladas.length > 0) lista.push('RepetidaCara');
       }
-      if (paso === 'MuerteSubita') lista.push('ResponderCara'); // sin Otra vez ni Repetida: nada está revelado (R-CAC-13)
-      if ((paso === 'RespondePrimero' || paso === 'RespondeRival' || paso === 'MuerteSubita') && masTiempo) lista.push('DarMasTiempo');
+      if (paso === 'MuerteSubita' && e.cara?.cambioPendiente) lista.push('CambiarPreguntaMuerteSubita', 'SeguirMuerteSubita'); // R-CAC-15
+      else if (paso === 'MuerteSubita') lista.push('ResponderCara'); // sin Otra vez ni Repetida: nada está revelado (R-CAC-13)
+      if (!e.cara?.cambioPendiente && (paso === 'RespondePrimero' || paso === 'RespondeRival' || paso === 'MuerteSubita') && masTiempo) lista.push('DarMasTiempo');
       if (paso === 'Sorteo') lista.push('LanzarMoneda');
       break;
     }
@@ -460,7 +466,7 @@ export function decidir(estado: EstadoSim, sobre: SobreComando, ahora: number): 
     e.aviso = null;
     const error = aplicar(e, tipo, sobre.payload as PayloadsComando[TipoComando], ahora);
     if (error) return rechazar('DatosInvalidos', error);
-    const conservaDeshacer = SIN_ACCION.includes(tipo);
+    const conservaDeshacer = SIN_ACCION.includes(tipo) || tipo === 'SeguirMuerteSubita'; // R-CAC-15: seguir no es una acción propia
     e.anterior = conservaDeshacer ? estado.anterior : NO_DESHACIBLES.includes(tipo) ? null : estado;
   }
   e.anuncio =
@@ -559,8 +565,15 @@ function aplicar(e: EstadoSim, tipo: TipoComando, payload: PayloadsComando[TipoC
           ganaControl(e, quien);
           return null;
         }
-        e.reloj = nuevoReloj(e, 'CaraACara', ahora, R5);
-        if (e.ciclosMuerteSubita !== null && e.intentos.length === 2 + 2 * e.ciclosMuerteSubita) cambiarPreguntaDeMuerteSubita(e);
+        if (e.ciclosMuerteSubita !== null) {
+          if (e.intentos.length === 2 + 2 * e.ciclosMuerteSubita) cambiarPreguntaDeMuerteSubita(e);
+          else e.reloj = nuevoReloj(e, 'CaraACara', ahora, R5);
+        } else if (e.reemplazosUsados < 2 && e.intentos.length > 2 && (e.intentos.length - 2) % (2 * CICLOS_PARA_PREGUNTAR) === 0) {
+          e.cara = { ...cara, cambioPendiente: true }; // R-CAC-15: sin reloj hasta que el staff decida
+          e.reloj = null;
+        } else {
+          e.reloj = nuevoReloj(e, 'CaraACara', ahora, R5);
+        }
         return null;
       }
       if (cara.paso === 'RespondePrimero') {
@@ -584,6 +597,14 @@ function aplicar(e: EstadoSim, tipo: TipoComando, payload: PayloadsComando[TipoC
       else ganaControl(e, ganador);
       return null;
     }
+    case 'CambiarPreguntaMuerteSubita':
+      cambiarPreguntaDeMuerteSubita(e);
+      e.ultimaAccion = 'Cambió la pregunta de la muerte súbita';
+      return null;
+    case 'SeguirMuerteSubita':
+      e.cara = { ...e.cara!, cambioPendiente: false };
+      e.reloj = nuevoReloj(e, 'CaraACara', ahora, R5);
+      return null;
     case 'RepetidaCara':
       e.reloj = nuevoReloj(e, 'CaraACara', ahora, R5);
       e.ultimaAccion = 'Repetida: responde otra vez';
@@ -923,6 +944,7 @@ export function vistaStaff(e: EstadoSim): VistaStaff {
     audio: e.audio ?? AUDIO_INICIAL,
     preguntaEnTablero: !!preguntaVista(e, true),
     tablero: { conectado: true, sonidoActivo: false },
+    cambioPreguntaPendiente: !!e.cara?.cambioPendiente,
   };
 }
 
