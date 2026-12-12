@@ -30,9 +30,11 @@ Los datos son aparte: probar en desarrollo nunca toca partidas ni preguntas de p
 ## 3. Cambios de CI y despliegue (por hacer)
 
 1. `ci.yml`: ya corre en todo PR; se agrega `develop` a los push (PR #51).
-2. `publicar.yml`: hoy publica y despliega solo si la rama es `main`. Se amplía a `develop` con **condiciones por rama**, no con una condición general:
-   - `main`: igual que hoy (`:latest`, `:sha-…`, clon `/opt/cien-chamacos`, entorno `produccion`).
-   - `develop`: etiqueta `:develop` y `:dev-sha-…`, clon `/opt/cien-chamacos-dev`, entorno `desarrollo`, grupo de concurrencia propio para que un despliegue de desarrollo no bloquee ni se mezcle con uno de producción.
+2. `publicar.yml` (hecho): ahora atiende los dos ambientes.
+   - `main` queda igual: `workflow_run` tras CI verde, imagen `:latest` y `:sha-xxxxxxx`, clon `/opt/cien-chamacos`, entorno `produccion`.
+   - `develop` usa el evento `push` (no `workflow_run`: ese evento siempre ejecuta el archivo de la rama por defecto, así que no sirve para `develop`). El job espera a que el CI de ese mismo commit termine en verde; publica `:develop` y `:dev-xxxxxxx`, despliega en `/opt/cien-chamacos-dev` y usa el entorno `desarrollo`.
+   - Cada ambiente tiene su cola (`concurrency`) y su clon; un despliegue de desarrollo no bloquea ni toca producción.
+   - Para que el despliegue de `develop` use `:develop`, el `.env` del homelab de desarrollo pone `JUEGO_IMAGEN` y `MIGRATE_IMAGEN` con esa etiqueta.
 3. Seguridad (A13 en [08-seguridad.md](08-seguridad.md)): hoy solo `main` puede disparar un despliegue. Al agregar `develop`, quien pueda mergear a `develop` despliega en el homelab (aunque en un ambiente separado). Por eso conviene **proteger `develop` igual que `main`**: PR obligatorio y checks verdes. El job `Sin runner propio fuera de publicar` sigue vigente.
 4. `.no-actualizar`: cada clon tiene el suyo. Congelar producción el 22 dic no congela desarrollo, y al revés.
 
