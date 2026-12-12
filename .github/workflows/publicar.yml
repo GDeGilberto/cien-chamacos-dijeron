@@ -6,6 +6,13 @@ name: Publicar imagen
 # "self-hosted" (lo verifica el job "Sin runner propio fuera de publicar" de ci.yml), porque el
 # repo es público. Alternativa sin runner: el timer de systemd (deploy/systemd/).
 #
+# DOS AMBIENTES (docs/14-ambiente-desarrollo.md):
+#  - main    -> produccion: workflow_run tras CI verde; imagen :latest y :sha-xxxxxxx; clon /opt/cien-chamacos.
+#  - develop -> desarrollo: evento push a develop (workflow_run siempre usa el archivo de la rama por defecto, así que no
+#               sirve para develop); el job "publicar" espera a que el CI de ese mismo commit termine en success;
+#               imagen :develop y :dev-xxxxxxx; clon /opt/cien-chamacos-dev; entorno "desarrollo".
+# Cada ambiente tiene su propia cola de despliegue y su propio .no-actualizar dentro de su clon.
+#
 # Por qué "workflow_run" y no un push directo a main:
 #  - Publica SOLO si el CI de ese mismo commit terminó en success (verificado abajo).
 #  - workflow_run siempre corre con el archivo de workflow de la rama por defecto, así que un PR
@@ -18,13 +25,15 @@ on:
     workflows: [CI]
     types: [completed]
     branches: [main]
+  push:
+    branches: [develop]   # ambiente de desarrollo; el job espera al CI del mismo commit
   workflow_dispatch:   # republicar a mano; solo desde main (ver condición del job)
 
 permissions:
   contents: read
 
 concurrency:
-  group: publicar
+  group: publicar-${{ github.ref_name }}
   cancel-in-progress: false
 
 env:
@@ -36,6 +45,7 @@ jobs:
     name: Construir y publicar en GHCR
     if: >-
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/develop') ||
       (github.event_name == 'workflow_run'
         && github.event.workflow_run.conclusion == 'success'
         && github.event.workflow_run.event == 'push'
@@ -46,9 +56,11 @@ jobs:
     permissions:
       contents: read
       packages: write
+      actions: read   # solo para consultar el resultado del CI en develop
     outputs:
       sha: ${{ steps.commit.outputs.sha }}
       corto: ${{ steps.commit.outputs.corto }}
+      ambiente: ${{ steps.commit.outputs.ambiente }}
     steps:
       - name: Commit a publicar
         id: commit
@@ -58,7 +70,30 @@ jobs:
         run: |
           sha="${SHA_RUN:-$SHA_MANUAL}"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          echo "corto=sha-${sha:0:7}" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            echo "ambiente=desarrollo" >> "$GITHUB_OUTPUT"
+            echo "corto=dev-${sha:0:7}" >> "$GITHUB_OUTPUT"
+            echo "flotante=develop" >> "$GITHUB_OUTPUT"
+          else
+            echo "ambiente=produccion" >> "$GITHUB_OUTPUT"
+            echo "corto=sha-${sha:0:7}" >> "$GITHUB_OUTPUT"
+            echo "flotante=latest" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Esperar a que el CI de este commit termine en verde (solo develop)
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          for _ in $(seq 1 90); do   # hasta 30 min
+            r="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$SHA" --event push --json status,conclusion --jq '.[0] | "\(.status) \(.conclusion)"' || true)"
+            case "$r" in
+              "completed success") echo "CI en verde para $SHA"; exit 0 ;;
+              completed*) echo "::error::El CI de $SHA terminó como '$r': no se publica."; exit 1 ;;
+            esac
+            sleep 20
+          done
+          echo "::error::El CI de $SHA no terminó a tiempo."; exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ steps.commit.outputs.sha }}
@@ -78,7 +113,7 @@ jobs:
           push: true
           tags: |
             ${{ env.IMAGEN }}:${{ steps.commit.outputs.corto }}
-            ${{ env.IMAGEN }}:latest
+            ${{ env.IMAGEN }}:${{ steps.commit.outputs.flotante }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ steps.commit.outputs.sha }}
@@ -93,7 +128,7 @@ jobs:
           push: true
           tags: |
             ${{ env.IMAGEN_MIGRATE }}:${{ steps.commit.outputs.corto }}
-            ${{ env.IMAGEN_MIGRATE }}:latest
+            ${{ env.IMAGEN_MIGRATE }}:${{ steps.commit.outputs.flotante }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ steps.commit.outputs.sha }}
@@ -106,23 +141,26 @@ jobs:
     # Misma condición que "publicar": nunca en pull_request ni en eventos de forks.
     if: >-
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/develop') ||
       (github.event_name == 'workflow_run'
         && github.event.workflow_run.conclusion == 'success'
         && github.event.workflow_run.event == 'push'
         && github.event.workflow_run.head_branch == 'main'
         && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: [self-hosted, linux, homelab]
-    environment: produccion   # sin secretos; solo da visibilidad y un punto donde poner reglas
+    environment: ${{ needs.publicar.outputs.ambiente }}   # produccion o desarrollo; sin secretos
     timeout-minutes: 15
     permissions:
       contents: read
     concurrency:
-      group: desplegar
+      group: desplegar-${{ needs.publicar.outputs.ambiente }}
       cancel-in-progress: false
     env:
       SHA: ${{ needs.publicar.outputs.sha }}
       CORTO: ${{ needs.publicar.outputs.corto }}
-      CLON: /opt/cien-chamacos
+      AMBIENTE: ${{ needs.publicar.outputs.ambiente }}
+      RAMA: ${{ needs.publicar.outputs.ambiente == 'desarrollo' && 'develop' || 'main' }}
+      CLON: ${{ needs.publicar.outputs.ambiente == 'desarrollo' && '/opt/cien-chamacos-dev' || '/opt/cien-chamacos' }}
       IMAGEN: ghcr.io/gdegilberto/cien-chamacos-dijeron
     steps:
       - name: Respetar deploy/.no-actualizar
@@ -131,15 +169,15 @@ jobs:
           if [[ -e "$CLON/deploy/.no-actualizar" ]]; then
             echo "pausado=true" >> "$GITHUB_OUTPUT"
             echo "::warning::Existe deploy/.no-actualizar en el homelab: despliegue omitido (congelamiento)."
-            echo "### Despliegue omitido: existe \`deploy/.no-actualizar\`" >> "$GITHUB_STEP_SUMMARY"
+            echo "### Despliegue omitido ($AMBIENTE): existe \`deploy/.no-actualizar\`" >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Actualizar el clon al commit exacto que pasó CI
         if: steps.pausa.outputs.pausado != 'true'
         run: |
           [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::SHA inválido: '$SHA'"; exit 1; }
           cd "$CLON"
-          git fetch --no-tags origin main
-          git cat-file -e "$SHA^{commit}" || { echo "::error::El commit $SHA no está en origin/main"; exit 1; }
+          git fetch --no-tags origin "$RAMA"
+          git cat-file -e "$SHA^{commit}" || { echo "::error::El commit $SHA no está en origin/$RAMA"; exit 1; }
           git checkout --force --detach "$SHA"
           [[ "$(git rev-parse HEAD)" == "$SHA" ]]
       - name: Desplegar (actualizar-auto.sh, modo estricto)
