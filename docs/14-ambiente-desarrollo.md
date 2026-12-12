@@ -36,7 +36,16 @@ Los datos son aparte: probar en desarrollo nunca toca partidas ni preguntas de p
 3. Seguridad (A13 en [08-seguridad.md](08-seguridad.md)): hoy solo `main` puede disparar un despliegue. Al agregar `develop`, quien pueda mergear a `develop` despliega en el homelab (aunque en un ambiente separado). Por eso conviene **proteger `develop` igual que `main`**: PR obligatorio y checks verdes. El job `Sin runner propio fuera de publicar` sigue vigente.
 4. `.no-actualizar`: cada clon tiene el suyo. Congelar producción el 22 dic no congela desarrollo, y al revés.
 
-## 4. Montaje en el homelab (lo ejecuta la persona dueña; yo dejo los comandos escritos)
+## 4. Montaje en el homelab (lo ejecuta la persona dueña)
+
+**Camino corto:** el script `deploy/crear-ambiente-dev.sh` hace los pasos 1, 2, 5 y 6 de abajo en un solo comando, genera PIN y clave al azar y los muestra solo en la pantalla de quien lo corre (el repo y los registros de GitHub son públicos, nada de eso se sube):
+
+```bash
+sudo git clone --branch develop https://github.com/GDeGilberto/cien-chamacos-dijeron.git /opt/cien-chamacos-dev
+sudo bash /opt/cien-chamacos-dev/deploy/crear-ambiente-dev.sh            # añade --https si lo abrirás por el túnel
+```
+
+El script se niega a correr en el clon de producción, fuera de la rama `develop`, si ya existe un `deploy/.env` o si el puerto está ocupado, y no arranca nada si Docker no ve este ambiente como el proyecto `cien-chamacos-dev`. El detalle manual, por si hace falta:
 
 1. Clonar el repo en `/opt/cien-chamacos-dev` y dejarlo en `develop`.
 2. Crear `deploy/.env` propio con, como mínimo:
