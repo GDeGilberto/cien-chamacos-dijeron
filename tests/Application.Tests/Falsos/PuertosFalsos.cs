@@ -29,10 +29,34 @@ public sealed class LogEnMemoria(Bitacora? bitacora = null) : ILogDeEventos
         }
     }
 
-    public Task CrearPartidaAsync(string partidaId, ConfigPartida config, IReadOnlyList<Pregunta> preguntas, CancellationToken ct)
+    private readonly Dictionary<string, string> _salas = [];
+
+    public Task<string?> SalaDeAsync(string partidaId, CancellationToken ct)
     {
         lock (_candado)
         {
+            return Task.FromResult(_salas.GetValueOrDefault(partidaId));
+        }
+    }
+
+    public async Task<IReadOnlyList<string>> PartidasActivasDeAsync(string? salaId, CancellationToken ct)
+    {
+        var activas = await PartidasActivasAsync(ct);
+        lock (_candado)
+        {
+            return [.. activas.Where(id => _salas.GetValueOrDefault(id) == salaId)];
+        }
+    }
+
+    public Task CrearPartidaAsync(string partidaId, ConfigPartida config, IReadOnlyList<Pregunta> preguntas, CancellationToken ct, string? salaId = null)
+    {
+        lock (_candado)
+        {
+            if (salaId is not null)
+            {
+                _salas.Add(partidaId, salaId);
+            }
+
             _partidas.Add(partidaId, (config, preguntas, [], Fase.Preparando));
         }
 

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using CienChamacos.Application;
 using CienChamacos.Domain;
 using CienChamacos.Infrastructure;
 using Microsoft.AspNetCore.Authentication;
@@ -18,6 +19,12 @@ internal static class EndpointsDeSesion
     /// <summary>M8: huella del PIN con el que se abrió la sesión. Si el PIN cambia, la cookie deja de valer.</summary>
     public const string ClaimHuellaPin = "huella_pin";
 
+    /// <summary>Sesión sacada de un código de sala (ADR 0018): la sala y la versión del código.</summary>
+    public const string ClaimSala = "sala";
+    public const string ClaimVersion = "version_codigo";
+
+    public static string? SalaId(this ClaimsPrincipal? usuario) => usuario?.FindFirstValue(ClaimSala);
+
     /// <summary>Huella (SHA-256, truncada) del PIN del rol. Va dentro de la cookie cifrada por Data Protection.</summary>
     public static string HuellaDelPin(Rol rol, string pin) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{rol}:{pin}")))[..32];
@@ -25,6 +32,20 @@ internal static class EndpointsDeSesion
     /// <summary>M8: rechaza la cookie si no trae la huella del PIN vigente de su rol (PIN cambiado o cookie anterior).</summary>
     public static async Task ValidarHuellaAsync(CookieValidatePrincipalContext contexto)
     {
+        if (contexto.Principal.SalaId() is { } salaId)
+        {
+            // Sesión de sala: vale mientras la sala siga abierta y no se haya generado otro código (R-SAL-03).
+            var salas = contexto.HttpContext.RequestServices.GetRequiredService<ServicioDeSalas>();
+            if (!Enum.TryParse<Rol>(contexto.Principal!.FindFirstValue(ClaimTypes.Role), out var rolDeSala)
+                || !int.TryParse(contexto.Principal!.FindFirstValue(ClaimVersion), CultureInfo.InvariantCulture, out var version)
+                || !await salas.VigenteAsync(new AccesoASala(salaId, rolDeSala, version), contexto.HttpContext.RequestAborted))
+            {
+                await RechazarAsync(contexto);
+            }
+
+            return;
+        }
+
         var opciones = contexto.HttpContext.RequestServices.GetRequiredService<IOptions<OpcionesDelJuego>>().Value;
         var rolTexto = contexto.Principal?.FindFirstValue(ClaimTypes.Role);
         var vigente = Enum.TryParse<Rol>(rolTexto, out var rol)
@@ -39,14 +60,20 @@ internal static class EndpointsDeSesion
         if (vigente is null || vigente.Length == 0 || huella is null
             || !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(huella), Encoding.UTF8.GetBytes(HuellaDelPin(rol, vigente))))
         {
-            contexto.RejectPrincipal();
-            await contexto.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            await RechazarAsync(contexto);
         }
+    }
+
+    private static async Task RechazarAsync(CookieValidatePrincipalContext contexto)
+    {
+        contexto.RejectPrincipal();
+        await contexto.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
     }
 
     public static void MapSesion(this IEndpointRouteBuilder app)
     {
         app.MapPost("/api/sesion", IniciarAsync);
+        app.MapPost("/api/sesion/codigo", EntrarConCodigoAsync);
         app.MapDelete("/api/sesion", async (HttpContext http) =>
         {
             await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
@@ -101,6 +128,36 @@ internal static class EndpointsDeSesion
         return Results.NoContent();
     }
 
+    private static async Task<IResult> EntrarConCodigoAsync(
+        SolicitudCodigo solicitud,
+        HttpContext http,
+        ServicioDeSalas salas,
+        LimitesDePin limites,
+        CancellationToken ct)
+    {
+        var clave = http.Connection.RemoteIpAddress?.ToString() ?? "desconocida";
+        if (limites.PorCodigo.IntentarConsumir(clave, out var reintentarEn) is not { } ficha)
+        {
+            return Limitado(http, reintentarEn);
+        }
+
+        if (await salas.CanjearAsync(solicitud.Codigo, ct) is not { } acceso)
+        {
+            return Results.Unauthorized();
+        }
+
+        limites.PorCodigo.Devolver(clave, ficha);
+        var identidad = new ClaimsIdentity(
+            [
+                new Claim(ClaimTypes.Role, acceso.Rol.ToString()),
+                new Claim(ClaimSala, acceso.SalaId),
+                new Claim(ClaimVersion, acceso.Version.ToString(CultureInfo.InvariantCulture)),
+            ],
+            CookieAuthenticationDefaults.AuthenticationScheme);
+        await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identidad));
+        return Results.Ok(new { rol = acceso.Rol });
+    }
+
     private static IResult Limitado(HttpContext http, TimeSpan reintentarEn)
     {
         http.Response.Headers.RetryAfter = Math.Ceiling(reintentarEn.TotalSeconds).ToString(CultureInfo.InvariantCulture);
@@ -114,4 +171,6 @@ internal static class EndpointsDeSesion
 }
 
 internal sealed record SolicitudSesion(Rol Rol, string? Pin);
+
+internal sealed record SolicitudCodigo(string? Codigo);
 

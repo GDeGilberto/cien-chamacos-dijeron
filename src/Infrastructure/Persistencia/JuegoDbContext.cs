@@ -22,6 +22,8 @@ public sealed class JuegoDbContext(DbContextOptions<JuegoDbContext> options) : D
             e.Property(p => p.Id).HasMaxLength(32);
             e.Property(p => p.Fase).HasMaxLength(32);
             e.HasIndex(p => p.Fase);
+            e.Property(p => p.SalaId).HasMaxLength(32);
+            e.HasIndex(p => p.SalaId);
         });
 
         modelBuilder.Entity<EventoFila>(e =>
@@ -62,6 +64,9 @@ public sealed class JuegoDbContext(DbContextOptions<JuegoDbContext> options) : D
 public sealed class PartidaFila
 {
     public required string Id { get; set; }
+
+    /// <summary>Sala dueña (ADR 0018); null en las partidas del modo de evento en casa.</summary>
+    public string? SalaId { get; set; }
 
     public required string ConfigJson { get; set; }
 

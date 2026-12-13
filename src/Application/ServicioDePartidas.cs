@@ -30,7 +30,7 @@ public sealed partial class ServicioDePartidas(
     private readonly CancellationTokenSource _vida = new();
     private int _desechado;
 
-    public async Task<string> CrearAsync(ConfigPartida config, bool ordenAleatorio, CancellationToken ct)
+    public async Task<string> CrearAsync(ConfigPartida config, bool ordenAleatorio, CancellationToken ct, string? salaId = null)
     {
         ArgumentNullException.ThrowIfNull(config);
         var preguntas = await fuente.CargarAsync(ct);
@@ -42,7 +42,7 @@ public sealed partial class ServicioDePartidas(
 
         // Código corto para escribirlo en el tablero; sin 0/O ni 1/I/L.
         var partidaId = RandomNumberGenerator.GetString(CaracteresDeId, 6);
-        await log.CrearPartidaAsync(partidaId, config, preguntas, ct);
+        await log.CrearPartidaAsync(partidaId, config, preguntas, ct, salaId);
 
         var actor = new ActorDePartida(motor.Crear(partidaId, config, preguntas), 0);
         _actores[partidaId] = actor;

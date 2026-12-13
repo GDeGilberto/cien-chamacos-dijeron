@@ -81,7 +81,9 @@ internal static class ServiciosDelJuego
                 o.Events.OnRedirectToAccessDenied = c => Estado(c.Response, StatusCodes.Status403Forbidden);
             });
         services.AddAuthorizationBuilder()
-            .AddPolicy(EndpointsDePartidas.PoliticaStaff, p => p.RequireRole(nameof(Rol.Staff)));
+            .AddPolicy(EndpointsDePartidas.PoliticaStaff, p => p.RequireRole(nameof(Rol.Staff)))
+            .AddPolicy(EndpointsDePartidas.PoliticaServidor, p => p.RequireRole(nameof(Rol.Staff))
+                .RequireAssertion(c => c.User.SalaId() is null));
 
         // Las llaves firman la cookie: en el volumen, para que la sesión del staff sobreviva a un reinicio.
         var llaves = juego[nameof(OpcionesDelJuego.CarpetaLlaves)];

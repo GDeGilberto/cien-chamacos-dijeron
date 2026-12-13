@@ -1,3 +1,4 @@
+using CienChamacos.Api.Sesion;
 using CienChamacos.Application;
 using CienChamacos.Domain;
 using Microsoft.AspNetCore.SignalR;
@@ -32,6 +33,13 @@ internal sealed partial class HubDeJuego(
         if (rol != Rol.Tablero && Context.User?.IsInRole(rol.ToString()) != true)
         {
             throw new HubException($"NoPermitido: inicia sesión como {rol} con tu PIN");
+        }
+
+        // Cada sala ve solo lo suyo; sin sala (PIN o sin sesión) solo las partidas sin sala (R-SAL-06).
+        var salaId = Context.User.SalaId();
+        if (await log.SalaDeAsync(partidaId, Context.ConnectionAborted) != salaId)
+        {
+            throw new HubException("NoPermitido: esa partida es de otro juego");
         }
 
         if (!TieneSesion() && !await EsPartidaActualAsync(partidaId))
@@ -191,7 +199,7 @@ internal sealed partial class HubDeJuego(
             return true;
         }
 
-        return (await log.PartidasActivasAsync(Context.ConnectionAborted)).Contains(partidaId);
+        return (await log.PartidasActivasDeAsync(null, Context.ConnectionAborted)).Contains(partidaId);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "No se pudo avisar al staff el estado del tablero de la partida {PartidaId}")]
