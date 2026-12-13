@@ -10,8 +10,12 @@ export const conSesion =
 
 const pin = () => import('./features/pin/pin').then((m) => m.PantallaPin);
 
+const inicio = () => import('./features/inicio/inicio').then((m) => m.Inicio);
+
 export const routes: Routes = [
-  { path: '', loadComponent: () => import('./features/inicio/inicio').then((m) => m.Inicio), title: 'Cien Chamacos Dijeron' },
+  { path: '', loadComponent: inicio, title: 'Cien Chamacos Dijeron' },
+  // Enlace de invitación (ADR 0018): la portada canjea el código y manda a la pantalla del rol.
+  { path: 'c/:codigo', loadComponent: inicio, title: 'Cien Chamacos Dijeron' },
   {
     path: 'tablero',
     loadComponent: () => import('./features/tablero/tablero').then((m) => m.PantallaTablero),

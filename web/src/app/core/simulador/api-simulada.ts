@@ -1,4 +1,4 @@
-import { ApiJuego, ResultadoPin } from '../api-juego';
+import { ApiJuego, ResultadoCodigo, ResultadoPin } from '../api-juego';
 import { PartidaNueva } from '../contratos';
 import { CambioPregunta, ListaPreguntas, ModoImportacion, PreguntaEditada, ResultadoImportacion, ResultadoOrden } from '../preguntas';
 import { SimuladorJuego } from './simulador';
@@ -11,6 +11,11 @@ export class ApiSimulada implements ApiJuego {
 
   async entrar(_rol: 'Staff' | 'Presentador', pin: string): Promise<ResultadoPin> {
     return pin === PIN_DEMO ? 'ok' : 'incorrecto';
+  }
+
+  async entrarConCodigo(codigo: string): Promise<ResultadoCodigo> {
+    if (codigo === 'DEMA22') return { rol: 'Staff' };
+    return codigo === 'DEMP22' ? { rol: 'Presentador' } : 'incorrecto';
   }
 
   async salir(): Promise<void> {

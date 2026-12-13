@@ -3,10 +3,14 @@ import { PartidaNueva, RolPantalla } from './contratos';
 import { CambioPregunta, ErrorApi, ListaPreguntas, ModoImportacion, PreguntaEditada, ResultadoImportacion, ResultadoOrden } from './preguntas';
 
 export type ResultadoPin = 'ok' | 'incorrecto' | 'bloqueado' | 'error';
+/** Entrar con un código de sala: si sale bien, el rol que abre ese código. */
+export type ResultadoCodigo = { rol: 'Staff' | 'Presentador' } | Exclude<ResultadoPin, 'ok'>;
 
 /** REST del servidor (docs/06-contratos.md, "Sesión"). */
 export interface ApiJuego {
   entrar(rol: Exclude<RolPantalla, 'Tablero'>, pin: string): Promise<ResultadoPin>;
+  /** `POST /api/sesion/codigo` (ADR 0018). */
+  entrarConCodigo(codigo: string): Promise<ResultadoCodigo>;
   salir(): Promise<void>;
   /** `GET /api/partida/actual`: null si no hay (404). */
   partidaActual(): Promise<string | null>;
@@ -42,6 +46,23 @@ export class ApiHttp implements ApiJuego {
         body: JSON.stringify({ rol, pin }),
       });
       if (r.status === 204 || r.ok) return 'ok';
+      if (r.status === 401) return 'incorrecto';
+      if (r.status === 429) return 'bloqueado';
+      return 'error';
+    } catch {
+      return 'error';
+    }
+  }
+
+  async entrarConCodigo(codigo: string): Promise<ResultadoCodigo> {
+    try {
+      const r = await this.f('/api/sesion/codigo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ codigo }),
+      });
+      if (r.ok) return { rol: ((await r.json()) as { rol: 'Staff' | 'Presentador' }).rol };
       if (r.status === 401) return 'incorrecto';
       if (r.status === 429) return 'bloqueado';
       return 'error';
@@ -151,6 +172,17 @@ export class Sesion {
   async entrar(rol: 'Staff' | 'Presentador', pin: string): Promise<ResultadoPin> {
     const r = await this.api.entrar(rol, pin);
     if (r === 'ok') sessionStorage.setItem(this.clave(rol), '1');
+    return r;
+  }
+
+  async entrarConCodigo(codigo: string): Promise<ResultadoCodigo> {
+    const r = await this.api.entrarConCodigo(codigo);
+    if (typeof r === 'object') {
+      // El servidor tiene una sola cookie: la sesión nueva reemplaza a la de cualquier otro rol.
+      this.olvidar('Staff');
+      this.olvidar('Presentador');
+      sessionStorage.setItem(this.clave(r.rol), '1');
+    }
     return r;
   }
 
