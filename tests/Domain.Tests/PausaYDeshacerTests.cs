@@ -126,7 +126,7 @@ public class PausaTests
 
         Assert.Equal(TipoPausa.Sistema, j.Estado.Pausa!.Tipo);
         Assert.Equal(TimeSpan.FromSeconds(4), j.Estado.Pausa.RestanteReloj);
-        Assert.Equal("Pausa: esperando al staff", j.Tablero.Aviso);
+        Assert.Equal("Pausa: esperando al árbitro", j.Tablero.Aviso);
         var tarde = j.En(5).Manda(C.Vencido(reloj.TimerId, reloj.Generacion));
         Assert.Empty(tarde.Eventos);
         Assert.Equal(TipoPausa.Sistema, j.Estado.Pausa.Tipo); // sigue en pausa hasta Reanudar

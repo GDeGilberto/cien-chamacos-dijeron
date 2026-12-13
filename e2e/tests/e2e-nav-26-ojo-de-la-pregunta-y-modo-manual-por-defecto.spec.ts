@@ -15,7 +15,7 @@ test('E2E_NAV_26_el_ojo_del_staff_muestra_la_pregunta_en_el_tablero_en_el_cara_a
   await expect(ojo).toContainText('No se ve en el tablero');
   expect(tablero.vigia.estado.pregunta).toBeNull();
   expect(await tablero.contiene(p.texto)).toBe(false);
-  await expect(tablero.page.getByText('El staff lee la pregunta en voz alta…')).toBeVisible();
+  await expect(tablero.page.getByText('El árbitro lee la pregunta en voz alta…')).toBeVisible();
   // La línea inútil de la respuesta #1 ya no existe.
   await expect(staff.page.getByText(/SOLO TÚ/i)).toHaveCount(0);
 

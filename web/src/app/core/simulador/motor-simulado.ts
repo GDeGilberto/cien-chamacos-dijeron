@@ -899,7 +899,7 @@ const PREFIJO_DESHACER = 'Se deshizo';
 /** Igual que `Proyector.AvisoTablero` del servidor. */
 function avisoTablero(e: EstadoSim): string | null {
   if (e.anuncio) return e.anuncio.startsWith(PREFIJO_DESHACER) ? 'Se deshizo la última acción' : e.anuncio;
-  if (e.pausa) return e.pausa === 'Sistema' ? 'Pausa: esperando al staff' : e.pausa === 'Recuperada' ? 'Pausa: en un momento seguimos' : 'Pausa';
+  if (e.pausa) return e.pausa === 'Sistema' ? 'Pausa: esperando al árbitro' : e.pausa === 'Recuperada' ? 'Pausa: en un momento seguimos' : 'Pausa';
   switch (e.fase) {
     case 'Robo':
       return '¡Robo!';
@@ -962,17 +962,17 @@ export function vistaPresentador(e: EstadoSim): VistaPresentador {
 function guionDe(e: EstadoSim): [string, string | null] {
   const n = (q: Equipo) => e.equipos[q].nombre;
   const q = preguntaActual(e);
-  if (e.pausa) return ['Los relojes están detenidos. Platica con el público mientras el staff reanuda.', null];
+  if (e.pausa) return ['Los relojes están detenidos. Platica con el público mientras el árbitro reanuda.', null];
   switch (e.fase) {
     case 'Preparando':
       if (e.empezada)
         return [
           'Las reglas: el capitán que gane el botón responde primero. Con 3 errores el otro equipo puede robar. ¡Las últimas rondas valen doble y triple!',
-          'Cuando el staff toque SIGUIENTE empieza la ronda 1.',
+          'Cuando el árbitro toque SIGUIENTE empieza la ronda 1.',
         ];
       return [
         `¡Bienvenidos! Hoy juegan ${n('A')} contra ${n('B')}. ¡Capitanes al frente!`,
-        'Cuando el staff toque EMPEZAR, explica las reglas.',
+        'Cuando el árbitro toque EMPEZAR, explica las reglas.',
       ];
     case 'CaraACara':
     case 'Desempate': {
@@ -983,7 +983,7 @@ function guionDe(e: EstadoSim): [string, string | null] {
           `${previo}Escuchen bien: “${q?.texto ?? ''}”. ¡Al botón!`,
           'Léela cuando los capitanes estén listos. Al ganar el botón, se muestra en el tablero.',
         ];
-      if (cara.paso === 'Sorteo') return ['¡Seguimos empatados! Lo decide un volado.', 'El staff lanza la moneda.'];
+      if (cara.paso === 'Sorteo') return ['¡Seguimos empatados! Lo decide un volado.', 'El árbitro lanza la moneda.'];
       const quien = respondeEnCara(e)!;
       const jugadorQ = jugadorEnTurno(e, quien) ?? n(quien);
       if (cara.paso === 'MuerteSubita')
@@ -991,7 +991,7 @@ function guionDe(e: EstadoSim): [string, string | null] {
           e.intentos.length <= 2
             ? `¡Muerte súbita! Nadie le atinó. El que acierte primero se queda con el control. ${n(quien)}: ${jugadorQ}, ¡sigues tú!`
             : `No está. ${n(quien)}: ${jugadorQ}, ¡te toca!`,
-          'Repite la respuesta para que el staff la marque.',
+          'Repite la respuesta para que el árbitro la marque.',
         ];
       if (cara.paso === 'RespondePrimero')
         return [`¡${n(quien)} ganaron el botón! ${jugadorQ}, ¿qué respondes?`, `Si no está la #1, contesta ${n(rival(quien))}.`];
@@ -1003,11 +1003,11 @@ function guionDe(e: EstadoSim): [string, string | null] {
       if (e.xs === 2)
         return [`¡Dos errores! ${j}, piénsalo bien. ${n(rival(equipo))}, prepárense para robar.`, null];
       if (e.pasoControl === 'Respondiendo')
-        return ['Espera en silencio. Si contesta, dile al staff cuál respuesta es.', null];
+        return ['Espera en silencio. Si contesta, dile al árbitro cuál respuesta es.', null];
       const faltan = (q?.respuestas.length ?? 0) - e.reveladas.length;
       if (e.modoManual)
-        return [`${j}, repite la pregunta y responde. Quedan ${faltan} respuestas.`, 'Escucha la respuesta; el staff la marca.'];
-      return [`${j}, repite la pregunta y responde. Quedan ${faltan} respuestas.`, 'El staff toca “Ya repitió” y corren 5 s.'];
+        return [`${j}, repite la pregunta y responde. Quedan ${faltan} respuestas.`, 'Escucha la respuesta; el árbitro la marca.'];
+      return [`${j}, repite la pregunta y responde. Quedan ${faltan} respuestas.`, 'El árbitro toca “Ya repitió” y corren 5 s.'];
     }
     case 'Robo': {
       const ladron = rival(e.enControl!);
@@ -1026,7 +1026,7 @@ function guionDe(e: EstadoSim): [string, string | null] {
       const g = e.ganador!;
       return [
         `¡Y los ganadores son ${n(g)} con ${e.marcador[g]} puntos! Un aplauso también para ${n(rival(g))}.`,
-        'El staff decide si sigue otra partida.',
+        'El árbitro decide si sigue otra partida.',
       ];
     }
     case 'Abandonada':

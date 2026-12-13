@@ -20,7 +20,7 @@ test.describe('E2E-NAV-13 pausa operativa (R-PAU-01 a 03)', () => {
     expect(staff.comun.reloj?.venceEpochMs).toBeNull();
     for (const v of [staff.vigia, tablero.vigia, presentador!.vigia]) expect(v.comun?.pausa).toBe('Operativa');
     await expect(tablero.page.getByText('PAUSA', { exact: true })).toBeVisible();
-    await expect(tablero.page.getByText('El staff reanudará la partida')).toBeVisible();
+    await expect(tablero.page.getByText('El árbitro reanudará la partida')).toBeVisible();
     await expect(presentador!.page.getByText('PARTIDA EN PAUSA')).toBeVisible();
     await expect(staff.page.getByRole('dialog', { name: 'PARTIDA EN PAUSA' })).toBeVisible();
     // En pausa no hay botones de juego: solo Reanudar y Terminar (R-PAU-03).

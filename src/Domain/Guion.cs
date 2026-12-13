@@ -35,18 +35,18 @@ public static class Guion
         ArgumentNullException.ThrowIfNull(e);
         if (e.Pausa is not null)
         {
-            return "Espera a que el staff reanude.";
+            return "Espera a que el árbitro reanude.";
         }
 
         return e.Fase switch
         {
-            Fase.Preparando when !e.Empezada => "Espera a que el staff toque EMPEZAR.",
-            Fase.Preparando => "Explica las reglas; el staff abre la ronda 1.",
+            Fase.Preparando when !e.Empezada => "Espera a que el árbitro toque EMPEZAR.",
+            Fase.Preparando => "Explica las reglas; el árbitro abre la ronda 1.",
             Fase.CaraACara or Fase.Desempate when e.CaraACara?.Paso == PasoCara.EsperandoBoton =>
-                "Lee la pregunta; el staff marca quién ganó el botón.",
-            Fase.CaraACara or Fase.Desempate => "Repite la respuesta para que el staff la marque.",
-            Fase.Control when e.ModoManual => "Escucha la respuesta; el staff la marca.",
-            Fase.Control => "Cuando repita la pregunta, el staff toca \"Ya repetí\".",
+                "Lee la pregunta; el árbitro marca quién ganó el botón.",
+            Fase.CaraACara or Fase.Desempate => "Repite la respuesta para que el árbitro la marque.",
+            Fase.Control when e.ModoManual => "Escucha la respuesta; el árbitro la marca.",
+            Fase.Control => "Cuando repita la pregunta, el árbitro toca \"Ya repetí\".",
             Fase.Robo => "Tienen una sola respuesta.",
             Fase.FinRonda => "Sigue la próxima ronda.",
             _ => null,

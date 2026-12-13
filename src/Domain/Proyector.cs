@@ -220,7 +220,7 @@ public sealed class Proyector(IMotor motor) : IProyector
         {
             return pausa.Tipo switch
             {
-                TipoPausa.Sistema => "Pausa: esperando al staff",
+                TipoPausa.Sistema => "Pausa: esperando al árbitro",
                 TipoPausa.Recuperada => "Pausa: en un momento seguimos",
                 _ => "Pausa",
             };
