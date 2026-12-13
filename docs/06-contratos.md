@@ -21,6 +21,7 @@ Versión Navidad. Los tipos viven en C# (`src/Domain/Comandos.cs`, `src/Domain/V
 | `GET` | `/ops/estado` | header `X-Ops-Clave` | `{ partidasActivas: [...] }` |
 | `POST` | `/ops/respaldo` | header `X-Ops-Clave` | `{ archivo }` (`VACUUM INTO`) |
 
+- En la web, `/` pide el código y `/c/<código>` (enlace de invitación) lo canjea solo y lleva a la pantalla del rol.
 - Los PIN de staff y presentador se configuran en el servidor (`.env`: `PIN_STAFF`, `PIN_PRESENTADOR`). Nunca se muestran en el proyector.
 - El tablero no necesita PIN: solo recibe la vista del tablero, que no tiene nada secreto.
 
