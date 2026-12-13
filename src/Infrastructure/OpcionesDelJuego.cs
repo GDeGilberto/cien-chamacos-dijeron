@@ -56,6 +56,17 @@ public sealed class OpcionesDelJuego
     /// <summary>Horas sin ningún comando tras las que una partida queda Abandonada (R-FIN-04). 0 = no caducan.</summary>
     public int CaducidadPartidaHoras { get; set; } = 12;
 
+    /// <summary>Conexiones al hub a la vez, en total y desde una misma IP. 0 = sin tope.</summary>
+    public int MaxConexiones { get; set; } = 500;
+
+    public int MaxConexionesPorIp { get; set; } = 40;
+
+    /// <summary>Llamadas al hub que una conexión puede hacer cada 10 segundos. 0 = sin límite.</summary>
+    public int LlamadasPorConexion { get; set; } = 60;
+
+    /// <summary>Bytes del mensaje más grande que el hub acepta de un cliente. Los comandos pesan unos cientos.</summary>
+    public int TamanoMaximoDeMensaje { get; set; } = 8 * 1024;
+
     /// <summary>Marca la cookie como <c>Secure</c>. Solo cuando haya HTTPS (08-seguridad.md).</summary>
     public bool CookieSegura { get; set; }
 }

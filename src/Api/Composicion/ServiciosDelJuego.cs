@@ -12,6 +12,7 @@ using CienChamacos.Infrastructure;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.Options;
 
@@ -49,7 +50,13 @@ internal static class ServiciosDelJuego
         services.AddHostedService<ArranqueDelJuego>();
         services.AddHostedService(sp => sp.GetRequiredService<CaducidadDePartidas>()); // después de recuperar
 
+        services.AddSingleton<LimitesDelHub>();
         services.AddSignalR().AddJsonProtocol(o => JsonJuego.Configurar(o.PayloadSerializerOptions));
+        services.AddOptions<HubOptions>().Configure<IOptions<OpcionesDelJuego>>((hub, o) =>
+        {
+            hub.MaximumReceiveMessageSize = o.Value.TamanoMaximoDeMensaje;
+            hub.AddFilter<LimitesDelHub>();
+        });
         services.ConfigureHttpJsonOptions(o => JsonJuego.Configurar(o.SerializerOptions));
         services.AddProblemDetails();
 
