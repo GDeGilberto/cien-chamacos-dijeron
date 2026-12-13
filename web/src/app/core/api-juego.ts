@@ -6,6 +6,14 @@ export type ResultadoPin = 'ok' | 'incorrecto' | 'bloqueado' | 'error';
 /** Entrar con un código de sala: si sale bien, el rol que abre ese código. */
 export type ResultadoCodigo = { rol: 'Staff' | 'Presentador' } | Exclude<ResultadoPin, 'ok'>;
 
+export interface VinculoNuevo {
+  numero: string;
+  secreto: string;
+  venceEnSegundos: number;
+}
+export type ResultadoCanje = 'pendiente' | 'listo' | 'vencido';
+export type ResultadoVinculo = 'ok' | 'noExiste' | 'sinPermiso' | 'bloqueado' | 'error';
+
 export interface Invitaciones {
   arbitro: string;
   presentador: string;
@@ -17,6 +25,12 @@ export interface ApiJuego {
   /** `POST /api/sesion/codigo` (ADR 0018). */
   entrarConCodigo(codigo: string): Promise<ResultadoCodigo>;
   salir(): Promise<void>;
+  /** `POST /api/vinculos`: la pantalla grande pide su número (R-SAL-10). */
+  pedirVinculo(): Promise<VinculoNuevo>;
+  /** `POST /api/vinculos/canjear`: con 'listo' el navegador ya tiene la cookie de tablero. */
+  canjearVinculo(secreto: string): Promise<ResultadoCanje>;
+  /** `POST /api/vinculos/confirmar` (árbitro). */
+  confirmarVinculo(numero: string): Promise<ResultadoVinculo>;
   /** `POST /api/invitaciones` (solo el árbitro con PIN): los códigos para invitar. */
   invitaciones(): Promise<Invitaciones>;
   /** `GET /api/partida/actual`: null si no hay (404). */
@@ -80,6 +94,34 @@ export class ApiHttp implements ApiJuego {
 
   async salir(): Promise<void> {
     await this.f('/api/sesion', { method: 'DELETE', credentials: 'same-origin' }).catch(() => undefined);
+  }
+
+  async pedirVinculo(): Promise<VinculoNuevo> {
+    return (await (await this.pedir('/api/vinculos', { method: 'POST' })).json()) as VinculoNuevo;
+  }
+
+  async canjearVinculo(secreto: string): Promise<ResultadoCanje> {
+    const r = await this.enviarJson('/api/vinculos/canjear', { secreto });
+    if (r.status === 202) return 'pendiente';
+    if (r.status === 410) return 'vencido';
+    if (r.ok) return 'listo';
+    throw new ErrorApi(r.status, '');
+  }
+
+  async confirmarVinculo(numero: string): Promise<ResultadoVinculo> {
+    try {
+      const r = await this.enviarJson('/api/vinculos/confirmar', { numero });
+      if (r.ok) return 'ok';
+      if (r.status === 404) return 'noExiste';
+      if (r.status === 401 || r.status === 403) return 'sinPermiso';
+      return r.status === 429 ? 'bloqueado' : 'error';
+    } catch {
+      return 'error';
+    }
+  }
+
+  private enviarJson(url: string, cuerpo: unknown): Promise<Response> {
+    return this.f(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(cuerpo) });
   }
 
   async invitaciones(): Promise<Invitaciones> {
@@ -209,6 +251,10 @@ export class Sesion {
   /** Cierra la sesión de este aparato; la partida sigue (R-SAL-09). */
   async salir(): Promise<void> {
     await this.api.salir();
+    this.olvidarTodo();
+  }
+
+  olvidarTodo() {
     this.olvidar('Staff');
     this.olvidar('Presentador');
     sessionStorage.removeItem('cc_sesion_sala');

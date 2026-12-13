@@ -47,6 +47,7 @@
             <p class="c-nota ayuda">{{ t.sonidoAyuda }}</p>
           </li>
         }
+        <li><a class="opcion c-cuerpo-grande" routerLink="/conectar" queryParamsHandling="preserve">{{ tco.boton }}</a></li>
         @if (a.puede('Pausar')) {
           <li><button type="button" class="opcion c-cuerpo-grande" [disabled]="a.deshabilitado('Pausar')" (click)="enviarYcerrar(a.enviar('Pausar', {}))">{{ t.pausar }}</button></li>
         }

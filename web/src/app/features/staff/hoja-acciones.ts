@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Equipo } from '../../core/contratos';
 import { TEXTOS } from '../../core/textos';
@@ -12,7 +13,7 @@ type Vista = 'menu' | 'ajustar' | 'terminar';
 /** P-STF-20 Más acciones (hoja inferior), ajuste de marcador y P-STF-21 Terminar partida. */
 @Component({
   selector: 'app-hoja-acciones',
-  imports: [FormsModule, BotonStaff, BotonMantener, Dialogo],
+  imports: [FormsModule, BotonStaff, BotonMantener, Dialogo, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './hoja-acciones.html',
   styleUrl: './hoja-acciones.scss',
@@ -20,6 +21,7 @@ type Vista = 'menu' | 'ajustar' | 'terminar';
 export class HojaAcciones {
   protected readonly a = inject(AccionesStaff);
   protected readonly t = TEXTOS.staff;
+  protected readonly tco = TEXTOS.conectar;
   protected readonly vista = signal<Vista>('menu');
   protected readonly equipoAjuste = signal<Equipo>('A');
   protected readonly puntosAjuste = signal<number | null>(null);

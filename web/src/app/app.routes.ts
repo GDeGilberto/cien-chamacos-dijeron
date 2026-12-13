@@ -17,6 +17,16 @@ export const routes: Routes = [
   // Enlace de invitación (ADR 0018): la portada canjea el código y manda a la pantalla del rol.
   { path: 'c/:codigo', loadComponent: inicio, title: 'Cien Chamacos Dijeron' },
   {
+    path: 'pantalla',
+    loadComponent: () => import('./features/pantalla/pantalla').then((m) => m.PantallaVincular),
+    title: 'Pantalla grande · Cien Chamacos',
+  },
+  {
+    path: 'conectar',
+    loadComponent: () => import('./features/conectar/conectar').then((m) => m.PantallaConectar),
+    title: 'Conectar pantalla · Cien Chamacos',
+  },
+  {
     path: 'tablero',
     loadComponent: () => import('./features/tablero/tablero').then((m) => m.PantallaTablero),
     title: 'Tablero · Cien Chamacos',

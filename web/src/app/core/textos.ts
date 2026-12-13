@@ -2,6 +2,28 @@ import { CodigoRechazo } from './contratos';
 
 /** Textos es-MX de la app. Un solo lugar para revisarlos. */
 export const TEXTOS = {
+  pantalla: {
+    volver: '‹ Volver al inicio',
+    titulo: 'PARA CONECTAR ESTA PANTALLA',
+    instruccion: 'En el celular del árbitro toca «Conectar pantalla» y escribe',
+    sinArbitro: '¿Nadie es árbitro todavía? Organiza un juego desde tu celular.',
+    pidiendo: 'Pidiendo el número…',
+    error: 'No hay respuesta del servidor. Se intenta otra vez.',
+  },
+  conectar: {
+    volver: '‹ Volver al árbitro',
+    titulo: 'CONECTAR PANTALLA',
+    instruccion: 'Escribe el número que ves en la tele. Confírmalo solo si la tienes a la vista.',
+    listo: 'Listo. La pantalla ya muestra tu juego.',
+    borrar: 'Borrar',
+    boton: 'CONECTAR PANTALLA',
+    errores: {
+      noExiste: 'Ese número no está esperando. Revisa la tele y escríbelo otra vez.',
+      sinPermiso: 'En este celular no has entrado como árbitro.',
+      bloqueado: 'Demasiados intentos. Espera un minuto.',
+      error: 'No hay respuesta del servidor. Revisa tu internet.',
+    },
+  },
   salir: {
     boton: 'Salir',
     titulo: '¿Salir del juego?',
@@ -12,7 +34,8 @@ export const TEXTOS = {
     proyector: '‹ Salir del proyector',
   },
   invitar: {
-    aviso: 'Invita al presentador y conecta el proyector',
+    aviso: 'Invita al presentador y conecta la pantalla grande',
+    avisoSinInvitar: 'Conecta la pantalla grande',
     boton: 'INVITAR',
     volver: '‹ Volver',
     titulo: 'INVITA A TU EQUIPO',
@@ -21,8 +44,8 @@ export const TEXTOS = {
     whatsapp: 'MANDAR POR WHATSAPP',
     mensaje: (papel: 'PRESENTADOR' | 'ÁRBITRO', enlace: string) =>
       `Te toca ser ${papel} en Cien Chamacos Dijeron 🎄\n\nToca para entrar:\n${enlace}`,
-    proyector: 'Proyector',
-    proyectorDetalle: 'Abre el juego en la laptop y toca «Pantalla grande (tele o proyector)».',
+    proyector: 'Pantalla grande',
+    proyectorDetalle: 'Abre el juego en la tele o laptop, toca «Pantalla grande» y conéctala con su número.',
     cargando: 'Preparando los códigos…',
     error: 'No se pudieron pedir los códigos.',
     reintentar: 'Reintentar',

@@ -1,4 +1,4 @@
-import { ApiJuego, Invitaciones, ResultadoCodigo, ResultadoPin } from '../api-juego';
+import { ApiJuego, Invitaciones, ResultadoCanje, ResultadoCodigo, ResultadoPin, ResultadoVinculo, VinculoNuevo } from '../api-juego';
 import { PartidaNueva } from '../contratos';
 import { CambioPregunta, ListaPreguntas, ModoImportacion, PreguntaEditada, ResultadoImportacion, ResultadoOrden } from '../preguntas';
 import { SimuladorJuego } from './simulador';
@@ -16,6 +16,22 @@ export class ApiSimulada implements ApiJuego {
   async entrarConCodigo(codigo: string): Promise<ResultadoCodigo> {
     if (codigo === 'DEMA22') return { rol: 'Staff' };
     return codigo === 'DEMP22' ? { rol: 'Presentador' } : 'incorrecto';
+  }
+
+  private consultas = 0;
+
+  async pedirVinculo(): Promise<VinculoNuevo> {
+    this.consultas = 0;
+    return { numero: '4821', secreto: 'demo', venceEnSegundos: 300 };
+  }
+
+  /** En la demo no hay otro aparato que confirme: se conecta sola a la tercera consulta. */
+  async canjearVinculo(): Promise<ResultadoCanje> {
+    return ++this.consultas >= 3 ? 'listo' : 'pendiente';
+  }
+
+  async confirmarVinculo(numero: string): Promise<ResultadoVinculo> {
+    return numero === '4821' ? 'ok' : 'noExiste';
   }
 
   async invitaciones(): Promise<Invitaciones> {
