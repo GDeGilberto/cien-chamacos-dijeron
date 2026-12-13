@@ -278,6 +278,9 @@ Todo se puede poner en `deploy/.env` como variable de entorno (`Juego__Clave=val
 | `Juego__MaxPartidasActivas` | 20 | Partidas sin terminar a la vez; al llegar, crear otra responde `429`. `0` = sin tope |
 | `Juego__CreacionesPorIp` | 10 | Partidas que una IP puede crear en 10 minutos. `0` = sin límite |
 | `Juego__CaducidadPartidaHoras` | 12 | Horas sin comandos para darla por abandonada (R-FIN-04). `0` = no caducan |
+| `Juego__MaxConexiones` / `Juego__MaxConexionesPorIp` | 500 / 40 | Conexiones al hub a la vez, en total y por IP. `0` = sin tope |
+| `Juego__LlamadasPorConexion` | 60 | Llamadas al hub por conexión cada 10 segundos. `0` = sin límite |
+| `Juego__TamanoMaximoDeMensaje` | 8192 | Bytes del mensaje más grande que el hub acepta de un cliente |
 
 ## Desarrollo local
 
