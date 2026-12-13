@@ -46,6 +46,7 @@ internal static class ServiciosDelJuego
         services.AddSingleton<IPublicadorDeVistas>(sp => sp.GetRequiredService<PublicadorSignalR>());
         services.AddSingleton<CatalogoDeComandos>();
         services.AddSingleton<LimitesDePin>();
+        services.AddSingleton<VinculosDeProyector>();
         services.AddSingleton<TurnoDeCreacion>();
         services.AddSingleton<CaducidadDePartidas>();
         services.AddSingleton<IProtectorDeCodigos, ProtectorDeCodigos>();
@@ -138,6 +139,7 @@ internal static class ServiciosDelJuego
         app.MapOperacion();
         app.MapSesion();
         app.MapInvitaciones();
+        app.MapVinculos();
         app.MapPartidas();
         app.MapPreguntas();
         app.MapMusica();
