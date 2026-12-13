@@ -13,6 +13,7 @@ import { ContadorX } from '../../shared/ui/contador-x';
 import { Marcador } from '../../shared/ui/marcador';
 import { PildoraRonda } from '../../shared/ui/pildora-ronda';
 import { Reloj } from '../../shared/ui/reloj';
+import { Salir } from '../../shared/ui/salir';
 
 /**
  * `/presentador`: celular con el guion "Di esto" (P-PRE-01 a 18). Solo lectura en Navidad:
@@ -20,7 +21,7 @@ import { Reloj } from '../../shared/ui/reloj';
  */
 @Component({
   selector: 'app-presentador',
-  imports: [Aviso, Casilla, ContadorX, Intentos, Marcador, PildoraRonda, Reloj],
+  imports: [Aviso, Casilla, ContadorX, Intentos, Marcador, PildoraRonda, Reloj, Salir],
   providers: [PROVEEDORES_CONEXION, SeguidorDePartida],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { 'data-theme': 'presentador' },

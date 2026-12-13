@@ -1,4 +1,5 @@
 <main #principal (keydown)="alTeclado($event)" tabindex="-1" [attr.aria-label]="t.titulo">
+  <a class="c-cuerpo volver" routerLink="/" queryParamsHandling="preserve">{{ volver }}</a>
   <p class="c-rotulo estado"><span class="punto" aria-hidden="true"></span>{{ sinConectar }}</p>
   <h1 class="c-titulo">{{ t.titulo }}</h1>
   <p class="c-cuerpo instruccion">{{ t.instruccion(rolTexto()) }}</p>

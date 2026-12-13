@@ -206,6 +206,14 @@ export class Sesion {
     return r;
   }
 
+  /** Cierra la sesión de este aparato; la partida sigue (R-SAL-09). */
+  async salir(): Promise<void> {
+    await this.api.salir();
+    this.olvidar('Staff');
+    this.olvidar('Presentador');
+    sessionStorage.removeItem('cc_sesion_sala');
+  }
+
   olvidar(rol: 'Staff' | 'Presentador') {
     sessionStorage.removeItem(this.clave(rol));
   }

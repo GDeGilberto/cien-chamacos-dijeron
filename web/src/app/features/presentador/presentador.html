@@ -2,13 +2,14 @@
 @let c = comun();
 <header class="estado">
   <span class="punto" [class.gris]="conexion.transporte() !== 'conectado'" aria-hidden="true"></span>
-  <span class="c-rotulo">{{ conexion.transporte() === 'conectado' ? tc.conectado : tc.sinConectar }} · {{ t.rol }}</span>
+  <span class="c-rotulo">{{ conexion.transporte() === 'conectado' ? tc.conectado : tc.sinConectar }}<span [class.solo-lector]="!!c?.ronda?.numero && conexion.transporte() === 'conectado'"> · {{ t.rol }}</span></span>
   <span class="espacio"></span>
   @if (c?.ronda; as r) {
     @if (r.numero > 0) {
       <app-pildora-ronda [ronda]="r" variante="presentador" />
     }
   }
+  <app-salir />
 </header>
 
 @if (conexion.reconectando()) {

@@ -15,8 +15,8 @@ describe('PantallaPresentador', () => {
       expect(el.textContent).toContain(t.diEsto);
       expect(el.textContent).toContain(v.guion);
       expect(el.textContent).toContain(t.responden('LOS TAMALEROS'));
-      // Solo lectura: no hay botones de comandos (solo las pestañas).
-      const botones = [...el.querySelectorAll('button')].filter((b) => b.getAttribute('role') !== 'tab');
+      // Solo lectura: no hay botones de comandos (solo las pestañas y «Salir»).
+      const botones = [...el.querySelectorAll('button')].filter((b) => b.getAttribute('role') !== 'tab' && !b.closest('app-salir'));
       expect(botones).toHaveLength(0);
     } finally {
       sim.cerrar();

@@ -2,6 +2,15 @@ import { CodigoRechazo } from './contratos';
 
 /** Textos es-MX de la app. Un solo lugar para revisarlos. */
 export const TEXTOS = {
+  salir: {
+    boton: 'Salir',
+    titulo: '¿Salir del juego?',
+    detalle: 'La partida sigue. Para volver necesitas tu PIN o tu código.',
+    seguir: 'SEGUIR AQUÍ',
+    si: 'SÍ, SALIR',
+    volver: '‹ Volver',
+    proyector: '‹ Salir del proyector',
+  },
   invitar: {
     aviso: 'Invita al presentador y conecta el proyector',
     boton: 'INVITAR',
@@ -13,7 +22,7 @@ export const TEXTOS = {
     mensaje: (papel: 'PRESENTADOR' | 'ÁRBITRO', enlace: string) =>
       `Te toca ser ${papel} en Cien Chamacos Dijeron 🎄\n\nToca para entrar:\n${enlace}`,
     proyector: 'Proyector',
-    proyectorDetalle: 'Abre el juego en la laptop y toca «Usar esta pantalla como proyector».',
+    proyectorDetalle: 'Abre el juego en la laptop y toca «Pantalla grande (tele o proyector)».',
     cargando: 'Preparando los códigos…',
     error: 'No se pudieron pedir los códigos.',
     reintentar: 'Reintentar',
@@ -386,8 +395,11 @@ export const TEXTOS = {
     pregunta: '¿Te pasaron un código?',
     codigo: 'Código de 6 letras o números',
     entrar: 'ENTRAR',
+    preguntaApoyo: 'Me invitaron a un juego',
     organizar: 'ORGANIZAR UN JUEGO',
-    proyector: 'Usar esta pantalla como proyector',
+    organizarApoyo: 'Voy a ser el árbitro',
+    proyector: 'Pantalla grande (tele o proyector)',
+    proyectorApoyo: 'Necesitas un árbitro con su celular',
     presentadorPin: 'Entrar como presentador con PIN',
     creditos: 'Créditos',
     incompleto: 'El código tiene 6 letras o números.',
