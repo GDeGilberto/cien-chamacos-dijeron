@@ -27,5 +27,6 @@ Formato MADR 4 corto, en español. Cada ADR tiene Contexto, Opciones considerada
 | 0015 | Proveedor de IA | Pendiente (F2) | — |
 | 0016 | Encuesta previa | Pendiente (F4) | — |
 | [0017](0017-licencia-nombre-y-marca.md) | Licencia, nombre y marca | Borrador | 2026-12-05 |
+| [0018](0018-salas-codigos-por-rol-y-cuentas.md) | Juegos propios: códigos por rol, cuentas y proyector vinculado | Borrador | 2026-12-12 |
 
 Seguridad: ver [08-seguridad.md](../08-seguridad.md).
