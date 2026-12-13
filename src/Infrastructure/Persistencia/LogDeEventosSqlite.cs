@@ -13,12 +13,13 @@ public sealed class LogDeEventosSqlite(
 {
     private static readonly string[] Terminales = [nameof(Fase.Terminada), nameof(Fase.Abandonada)];
 
-    public async Task CrearPartidaAsync(string partidaId, ConfigPartida config, IReadOnlyList<Pregunta> preguntas, CancellationToken ct)
+    public async Task CrearPartidaAsync(string partidaId, ConfigPartida config, IReadOnlyList<Pregunta> preguntas, CancellationToken ct, string? salaId = null)
     {
         await using var db = await fabrica.CreateDbContextAsync(ct);
         db.Partidas.Add(new PartidaFila
         {
             Id = partidaId,
+            SalaId = salaId,
             ConfigJson = JsonSerializer.Serialize(config, JsonJuego.Opciones),
             PreguntasJson = JsonSerializer.Serialize(preguntas, JsonJuego.Opciones),
             Fase = nameof(Fase.Preparando),
@@ -93,6 +94,23 @@ public sealed class LogDeEventosSqlite(
             .ToListAsync(ct);
     }
 
+    public async Task<string?> SalaDeAsync(string partidaId, CancellationToken ct)
+    {
+        await using var db = await fabrica.CreateDbContextAsync(ct);
+        return await db.Partidas.AsNoTracking().Where(p => p.Id == partidaId).Select(p => p.SalaId).SingleOrDefaultAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<string>> PartidasActivasDeAsync(string? salaId, CancellationToken ct)
+    {
+        await using var db = await fabrica.CreateDbContextAsync(ct);
+        return await db.Partidas.AsNoTracking()
+            .Where(p => p.SalaId == salaId && !Terminales.Contains(p.Fase))
+            .OrderByDescending(p => p.CreadaEpochMs)
+            .ThenBy(p => p.Id)
+            .Select(p => p.Id)
+            .ToListAsync(ct);
+    }
+
     public async Task<IReadOnlyList<string>> PartidasSinActividadAsync(DateTimeOffset limite, CancellationToken ct)
     {
         var desde = limite.ToUnixTimeMilliseconds();
@@ -108,6 +126,7 @@ public sealed class LogDeEventosSqlite(
     {
         await using var db = await fabrica.CreateDbContextAsync(ct);
         return await db.Partidas.AsNoTracking()
+            .Where(p => p.SalaId == null)
             .OrderByDescending(p => p.CreadaEpochMs)
             .ThenBy(p => p.Id)
             .Select(p => p.Id)

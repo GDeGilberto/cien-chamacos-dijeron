@@ -78,9 +78,15 @@ namespace CienChamacos.Infrastructure.Persistencia.Migraciones
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("SalaId")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Fase");
+
+                    b.HasIndex("SalaId");
 
                     b.ToTable("Partidas", (string)null);
                 });
