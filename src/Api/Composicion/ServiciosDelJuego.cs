@@ -44,7 +44,10 @@ internal static class ServiciosDelJuego
         services.AddSingleton<IPublicadorDeVistas>(sp => sp.GetRequiredService<PublicadorSignalR>());
         services.AddSingleton<CatalogoDeComandos>();
         services.AddSingleton<LimitesDePin>();
+        services.AddSingleton<LimitesDeCreacion>();
+        services.AddSingleton<CaducidadDePartidas>();
         services.AddHostedService<ArranqueDelJuego>();
+        services.AddHostedService(sp => sp.GetRequiredService<CaducidadDePartidas>()); // después de recuperar
 
         services.AddSignalR().AddJsonProtocol(o => JsonJuego.Configurar(o.PayloadSerializerOptions));
         services.ConfigureHttpJsonOptions(o => JsonJuego.Configurar(o.SerializerOptions));

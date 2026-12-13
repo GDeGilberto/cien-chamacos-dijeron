@@ -93,6 +93,17 @@ public sealed class LogDeEventosSqlite(
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<string>> PartidasSinActividadAsync(DateTimeOffset limite, CancellationToken ct)
+    {
+        var desde = limite.ToUnixTimeMilliseconds();
+        await using var db = await fabrica.CreateDbContextAsync(ct);
+        return await db.Partidas.AsNoTracking()
+            .Where(p => !Terminales.Contains(p.Fase) && p.CreadaEpochMs < desde
+                && !db.Eventos.Any(e => e.PartidaId == p.Id && e.CommandId != null && e.EnEpochMs >= desde))
+            .Select(p => p.Id)
+            .ToListAsync(ct);
+    }
+
     public async Task<string?> UltimaPartidaAsync(CancellationToken ct)
     {
         await using var db = await fabrica.CreateDbContextAsync(ct);

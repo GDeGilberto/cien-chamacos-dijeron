@@ -1,6 +1,9 @@
+using System.Globalization;
 using CienChamacos.Application;
 using CienChamacos.Domain;
+using CienChamacos.Infrastructure;
 using CienChamacos.Infrastructure.Musica;
+using Microsoft.Extensions.Options;
 
 namespace CienChamacos.Api.Partidas;
 
@@ -20,7 +23,16 @@ internal static class EndpointsDePartidas
         app.MapPost("/api/partidas", CrearAsync).RequireAuthorization(PoliticaStaff);
     }
 
-    private static async Task<IResult> CrearAsync(SolicitudPartida solicitud, IServicioDePartidas servicio, ServicioDeMusica musica, CancellationToken ct)
+    private static async Task<IResult> CrearAsync(
+        SolicitudPartida solicitud,
+        HttpContext http,
+        IServicioDePartidas servicio,
+        ServicioDeMusica musica,
+        LimitesDeCreacion limites,
+        CaducidadDePartidas caducidad,
+        ILogDeEventos log,
+        IOptions<OpcionesDelJuego> opciones,
+        CancellationToken ct)
     {
         var errores = new Dictionary<string, string[]>();
         var a = Equipo(solicitud.EquipoA, "equipoA", errores);
@@ -60,9 +72,32 @@ internal static class EndpointsDePartidas
         }
 
         var config = new ConfigPartida(a, b, multiplicadores, Tiempos.PorDefecto, solicitud.ModoManual ?? true, solicitud.CiclosMuerteSubita, Vacio(cancion)); // D-44: sin relojes por defecto
+        // Contar y crear bajo el mismo candado: dos solicitudes a la vez no pasan del tope.
+        using var turno = await limites.EsperarTurnoAsync(ct);
+
+        var maximo = opciones.Value.MaxPartidasActivas;
+        if (maximo > 0 && (await log.PartidasActivasAsync(ct)).Count >= maximo)
+        {
+            await caducidad.RevisarAsync(ct);
+            if ((await log.PartidasActivasAsync(ct)).Count >= maximo)
+            {
+                return Demasiadas("Hay demasiadas partidas abiertas. Termina alguna antes de crear otra.");
+            }
+        }
+
+        var ip = http.Connection.RemoteIpAddress?.ToString() ?? "desconocida";
+        if (limites.PorIp is { } porIp && porIp.IntentarConsumir(ip, out var reintentarEn) is null)
+        {
+            http.Response.Headers.RetryAfter = Math.Ceiling(reintentarEn.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+            return Demasiadas("Creaste muchas partidas seguidas. Espera unos minutos.");
+        }
+
         var partidaId = await servicio.CrearAsync(config, solicitud.OrdenAleatorio ?? true, ct);
         return Results.Created($"/api/partidas/{partidaId}", new { partidaId });
     }
+
+    private static IResult Demasiadas(string motivo) =>
+        Results.Json(new { error = motivo }, statusCode: StatusCodes.Status429TooManyRequests);
 
     private static EquipoConfig? Equipo(SolicitudEquipo? equipo, string campo, Dictionary<string, string[]> errores)
     {

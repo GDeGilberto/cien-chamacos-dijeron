@@ -56,6 +56,9 @@ public sealed class FabricaDeJuego : WebApplicationFactory<Program>
     /// <summary>Cambios extra a los servicios del host (por ejemplo, un espía del servicio de partidas).</summary>
     public Action<IServiceCollection>? ServiciosExtra { get; init; }
 
+    /// <summary>Claves de configuración que sustituyen a las de abajo (por ejemplo, topes más bajos).</summary>
+    public Dictionary<string, string> Ajustes { get; init; } = [];
+
     public string ArchivoDb => Path.Combine(Carpeta, "juego.db");
 
     public string CarpetaMusica => Path.Combine(Carpeta, "musica");
@@ -76,6 +79,11 @@ public sealed class FabricaDeJuego : WebApplicationFactory<Program>
         builder.UseSetting("Juego:CarpetaMusica", CarpetaMusica);
         builder.UseSetting("Juego:CarpetaLlaves", Path.Combine(Carpeta, "llaves"));
         builder.UseSetting("Juego:MigrarAlArrancar", "true");
+        foreach (var (clave, valor) in Ajustes)
+        {
+            builder.UseSetting(clave, valor);
+        }
+
         builder.ConfigureTestServices(s =>
         {
             s.AddSingleton<IStartupFilter>(new IpRemotaFija(IpRemota));

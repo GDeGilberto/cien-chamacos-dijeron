@@ -81,6 +81,9 @@ public sealed class LogEnMemoria(Bitacora? bitacora = null) : ILogDeEventos
         }
     }
 
+    public Task<IReadOnlyList<string>> PartidasSinActividadAsync(DateTimeOffset limite, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<string>>([]); // La caducidad se prueba con SQLite real (Api.Tests).
+
     public Task<string?> UltimaPartidaAsync(CancellationToken ct)
     {
         lock (_candado)

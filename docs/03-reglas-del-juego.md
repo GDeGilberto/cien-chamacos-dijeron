@@ -47,7 +47,7 @@ Comandos (nombres de `src/Domain/Comandos.cs`). La partida se crea antes por RES
 | `LanzarMoneda` | Sorteo del desempate | R-DES-03 |
 | `Pausar`, `Reanudar` | Pausa operativa y salida de cualquier pausa | R-PAU-01 a 05 |
 | `Deshacer` | Revierte la última acción del dueño | R-DSH-01 a 04 |
-| `TerminarPartida` | Termina a la mitad | R-FIN-02 |
+| `TerminarPartida` | Termina a la mitad; también lo manda el servidor a una partida abandonada | R-FIN-02, R-FIN-04 |
 | `RelojVencido(timerId, generacion)` | Lo encola el servidor | [ADR 0004](adr/0004-relojes-en-el-servidor.md) |
 
 Rechazos (`CodigoRechazo`): `NoPermitido`, `EstadoInvalido`, `TurnoObsoleto`, `DatosInvalidos`, `PreguntasInsuficientes`. Un rechazo no cambia nada del estado.
@@ -191,6 +191,7 @@ Las ❓ del plan quedaron cerradas por D18 (preguntas 8 a 15) y R-CAC-01/02 camb
 | R-FIN-01 | Gana quien tenga más puntos; con empate, desempate | Sí |
 | R-FIN-02 | Terminar a la mitad deja la partida "Abandonada", fuera del ranking | Sí |
 | R-FIN-03 | "Qué sigue" y ranking del evento | No (F3) |
+| R-FIN-04 | Una partida sin ningún comando durante 12 horas (configurable) queda "Abandonada" | Sí |
 
 ## 3. Partida de ejemplo
 
@@ -710,6 +711,15 @@ En la ronda ya no hay ciclos ni tope: ver R-CAC-13. La pregunta de reemplazo sol
 - **Entonces** `Abandonada`; marcador 70 – 40 guardado; sin ganador; R5 cancelado; fuera del ranking. Cualquier comando posterior → `EstadoInvalido`.
 
 - También se acepta desde cualquier pausa.
+
+### R-FIN-04 · Caducidad de partidas abandonadas
+
+- **Dado** una partida sin terminar cuyo último comando fue hace más de 12 horas (o creada hace más de 12 horas sin ningún comando)
+- **Cuando** el servidor revisa (al arrancar y cada 15 minutos)
+- **Entonces** manda `TerminarPartida` como `Sistema`: queda `Abandonada`, como en R-FIN-02.
+
+- La pausa recuperada que deja cada reinicio no cuenta como actividad.
+- El plazo se cambia con `Juego__CaducidadPartidaHoras`; `0` lo apaga.
 
 ## 5. Tablas de decisión
 
