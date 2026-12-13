@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
+import { Sesion } from '../../core/api-juego';
 import { ConexionJuego, DURACION_AVISO_MS } from '../../core/conexion-juego';
 import { PROVEEDORES_CONEXION } from '../../core/proveedores';
 import { SeguidorDePartida } from '../../core/seguidor-de-partida';
@@ -16,6 +17,7 @@ import { CrearPartida } from './crear-partida';
 import { FinRondaStaff } from './fin-ronda-staff';
 import { FinalStaff } from './final-staff';
 import { HojaAcciones } from './hoja-acciones';
+import { Invitar } from './invitar';
 import { PieStaff } from './pie-staff';
 import { RondaStaff } from './ronda-staff';
 
@@ -37,6 +39,7 @@ export type PantallaStaffId = 'cargando' | 'crear' | 'lista' | 'cara' | 'ronda' 
     FinalStaff,
     HojaAcciones,
     PieStaff,
+    Invitar,
   ],
   providers: [PROVEEDORES_CONEXION, SeguidorDePartida, AccionesStaff],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,6 +55,10 @@ export class PantallaStaff implements OnInit {
   private readonly destruccion = inject(DestroyRef);
   protected readonly t = TEXTOS.staff;
   protected readonly tc = TEXTOS.conexion;
+  protected readonly ti = TEXTOS.invitar;
+  /** Solo quien entró con el PIN reparte códigos. */
+  protected readonly puedeInvitar = !inject(Sesion).deSala();
+  protected readonly invitando = signal(false);
 
   /** El staff pidió otra partida desde el final (P-STF-15 → P-STF-02). */
   protected readonly creandoOtra = signal(false);

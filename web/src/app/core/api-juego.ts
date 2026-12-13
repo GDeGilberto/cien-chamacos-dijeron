@@ -6,12 +6,19 @@ export type ResultadoPin = 'ok' | 'incorrecto' | 'bloqueado' | 'error';
 /** Entrar con un código de sala: si sale bien, el rol que abre ese código. */
 export type ResultadoCodigo = { rol: 'Staff' | 'Presentador' } | Exclude<ResultadoPin, 'ok'>;
 
+export interface Invitaciones {
+  arbitro: string;
+  presentador: string;
+}
+
 /** REST del servidor (docs/06-contratos.md, "Sesión"). */
 export interface ApiJuego {
   entrar(rol: Exclude<RolPantalla, 'Tablero'>, pin: string): Promise<ResultadoPin>;
   /** `POST /api/sesion/codigo` (ADR 0018). */
   entrarConCodigo(codigo: string): Promise<ResultadoCodigo>;
   salir(): Promise<void>;
+  /** `POST /api/invitaciones` (solo el árbitro con PIN): los códigos para invitar. */
+  invitaciones(): Promise<Invitaciones>;
   /** `GET /api/partida/actual`: null si no hay (404). */
   partidaActual(): Promise<string | null>;
   /** `POST /api/partidas` (solo staff). */
@@ -73,6 +80,10 @@ export class ApiHttp implements ApiJuego {
 
   async salir(): Promise<void> {
     await this.f('/api/sesion', { method: 'DELETE', credentials: 'same-origin' }).catch(() => undefined);
+  }
+
+  async invitaciones(): Promise<Invitaciones> {
+    return (await (await this.pedir('/api/invitaciones', { method: 'POST' })).json()) as Invitaciones;
   }
 
   async partidaActual(): Promise<string | null> {
@@ -165,13 +176,21 @@ export class Sesion {
   private readonly api = inject(API_JUEGO);
   private readonly clave = (rol: string) => `cc_sesion_${rol}`;
 
+  /** La sesión salió de un código: no puede invitar ni editar las preguntas (R-SAL-07). */
+  deSala(): boolean {
+    return sessionStorage.getItem('cc_sesion_sala') === '1';
+  }
+
   tiene(rol: 'Staff' | 'Presentador'): boolean {
     return sessionStorage.getItem(this.clave(rol)) === '1';
   }
 
   async entrar(rol: 'Staff' | 'Presentador', pin: string): Promise<ResultadoPin> {
     const r = await this.api.entrar(rol, pin);
-    if (r === 'ok') sessionStorage.setItem(this.clave(rol), '1');
+    if (r === 'ok') {
+      sessionStorage.removeItem('cc_sesion_sala');
+      sessionStorage.setItem(this.clave(rol), '1');
+    }
     return r;
   }
 
@@ -182,6 +201,7 @@ export class Sesion {
       this.olvidar('Staff');
       this.olvidar('Presentador');
       sessionStorage.setItem(this.clave(r.rol), '1');
+      sessionStorage.setItem('cc_sesion_sala', '1');
     }
     return r;
   }

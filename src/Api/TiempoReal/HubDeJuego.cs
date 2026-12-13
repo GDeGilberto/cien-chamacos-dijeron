@@ -36,7 +36,7 @@ internal sealed partial class HubDeJuego(
         }
 
         // Cada sala ve solo lo suyo; sin sala (PIN o sin sesión) solo las partidas sin sala (R-SAL-06).
-        var salaId = Context.User.SalaId();
+        var salaId = Context.User.SalaDeJuego();
         if (await log.SalaDeAsync(partidaId, Context.ConnectionAborted) != salaId)
         {
             throw new HubException("NoPermitido: esa partida es de otro juego");

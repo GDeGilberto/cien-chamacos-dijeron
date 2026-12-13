@@ -23,7 +23,15 @@ internal static class EndpointsDeSesion
     public const string ClaimSala = "sala";
     public const string ClaimVersion = "version_codigo";
 
+    /// <summary>Marca las sesiones sacadas de un código de la sala de casa.</summary>
+    public const string ClaimDeCasa = "de_casa";
+
+    /// <summary>La sala de la sesión; null con PIN o sin sesión.</summary>
     public static string? SalaId(this ClaimsPrincipal? usuario) => usuario?.FindFirstValue(ClaimSala);
+
+    /// <summary>De qué sala son las partidas que alcanza esta sesión; null: las del PIN de casa (R-SAL-08).</summary>
+    public static string? SalaDeJuego(this ClaimsPrincipal? usuario) =>
+        usuario?.FindFirstValue(ClaimDeCasa) is null ? usuario.SalaId() : null;
 
     /// <summary>Huella (SHA-256, truncada) del PIN del rol. Va dentro de la cookie cifrada por Data Protection.</summary>
     public static string HuellaDelPin(Rol rol, string pin) =>
@@ -147,13 +155,18 @@ internal static class EndpointsDeSesion
         }
 
         limites.PorCodigo.Devolver(clave, ficha);
-        var identidad = new ClaimsIdentity(
-            [
-                new Claim(ClaimTypes.Role, acceso.Rol.ToString()),
-                new Claim(ClaimSala, acceso.SalaId),
-                new Claim(ClaimVersion, acceso.Version.ToString(CultureInfo.InvariantCulture)),
-            ],
-            CookieAuthenticationDefaults.AuthenticationScheme);
+        List<Claim> datos =
+        [
+            new(ClaimTypes.Role, acceso.Rol.ToString()),
+            new(ClaimSala, acceso.SalaId),
+            new(ClaimVersion, acceso.Version.ToString(CultureInfo.InvariantCulture)),
+        ];
+        if (acceso.DeCasa)
+        {
+            datos.Add(new Claim(ClaimDeCasa, "1"));
+        }
+
+        var identidad = new ClaimsIdentity(datos, CookieAuthenticationDefaults.AuthenticationScheme);
         await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identidad));
         return Results.Ok(new { rol = acceso.Rol });
     }

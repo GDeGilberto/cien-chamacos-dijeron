@@ -101,6 +101,37 @@ public sealed class EntrarConCodigoTests : IAsyncLifetime, IDisposable
         Assert.Equal(HttpStatusCode.Unauthorized, respuesta.StatusCode);
     }
 
+    [Fact]
+    public async Task R_SAL_08_quien_entra_con_pin_reparte_codigos_que_abren_su_partida()
+    {
+        var casa = await _fabrica.IniciarSesionAsync(Rol.Staff, FabricaDeJuego.PinStaff);
+        var partida = await _fabrica.CrearPartidaAsync(casa);
+        var codigos = await InvitarAsync(casa);
+        Assert.Equal(codigos, await InvitarAsync(casa));
+
+        var presentador = await EntrarAsync(codigos.Presentador);
+        var arbitro = await EntrarAsync(codigos.Arbitro);
+
+        Assert.Equal(partida, await ActualAsync(presentador));
+        await using var pantalla = await _fabrica.ConectarAsync(presentador);
+        await pantalla.Conexion.InvokeAsync<JsonElement>("Unirse", partida, "Presentador");
+
+        using var sinPermiso = await PedirAsync(HttpMethod.Post, "/api/invitaciones", arbitro, new { });
+        using var preguntas = await PedirAsync(HttpMethod.Get, "/api/preguntas", arbitro);
+        using var anonimo = await PedirAsync(HttpMethod.Post, "/api/invitaciones", null, new { });
+        Assert.Equal(HttpStatusCode.Forbidden, sinPermiso.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, preguntas.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonimo.StatusCode);
+    }
+
+    private async Task<(string Arbitro, string Presentador)> InvitarAsync(string cookie)
+    {
+        using var respuesta = await PedirAsync(HttpMethod.Post, "/api/invitaciones", cookie, new { });
+        respuesta.EnsureSuccessStatusCode();
+        var cuerpo = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
+        return (cuerpo.GetProperty("arbitro").GetString()!, cuerpo.GetProperty("presentador").GetString()!);
+    }
+
     private async Task<HttpResponseMessage> CanjearAsync(string codigo)
     {
         using var cliente = _fabrica.ClienteSinCookies();

@@ -206,6 +206,7 @@ Se construyen en `develop` después de la posada ([ADR 0018](adr/0018-salas-codi
 | R-SAL-05 | Escribir un código abre la sesión de esa sala con su rol; 10 fallos en 1 minuto desde la misma IP bloquean | No |
 | R-SAL-06 | Cada partida es de su sala: otra sala, el PIN de casa o alguien sin sesión no la ven ni la tocan | No |
 | R-SAL-07 | El banco de preguntas y la música solo los cambia el árbitro del servidor (PIN), no el de una sala | No |
+| R-SAL-08 | Quien entra con el PIN del árbitro puede repartir códigos: abren las partidas de casa, sin permiso para invitar ni para editar preguntas | No |
 
 ## 3. Partida de ejemplo
 
