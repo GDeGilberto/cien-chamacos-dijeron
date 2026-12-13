@@ -1,4 +1,3 @@
-using System.Globalization;
 using CienChamacos.Application;
 using CienChamacos.Domain;
 using CienChamacos.Infrastructure;
@@ -25,10 +24,9 @@ internal static class EndpointsDePartidas
 
     private static async Task<IResult> CrearAsync(
         SolicitudPartida solicitud,
-        HttpContext http,
         IServicioDePartidas servicio,
         ServicioDeMusica musica,
-        LimitesDeCreacion limites,
+        TurnoDeCreacion turnos,
         CaducidadDePartidas caducidad,
         ILogDeEventos log,
         IOptions<OpcionesDelJuego> opciones,
@@ -73,7 +71,7 @@ internal static class EndpointsDePartidas
 
         var config = new ConfigPartida(a, b, multiplicadores, Tiempos.PorDefecto, solicitud.ModoManual ?? true, solicitud.CiclosMuerteSubita, Vacio(cancion)); // D-44: sin relojes por defecto
         // Contar y crear bajo el mismo candado: dos solicitudes a la vez no pasan del tope.
-        using var turno = await limites.EsperarTurnoAsync(ct);
+        using var turno = await turnos.EsperarAsync(ct);
 
         var maximo = opciones.Value.MaxPartidasActivas;
         if (maximo > 0 && (await log.PartidasActivasAsync(ct)).Count >= maximo)
@@ -83,13 +81,6 @@ internal static class EndpointsDePartidas
             {
                 return Demasiadas("Hay demasiadas partidas abiertas. Termina alguna antes de crear otra.");
             }
-        }
-
-        var ip = http.Connection.RemoteIpAddress?.ToString() ?? "desconocida";
-        if (limites.PorIp is { } porIp && porIp.IntentarConsumir(ip, out var reintentarEn) is null)
-        {
-            http.Response.Headers.RetryAfter = Math.Ceiling(reintentarEn.TotalSeconds).ToString(CultureInfo.InvariantCulture);
-            return Demasiadas("Creaste muchas partidas seguidas. Espera unos minutos.");
         }
 
         var partidaId = await servicio.CrearAsync(config, solicitud.OrdenAleatorio ?? true, ct);

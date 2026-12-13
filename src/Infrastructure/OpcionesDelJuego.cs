@@ -53,9 +53,6 @@ public sealed class OpcionesDelJuego
     /// <summary>Partidas sin terminar que se aceptan a la vez; con ese número, crear otra responde 429. 0 = sin tope.</summary>
     public int MaxPartidasActivas { get; set; } = 20;
 
-    /// <summary>Partidas que una misma IP puede crear en 10 minutos. 0 = sin límite.</summary>
-    public int CreacionesPorIp { get; set; } = 10;
-
     /// <summary>Horas sin ningún comando tras las que una partida queda Abandonada (R-FIN-04). 0 = no caducan.</summary>
     public int CaducidadPartidaHoras { get; set; } = 12;
 

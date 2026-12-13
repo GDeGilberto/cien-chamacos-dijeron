@@ -15,7 +15,7 @@ public sealed class TopeYCaducidadTests : IAsyncLifetime, IDisposable
     private readonly FabricaDeJuego _fabrica = new()
     {
         UsarMotorReal = true,
-        Ajustes = new() { ["Juego:MaxPartidasActivas"] = "2", ["Juego:CreacionesPorIp"] = "4" },
+        Ajustes = new() { ["Juego:MaxPartidasActivas"] = "2" },
     };
 
     public Task InitializeAsync() => Task.CompletedTask;
@@ -55,22 +55,6 @@ public sealed class TopeYCaducidadTests : IAsyncLifetime, IDisposable
         {
             r.Dispose();
         }
-    }
-
-    [Fact]
-    public async Task La_misma_IP_no_crea_mas_del_limite_en_10_minutos()
-    {
-        var cookie = await _fabrica.IniciarSesionAsync(Rol.Staff, FabricaDeJuego.PinStaff);
-        for (var i = 0; i < 4; i++)
-        {
-            await EnvejecerAsync(await _fabrica.CrearPartidaAsync(cookie), horas: 13);
-            await RevisarAsync();
-        }
-
-        using var respuesta = await CrearAsync(cookie);
-
-        Assert.Equal(HttpStatusCode.TooManyRequests, respuesta.StatusCode);
-        Assert.True(respuesta.Headers.Contains("Retry-After"));
     }
 
     [Fact]

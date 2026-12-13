@@ -45,7 +45,7 @@ internal static class ServiciosDelJuego
         services.AddSingleton<IPublicadorDeVistas>(sp => sp.GetRequiredService<PublicadorSignalR>());
         services.AddSingleton<CatalogoDeComandos>();
         services.AddSingleton<LimitesDePin>();
-        services.AddSingleton<LimitesDeCreacion>();
+        services.AddSingleton<TurnoDeCreacion>();
         services.AddSingleton<CaducidadDePartidas>();
         services.AddHostedService<ArranqueDelJuego>();
         services.AddHostedService(sp => sp.GetRequiredService<CaducidadDePartidas>()); // después de recuperar
