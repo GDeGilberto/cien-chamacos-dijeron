@@ -19,12 +19,25 @@ internal sealed partial class LimitesDelHub(
     private readonly Dictionary<string, Conexion> _conexiones = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _porIp = new(StringComparer.Ordinal);
 
+    private long _conexionesRechazadas;
+    private long _llamadasRechazadas;
+
+    /// <summary>Conexiones abiertas ahora y rechazos desde que arrancó el servidor (para <c>/ops/metricas</c>).</summary>
+    public (int Conexiones, long ConexionesRechazadas, long LlamadasRechazadas) Contadores()
+    {
+        lock (_candado)
+        {
+            return (_conexiones.Count, Interlocked.Read(ref _conexionesRechazadas), Interlocked.Read(ref _llamadasRechazadas));
+        }
+    }
+
     public async Task OnConnectedAsync(HubLifetimeContext context, Func<HubLifetimeContext, Task> next)
     {
         var id = context.Context.ConnectionId;
         var ip = context.Context.GetHttpContext()?.Connection.RemoteIpAddress?.ToString() ?? "desconocida";
         if (!Admitir(id, ip))
         {
+            Interlocked.Increment(ref _conexionesRechazadas);
             LogRechazada(logger, ip);
             throw new HubException("Limitado: hay demasiadas conexiones abiertas");
         }
@@ -46,10 +59,16 @@ internal sealed partial class LimitesDelHub(
         await next(context, exception);
     }
 
-    public ValueTask<object?> InvokeMethodAsync(HubInvocationContext invocationContext, Func<HubInvocationContext, ValueTask<object?>> next) =>
-        Contar(invocationContext.Context.ConnectionId)
-            ? next(invocationContext)
-            : throw new HubException("Limitado: vas muy rápido, espera unos segundos");
+    public ValueTask<object?> InvokeMethodAsync(HubInvocationContext invocationContext, Func<HubInvocationContext, ValueTask<object?>> next)
+    {
+        if (!Contar(invocationContext.Context.ConnectionId))
+        {
+            Interlocked.Increment(ref _llamadasRechazadas);
+            throw new HubException("Limitado: vas muy rápido, espera unos segundos");
+        }
+
+        return next(invocationContext);
+    }
 
     private bool Admitir(string id, string ip)
     {

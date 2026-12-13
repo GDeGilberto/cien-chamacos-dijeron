@@ -47,5 +47,22 @@ public sealed class ServicioDeRespaldos(
         }
     }
 
+    /// <summary>Cuándo se hizo el respaldo más nuevo que hay en la carpeta, o null si no hay ninguno.</summary>
+    public DateTimeOffset? UltimoRespaldo()
+    {
+        var carpeta = Path.GetFullPath(opciones.Value.CarpetaRespaldos);
+        if (!Directory.Exists(carpeta))
+        {
+            return null;
+        }
+
+        var ultimo = Directory.GetFiles(carpeta, Prefijo + "*.db").OrderDescending(StringComparer.Ordinal).FirstOrDefault();
+        return ultimo is not null && DateTimeOffset.TryParseExact(
+            Path.GetFileNameWithoutExtension(ultimo)[Prefijo.Length..], "yyyyMMdd-HHmmss-fff",
+            CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var cuando)
+            ? cuando
+            : null;
+    }
+
     public void Dispose() => _uno.Dispose();
 }
