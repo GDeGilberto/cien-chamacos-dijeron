@@ -1,0 +1,38 @@
+import { TestBed } from '@angular/core/testing';
+import { API_JUEGO, ApiJuego } from '../../core/api-juego';
+import { Invitar } from './invitar';
+
+describe('Invitar (R-SAL-08)', () => {
+  function montar(invitaciones: ApiJuego['invitaciones']) {
+    TestBed.configureTestingModule({ imports: [Invitar], providers: [{ provide: API_JUEGO, useValue: { invitaciones } }] });
+    const f = TestBed.createComponent(Invitar);
+    f.detectChanges();
+    return f;
+  }
+
+  it('muestra los dos códigos y manda por WhatsApp el enlace de cada uno', async () => {
+    const f = montar(async () => ({ arbitro: 'B9HW2C', presentador: 'M3XT8R' }));
+    await vi.waitFor(() => {
+      f.detectChanges();
+      expect(f.nativeElement.textContent).toContain('M3XT8R');
+    });
+
+    const enlaces = [...(f.nativeElement as HTMLElement).querySelectorAll('a')].map((a) => decodeURIComponent(a.href));
+
+    expect(f.nativeElement.textContent).toContain('B9HW2C');
+    expect(enlaces[0]).toContain('PRESENTADOR');
+    expect(enlaces[0]).toContain('/c/M3XT8R');
+    expect(enlaces[1]).toContain('/c/B9HW2C');
+  });
+
+  it('si el servidor no responde, lo dice y deja reintentar', async () => {
+    const f = montar(async () => {
+      throw new Error('sin red');
+    });
+    await vi.waitFor(() => {
+      f.detectChanges();
+      expect(f.nativeElement.querySelector('[role=alert]')).not.toBeNull();
+    });
+    expect(f.nativeElement.textContent).toContain('Reintentar');
+  });
+});

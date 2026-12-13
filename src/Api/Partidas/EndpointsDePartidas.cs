@@ -19,7 +19,7 @@ internal static class EndpointsDePartidas
     {
         app.MapGet("/api/partida/actual", async (ILogDeEventos log, HttpContext http, CancellationToken ct) =>
         {
-            var activas = await log.PartidasActivasDeAsync(http.User.SalaId(), ct);
+            var activas = await log.PartidasActivasDeAsync(http.User.SalaDeJuego(), ct);
             return activas.Count == 0 ? Results.NotFound() : Results.Ok(new { partidaId = activas[0] });
         });
 
@@ -88,7 +88,7 @@ internal static class EndpointsDePartidas
             }
         }
 
-        var partidaId = await servicio.CrearAsync(config, solicitud.OrdenAleatorio ?? true, ct, http.User.SalaId());
+        var partidaId = await servicio.CrearAsync(config, solicitud.OrdenAleatorio ?? true, ct, http.User.SalaDeJuego());
         return Results.Created($"/api/partidas/{partidaId}", new { partidaId });
     }
 

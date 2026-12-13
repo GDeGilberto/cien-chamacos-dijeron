@@ -2,6 +2,22 @@ import { CodigoRechazo } from './contratos';
 
 /** Textos es-MX de la app. Un solo lugar para revisarlos. */
 export const TEXTOS = {
+  invitar: {
+    aviso: 'Invita al presentador y conecta el proyector',
+    boton: 'INVITAR',
+    volver: '‹ Volver',
+    titulo: 'INVITA A TU EQUIPO',
+    presentador: 'Presentador · lee el guion',
+    arbitro: 'Otro árbitro · te ayuda',
+    whatsapp: 'MANDAR POR WHATSAPP',
+    mensaje: (papel: 'PRESENTADOR' | 'ÁRBITRO', enlace: string) =>
+      `Te toca ser ${papel} en Cien Chamacos Dijeron 🎄\n\nToca para entrar:\n${enlace}`,
+    proyector: 'Proyector',
+    proyectorDetalle: 'Abre el juego en la laptop y toca «Usar esta pantalla como proyector».',
+    cargando: 'Preparando los códigos…',
+    error: 'No se pudieron pedir los códigos.',
+    reintentar: 'Reintentar',
+  },
   marca: {
     nombreCorto: '100 CHAMACOS',
     enVivo: 'EN VIVO',

@@ -19,7 +19,8 @@ public sealed record SalaGuardada(
 public sealed record SalaAbierta(string Id, string Nombre, string CodigoArbitro, string CodigoPresentador);
 
 /// <summary>A qué sala y con qué rol da acceso un código.</summary>
-public sealed record AccesoASala(string SalaId, Rol Rol, int Version);
+/// <param name="DeCasa">Es la sala de casa: sus códigos dan acceso a las partidas sin sala, las del PIN (R-SAL-08).</param>
+public sealed record AccesoASala(string SalaId, Rol Rol, int Version, bool DeCasa = false);
 
 public interface IRepositorioDeSalas
 {
@@ -81,6 +82,9 @@ public static class CodigoDeSala
 /// así que un cerrojo basta para que dos peticiones no creen dos salas ni repitan un código.</summary>
 public sealed class ServicioDeSalas(IRepositorioDeSalas salas, IProtectorDeCodigos protector, IAzar azar, TimeProvider tiempo) : IDisposable
 {
+    /// <summary>La "cuenta" de quien organiza con el PIN, mientras no haya cuentas de verdad.</summary>
+    public const string Casa = "casa";
+
     private readonly SemaphoreSlim _turno = new(1, 1);
 
     /// <summary>La sala abierta de la cuenta; si no tiene, la crea (R-SAL-01).</summary>
@@ -164,9 +168,10 @@ public sealed class ServicioDeSalas(IRepositorioDeSalas salas, IProtectorDeCodig
             return null;
         }
 
+        var deCasa = sala.AnfitrionId == Casa;
         return sala.Arbitro.Huella == huella
-            ? new AccesoASala(sala.Id, Rol.Staff, sala.Arbitro.Version)
-            : new AccesoASala(sala.Id, Rol.Presentador, sala.Presentador.Version);
+            ? new AccesoASala(sala.Id, Rol.Staff, sala.Arbitro.Version, deCasa)
+            : new AccesoASala(sala.Id, Rol.Presentador, sala.Presentador.Version, deCasa);
     }
 
     /// <summary>Si una sesión sacada de un código sigue valiendo.</summary>

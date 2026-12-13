@@ -1,0 +1,22 @@
+<button type="button" class="volver c-cuerpo" (click)="volver.emit()">{{ t.volver }}</button>
+<h1 class="c-titulo">{{ t.titulo }}</h1>
+
+@for (i of invitados(); track i.codigo) {
+  <section>
+    <h2 class="c-subtitulo">{{ i.titulo }}</h2>
+    <p class="codigo">{{ i.codigo }}</p>
+    <a class="boton" [class.oro]="i.principal" [href]="i.enlace" target="_blank" rel="noopener noreferrer">{{ t.whatsapp }}</a>
+  </section>
+} @empty {
+  @if (fallo()) {
+    <p class="c-cuerpo" role="alert">{{ t.error }}</p>
+    <button type="button" class="boton" (click)="pedir()">{{ t.reintentar }}</button>
+  } @else {
+    <p class="c-cuerpo" role="status">{{ t.cargando }}</p>
+  }
+}
+
+<section>
+  <h2 class="c-subtitulo">{{ t.proyector }}</h2>
+  <p class="c-cuerpo">{{ t.proyectorDetalle }}</p>
+</section>

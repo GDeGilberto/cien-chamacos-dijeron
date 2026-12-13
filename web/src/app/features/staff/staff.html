@@ -28,7 +28,16 @@
 }
 
 <main [class.apagado]="conexion.reconectando()" [attr.inert]="conexion.reconectando() ? '' : null">
-  @switch (pantalla()) {
+  @if (invitando()) {
+    <app-invitar (volver)="invitando.set(false)" />
+  }
+  @if (puedeInvitar && !invitando() && (pantalla() === 'crear' || pantalla() === 'lista')) {
+    <div class="invitar">
+      <p class="c-cuerpo">{{ ti.aviso }}</p>
+      <button type="button" (click)="invitando.set(true)">{{ ti.boton }}</button>
+    </div>
+  }
+  @switch (invitando() ? 'invitar' : pantalla()) {
     @case ('cargando') {
       <p class="cargando c-cuerpo-grande" role="status">{{ tc.sinConectar }}…</p>
     }
