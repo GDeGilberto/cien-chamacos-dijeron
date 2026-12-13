@@ -189,7 +189,8 @@ internal sealed partial class HubDeJuego(
     private object? Leer(string clave) => Context.Items.TryGetValue(clave, out var valor) ? valor : null;
 
     private bool TieneSesion() =>
-        Context.User?.IsInRole(nameof(Rol.Staff)) == true || Context.User?.IsInRole(nameof(Rol.Presentador)) == true;
+        Context.User?.IsInRole(nameof(Rol.Staff)) == true || Context.User?.IsInRole(nameof(Rol.Presentador)) == true
+        || Context.User?.IsInRole(nameof(Rol.Tablero)) == true;
 
     /// <summary>La última partida creada o cualquiera que siga activa.</summary>
     private async Task<bool> EsPartidaActualAsync(string partidaId)

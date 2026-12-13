@@ -46,7 +46,7 @@ internal static class EndpointsDeSesion
             var salas = contexto.HttpContext.RequestServices.GetRequiredService<ServicioDeSalas>();
             if (!Enum.TryParse<Rol>(contexto.Principal!.FindFirstValue(ClaimTypes.Role), out var rolDeSala)
                 || !int.TryParse(contexto.Principal!.FindFirstValue(ClaimVersion), CultureInfo.InvariantCulture, out var version)
-                || !await salas.VigenteAsync(new AccesoASala(salaId, rolDeSala, version), contexto.HttpContext.RequestAborted))
+                || !await salas.VigenteAsync(new AccesoASala(salaId, QuienValida(rolDeSala), version), contexto.HttpContext.RequestAborted))
             {
                 await RechazarAsync(contexto);
             }
@@ -57,7 +57,7 @@ internal static class EndpointsDeSesion
         var opciones = contexto.HttpContext.RequestServices.GetRequiredService<IOptions<OpcionesDelJuego>>().Value;
         var rolTexto = contexto.Principal?.FindFirstValue(ClaimTypes.Role);
         var vigente = Enum.TryParse<Rol>(rolTexto, out var rol)
-            ? rol switch
+            ? (rol = QuienValida(rol)) switch
             {
                 Rol.Staff => opciones.PinStaff,
                 Rol.Presentador => opciones.PinPresentador,
@@ -71,6 +71,9 @@ internal static class EndpointsDeSesion
             await RechazarAsync(contexto);
         }
     }
+
+    /// <summary>La pantalla vinculada (R-SAL-10) vale lo que valga el árbitro que la confirmó.</summary>
+    private static Rol QuienValida(Rol rol) => rol == Rol.Tablero ? Rol.Staff : rol;
 
     private static async Task RechazarAsync(CookieValidatePrincipalContext contexto)
     {
@@ -171,7 +174,7 @@ internal static class EndpointsDeSesion
         return Results.Ok(new { rol = acceso.Rol });
     }
 
-    private static IResult Limitado(HttpContext http, TimeSpan reintentarEn)
+    internal static IResult Limitado(HttpContext http, TimeSpan reintentarEn)
     {
         http.Response.Headers.RetryAfter = Math.Ceiling(reintentarEn.TotalSeconds).ToString(CultureInfo.InvariantCulture);
         return Results.StatusCode(StatusCodes.Status429TooManyRequests);
