@@ -1,9 +1,10 @@
 <main>
   <app-logo class="logo" />
-  <app-avatar class="chamaco" [estado]="error() ? 'ay' : 'feliz'" [tamano]="140" />
+  <app-avatar class="chamaco" [estado]="error() ? 'ay' : 'feliz'" [tamano]="110" />
 
   <form (submit)="entrar($event)" novalidate>
     <label class="c-subtitulo pregunta" for="codigo">{{ t.pregunta }}</label>
+    <p id="codigo-apoyo" class="c-nota apoyo">{{ t.preguntaApoyo }}</p>
     <div class="casillas" [class.mal]="error()">
       @for (c of casillas(); track $index) {
         <span class="casilla" aria-hidden="true">{{ c }}</span>
@@ -30,7 +31,9 @@
   </form>
 
   <a class="boton" routerLink="/staff" queryParamsHandling="preserve">{{ t.organizar }}</a>
+  <p class="c-nota apoyo">{{ t.organizarApoyo }}</p>
   <a class="c-cuerpo enlace" routerLink="/tablero" queryParamsHandling="preserve">{{ t.proyector }}</a>
+  <p class="c-nota apoyo">{{ t.proyectorApoyo }}</p>
   <a class="c-nota enlace" routerLink="/presentador" queryParamsHandling="preserve">{{ t.presentadorPin }}</a>
   <a class="c-nota enlace" routerLink="/creditos" queryParamsHandling="preserve">{{ t.creditos }}</a>
   @if (demo) {

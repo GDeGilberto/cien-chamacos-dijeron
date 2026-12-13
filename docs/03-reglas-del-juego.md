@@ -207,6 +207,7 @@ Se construyen en `develop` después de la posada ([ADR 0018](adr/0018-salas-codi
 | R-SAL-06 | Cada partida es de su sala: otra sala, el PIN de casa o alguien sin sesión no la ven ni la tocan | No |
 | R-SAL-07 | El banco de preguntas y la música solo los cambia el árbitro del servidor (PIN), no el de una sala | No |
 | R-SAL-08 | Quien entra con el PIN del árbitro puede repartir códigos: abren las partidas de casa, sin permiso para invitar ni para editar preguntas | No |
+| R-SAL-09 | Desde cualquier pantalla se puede volver a la portada. Árbitro y presentador confirman, cierran la sesión de ese aparato y la partida sigue; el PIN tiene «Volver»; en el proyector el botón solo aparece al haber movimiento y se oculta solo | No |
 
 ## 3. Partida de ejemplo
 

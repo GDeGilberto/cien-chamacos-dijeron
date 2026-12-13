@@ -11,6 +11,7 @@ import { Aviso } from '../../shared/ui/aviso';
 import { BotonStaff } from '../../shared/ui/boton-staff';
 import { Dialogo } from '../../shared/ui/dialogo';
 import { PildoraRonda } from '../../shared/ui/pildora-ronda';
+import { Salir } from '../../shared/ui/salir';
 import { AccionesStaff } from './acciones-staff';
 import { CaraStaff } from './cara-staff';
 import { CrearPartida } from './crear-partida';
@@ -40,6 +41,7 @@ export type PantallaStaffId = 'cargando' | 'crear' | 'lista' | 'cara' | 'ronda' 
     HojaAcciones,
     PieStaff,
     Invitar,
+    Salir,
   ],
   providers: [PROVEEDORES_CONEXION, SeguidorDePartida, AccionesStaff],
   changeDetection: ChangeDetectionStrategy.OnPush,

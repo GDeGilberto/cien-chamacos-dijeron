@@ -1,7 +1,8 @@
 @let c = a.comun();
 <header class="estado" [class.apagado]="conexion.reconectando()">
   <img src="/assets/punto-en-linea.svg" alt="" width="12" height="12" [class.gris]="conexion.transporte() !== 'conectado'" />
-  <span class="c-rotulo">{{ t.rol }} · {{ conexion.transporte() === 'conectado' ? tc.enLinea : tc.sinConectar }}</span>
+  <!-- Con la ronda a la vista no cabe todo: «· EN LÍNEA» queda solo para el lector de pantalla (el punto ya lo dice). -->
+  <span class="c-rotulo" [class.solo-lector]="!!c?.ronda && c.modoManual && conexion.transporte() === 'conectado'">{{ t.rol }}<span [class.solo-lector]="!!c?.ronda && conexion.transporte() === 'conectado'"> · {{ conexion.transporte() === 'conectado' ? tc.enLinea : tc.sinConectar }}</span></span>
   @if (c?.modoManual) {
     <span class="etiqueta-manual c-rotulo">{{ t.manualEtiqueta }}</span>
   }
@@ -9,6 +10,7 @@
   @if (c?.ronda; as r) {
     <app-pildora-ronda [ronda]="r" variante="celular" />
   }
+  <app-salir />
 </header>
 
 @if (conexion.reconectando()) {

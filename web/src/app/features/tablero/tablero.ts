@@ -36,6 +36,7 @@ import { PresentacionTablero } from './pantallas/presentacion';
 import { ReglasTablero } from './pantallas/reglas';
 import { RoboTablero } from './pantallas/robo';
 import { RondaTablero } from './pantallas/ronda';
+import { SalirProyector } from './salir-proyector';
 
 export type PantallaDeTablero =
   | 'preparando'
@@ -130,6 +131,7 @@ export function pantallaPara(vista: VistaTablero | null, sinPartida: boolean): P
     FalloTablero,
     GanadorTablero,
     PausaTablero,
+    SalirProyector,
   ],
   providers: [PROVEEDORES_CONEXION, SeguidorDePartida],
   changeDetection: ChangeDetectionStrategy.OnPush,
