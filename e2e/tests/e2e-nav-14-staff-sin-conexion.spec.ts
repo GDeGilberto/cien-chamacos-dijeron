@@ -20,7 +20,7 @@ test.describe('E2E-NAV-14 staff sin conexión (R-PAU-04)', () => {
 
     juego.corte!.restablecer();
     const volvio = Date.now();
-    await expect(staff.page.getByText('STAFF · EN LÍNEA')).toBeVisible({ timeout: RECONEXION_MAX_MS });
+    await expect(staff.page.getByText('ÁRBITRO · EN LÍNEA')).toBeVisible({ timeout: RECONEXION_MAX_MS });
     expect(Date.now() - volvio).toBeLessThan(RECONEXION_MAX_MS);
     await expect(staff.boton('YA REPITIÓ LA PREGUNTA · INICIAR 5 s')).toBeEnabled();
     await juego.verificar();
