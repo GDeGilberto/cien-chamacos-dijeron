@@ -193,6 +193,17 @@ Las ❓ del plan quedaron cerradas por D18 (preguntas 8 a 15) y R-CAC-01/02 camb
 | R-FIN-03 | "Qué sigue" y ranking del evento | No (F3) |
 | R-FIN-04 | Una partida sin ningún comando durante 12 horas (configurable) queda "Abandonada" | Sí |
 
+### Salas (R-SAL)
+
+Se construyen en `develop` después de la posada ([ADR 0018](adr/0018-salas-codigos-por-rol-y-cuentas.md)). En pantalla la sala se llama «juego».
+
+| ID | Regla | Navidad |
+|---|---|---|
+| R-SAL-01 | Cada cuenta tiene como máximo una sala abierta; pedir otra devuelve la abierta | No |
+| R-SAL-02 | Cada sala tiene un código de árbitro y uno de presentador, de 6 caracteres sin `0 O 1 I L`, distintos entre las salas abiertas | No |
+| R-SAL-03 | Un código solo sirve con la sala abierta; generar otro anula el anterior y sus sesiones | No |
+| R-SAL-04 | El código se puede escribir en minúsculas, con espacios o guiones | No |
+
 ## 3. Partida de ejemplo
 
 Todos los escenarios parten de esto, salvo que digan otra cosa.
