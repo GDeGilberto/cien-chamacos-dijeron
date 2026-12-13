@@ -27,7 +27,7 @@ describe('Tablero', () => {
   it('no repite en el letrero lo que la pantalla ya muestra', () => {
     expect(avisoParaLetrero('Responde: Luis')).toBeNull();
     expect(avisoParaLetrero('¡Robo!')).toBeNull();
-    expect(avisoParaLetrero('Pausa: esperando al staff')).toBeNull();
+    expect(avisoParaLetrero('Pausa: esperando al árbitro')).toBeNull();
     expect(avisoParaLetrero('Se deshizo la última acción')).toBe('Se deshizo la última acción');
     expect(avisoParaLetrero('¡Otra vez!')).toBe('¡Otra vez!');
   });

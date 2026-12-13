@@ -44,7 +44,7 @@ Términos del juego y técnicos. Las reglas están en [03-reglas-del-juego.md](0
 
 | Término | Significado |
 |---|---|
-| **Staff** | Persona que controla la partida desde su celular. En Navidad es el único que manda comandos |
+| **Staff** | En pantalla se llama **árbitro**; en código, rutas y configuración sigue siendo `Staff`. Persona que controla la partida desde su celular. En Navidad es el único que manda comandos |
 | **Presentador** | Persona que lee la pregunta y su guion. En Navidad solo lectura |
 | **Tablero** | La pantalla del proyector. Solo muestra; nunca recibe respuestas sin revelar |
 | **Admin** | Quien crea el evento y carga preguntas. Después de Navidad |

@@ -51,7 +51,7 @@ test.describe('E2E-NAV-14 staff sin conexión (R-PAU-04)', () => {
     // A los 10 s sin staff el servidor pausa solo (pausa del sistema); el tablero y el presentador lo muestran.
     await expect.poll(() => tablero.comun.pausa, { timeout: 25_000, message: 'pausa automática' }).toBe('Sistema');
     await expect.poll(() => presentador!.comun.pausa).toBe('Sistema');
-    await expect(tablero.page.getByText('Reconectando con el staff… la partida espera')).toBeVisible();
+    await expect(tablero.page.getByText('Reconectando con el árbitro… la partida espera')).toBeVisible();
     await expect(tablero.page.getByText('PAUSA', { exact: true })).toBeVisible();
     await expect(presentador!.page.getByText('PARTIDA EN PAUSA')).toBeVisible();
 

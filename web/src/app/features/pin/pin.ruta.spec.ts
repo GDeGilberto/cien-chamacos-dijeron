@@ -15,6 +15,6 @@ describe('PIN correcto (H-01)', () => {
     for (const d of '4242') {
       [...h.routeNativeElement!.querySelectorAll<HTMLButtonElement>('.tecla')].find((b) => b.textContent?.trim() === d)!.click();
     }
-    await vi.waitFor(() => expect(TestBed.inject(Router).routerState.snapshot.root.firstChild?.title).toBe('Staff · Cien Chamacos'));
+    await vi.waitFor(() => expect(TestBed.inject(Router).routerState.snapshot.root.firstChild?.title).toBe('Árbitro · Cien Chamacos'));
   });
 });
