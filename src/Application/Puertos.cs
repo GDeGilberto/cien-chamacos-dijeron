@@ -17,6 +17,10 @@ public interface ILogDeEventos
     /// <summary>Partidas no terminales, la más reciente primero (para recuperar tras reiniciar y para /ops/estado).</summary>
     Task<IReadOnlyList<string>> PartidasActivasAsync(CancellationToken ct);
 
+    /// <summary>Partidas no terminales creadas antes de <paramref name="limite"/> y sin ningún comando desde entonces (R-FIN-04).
+    /// Los eventos sin commandId (la pausa recuperada de cada reinicio) no cuentan como actividad.</summary>
+    Task<IReadOnlyList<string>> PartidasSinActividadAsync(DateTimeOffset limite, CancellationToken ct);
+
     /// <summary>La partida creada más recientemente, en cualquier fase (la "partida actual" del tablero).</summary>
     Task<string?> UltimaPartidaAsync(CancellationToken ct);
 

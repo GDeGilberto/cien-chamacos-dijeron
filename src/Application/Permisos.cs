@@ -11,8 +11,9 @@ public static class Permisos
     public static bool PuedeEnviar(Rol rol, Comando comando) => rol switch
     {
         Rol.Staff => comando is not RelojVencido,
-        // Pausar del sistema = pausa automática cuando se cae el staff (R-PAU-04).
-        Rol.Sistema => comando is RelojVencido or Pausar,
+        // Pausar del sistema = pausa automática cuando se cae el staff (R-PAU-04);
+        // TerminarPartida del sistema = caducidad de una partida abandonada (R-FIN-04).
+        Rol.Sistema => comando is RelojVencido or Pausar or TerminarPartida,
         _ => false,
     };
 }

@@ -125,7 +125,7 @@ public sealed partial class Motor : IMotor
     private static Rechazo? RevisarRol(Comando comando) => comando.Rol switch
     {
         Rol.Staff when comando is not RelojVencido => null,
-        Rol.Sistema when comando is RelojVencido or Pausar => null,
+        Rol.Sistema when comando is RelojVencido or Pausar or TerminarPartida => null,
         _ => new Rechazo(CodigoRechazo.NoPermitido, $"{comando.Rol} no puede mandar {comando.GetType().Name}."),
     };
 
