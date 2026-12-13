@@ -91,6 +91,8 @@ interface ResultadoComando {
 - Al reconectar, la pantalla vuelve a llamar `Unirse` y recibe la vista completa.
 - Una partida terminada (`Terminada` o `Abandonada`) ya no se guarda en memoria: `Unirse` la reconstruye desde el log y responde con `seq: 0`. Después ya no llegan más eventos `Vista` de esa partida.
 
+**Límites (configurables, ver docs/11):** hasta 500 conexiones a la vez y 40 por IP (la que sobra se cierra), 60 llamadas por conexión cada 10 segundos (`HubException` "Limitado", la conexión sigue abierta) y mensajes de 8 KB como máximo (uno mayor cierra la conexión).
+
 ## Comandos (versión Navidad)
 
 Todos los manda el **staff**, salvo `RelojVencido` (sistema). El presentador es solo lectura en Navidad.
