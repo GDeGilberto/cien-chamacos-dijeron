@@ -3,6 +3,7 @@ using CienChamacos.Api.Musica;
 using CienChamacos.Api.Operacion;
 using CienChamacos.Api.Partidas;
 using CienChamacos.Api.Preguntas;
+using CienChamacos.Api.Salas;
 using CienChamacos.Api.Seguridad;
 using CienChamacos.Api.Sesion;
 using CienChamacos.Api.TiempoReal;
@@ -47,6 +48,8 @@ internal static class ServiciosDelJuego
         services.AddSingleton<LimitesDePin>();
         services.AddSingleton<TurnoDeCreacion>();
         services.AddSingleton<CaducidadDePartidas>();
+        services.AddSingleton<IProtectorDeCodigos, ProtectorDeCodigos>();
+        services.AddSingleton<ServicioDeSalas>();
         services.AddHostedService<ArranqueDelJuego>();
         services.AddHostedService(sp => sp.GetRequiredService<CaducidadDePartidas>()); // después de recuperar
 
