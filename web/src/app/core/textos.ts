@@ -14,7 +14,7 @@ export const TEXTOS = {
     volver: '‹ Volver al árbitro',
     titulo: 'CONECTAR PANTALLA',
     instruccion: 'Escribe el número que ves en la tele. Confírmalo solo si la tienes a la vista.',
-    listo: 'Listo. La pantalla ya muestra tu juego.',
+    listo: 'Pantalla conectada',
     borrar: 'Borrar',
     boton: 'CONECTAR PANTALLA',
     opcion: 'Conectar pantalla',

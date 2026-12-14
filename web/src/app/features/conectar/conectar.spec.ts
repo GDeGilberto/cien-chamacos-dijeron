@@ -56,18 +56,16 @@ describe('Conectar la pantalla grande (R-SAL-10)', () => {
     return { f, raiz, teclear };
   }
 
-  it('con los 4 dígitos confirma y avisa que ya quedó', async () => {
+  it('con los 4 dígitos confirma y regresa solo al árbitro, con el aviso pendiente', async () => {
     const confirmar = vi.fn(async () => 'ok' as const);
     const p = montarConectar(confirmar);
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
 
     p.teclear('4821');
 
     expect(confirmar).toHaveBeenCalledWith('4821');
     await vi.waitFor(() => expect(TestBed.inject(Sesion).conectoPantalla()).toBe(true));
-    await vi.waitFor(() => {
-      p.f.detectChanges();
-      expect(p.raiz.querySelector('[role=status]')?.textContent).toContain(TEXTOS.conectar.listo);
-    });
+    await vi.waitFor(() => expect(navegar).toHaveBeenCalledWith(['/staff'], expect.objectContaining({ state: { pantallaConectada: true } })));
   });
 
   it('si el número no existe lo dice y deja escribir otro', async () => {
