@@ -26,6 +26,9 @@ internal static class EndpointsDeSesion
     /// <summary>Marca las sesiones sacadas de un código de la sala de casa.</summary>
     public const string ClaimDeCasa = "de_casa";
 
+    /// <summary>Identifica cada entrada; la pantalla vinculada la hereda para saber de qué árbitro depende (R-SAL-12).</summary>
+    public const string ClaimSesion = "sesion";
+
     /// <summary>La sala de la sesión; null con PIN o sin sesión.</summary>
     public static string? SalaId(this ClaimsPrincipal? usuario) => usuario?.FindFirstValue(ClaimSala);
 
@@ -40,6 +43,14 @@ internal static class EndpointsDeSesion
     /// <summary>M8: rechaza la cookie si no trae la huella del PIN vigente de su rol (PIN cambiado o cookie anterior).</summary>
     public static async Task ValidarHuellaAsync(CookieValidatePrincipalContext contexto)
     {
+        if (contexto.Principal?.IsInRole(nameof(Rol.Tablero)) == true
+            && contexto.Principal.FindFirstValue(ClaimSesion) is { } delArbitro
+            && contexto.HttpContext.RequestServices.GetRequiredService<SesionesCerradas>().Cerrada(delArbitro))
+        {
+            await RechazarAsync(contexto);
+            return;
+        }
+
         if (contexto.Principal.SalaId() is { } salaId)
         {
             // Sesión de sala: vale mientras la sala siga abierta y no se haya generado otro código (R-SAL-03).
@@ -85,8 +96,13 @@ internal static class EndpointsDeSesion
     {
         app.MapPost("/api/sesion", IniciarAsync);
         app.MapPost("/api/sesion/codigo", EntrarConCodigoAsync);
-        app.MapDelete("/api/sesion", async (HttpContext http) =>
+        app.MapDelete("/api/sesion", async (HttpContext http, SesionesCerradas cerradas) =>
         {
+            if (http.User.IsInRole(nameof(Rol.Staff)) && http.User.FindFirstValue(ClaimSesion) is { } sesion)
+            {
+                cerradas.Cerrar(sesion);
+            }
+
             await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return Results.NoContent();
         });
@@ -133,7 +149,7 @@ internal static class EndpointsDeSesion
         limites.PorRol.Devolver(claveRol, fichaRol);
 
         var identidad = new ClaimsIdentity(
-            [new Claim(ClaimTypes.Role, claveRol), new Claim(ClaimHuellaPin, HuellaDelPin(solicitud.Rol, esperado))],
+            [new Claim(ClaimTypes.Role, claveRol), new Claim(ClaimHuellaPin, HuellaDelPin(solicitud.Rol, esperado)), NuevaSesion()],
             CookieAuthenticationDefaults.AuthenticationScheme);
         await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identidad));
         return Results.NoContent();
@@ -163,6 +179,7 @@ internal static class EndpointsDeSesion
             new(ClaimTypes.Role, acceso.Rol.ToString()),
             new(ClaimSala, acceso.SalaId),
             new(ClaimVersion, acceso.Version.ToString(CultureInfo.InvariantCulture)),
+            NuevaSesion(),
         ];
         if (acceso.DeCasa)
         {
@@ -173,6 +190,8 @@ internal static class EndpointsDeSesion
         await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identidad));
         return Results.Ok(new { rol = acceso.Rol });
     }
+
+    private static Claim NuevaSesion() => new(ClaimSesion, Guid.NewGuid().ToString("N"));
 
     internal static IResult Limitado(HttpContext http, TimeSpan reintentarEn)
     {

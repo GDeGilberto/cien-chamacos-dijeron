@@ -95,6 +95,47 @@ public sealed class VinculosDeProyectorTests : IAsyncLifetime, IDisposable
         Assert.Equal(HttpStatusCode.TooManyRequests, bloqueado.StatusCode);
     }
 
+    [Fact]
+    public async Task R_SAL_12_la_tele_sabe_si_su_arbitro_sigue_conectado_y_al_salir_este_se_desvincula()
+    {
+        var cookieCasa = await _fabrica.IniciarSesionAsync(Rol.Staff, FabricaDeJuego.PinStaff);
+        var deCasa = await _fabrica.CrearPartidaAsync(cookieCasa);
+        var vinculo = await PedirAsync();
+        using var confirmado = await PostAsync("/api/vinculos/confirmar", cookieCasa, new { token = vinculo.Token });
+        using var canje = await CanjearAsync(vinculo.Secreto);
+        var cookieTele = canje.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
+
+        Assert.Equal((true, false), await EstadoDeLaTeleAsync(cookieTele, deCasa));
+
+        await using var arbitro = await _fabrica.ConectarAsync(cookieCasa);
+        await arbitro.Conexion.InvokeAsync<JsonElement>("Unirse", deCasa, "Staff");
+        Assert.Equal((true, true), await EstadoDeLaTeleAsync(cookieTele, deCasa));
+        Assert.Equal((false, true), await EstadoDeLaTeleAsync(null, deCasa));
+
+        using var cliente = _fabrica.CreateDefaultClient();
+        using var salir = new HttpRequestMessage(HttpMethod.Delete, "/api/sesion");
+        salir.Headers.Add("Cookie", cookieCasa);
+        using var salida = await cliente.SendAsync(salir);
+        salida.EnsureSuccessStatusCode();
+
+        Assert.Equal((false, true), await EstadoDeLaTeleAsync(cookieTele, deCasa));
+    }
+
+    private async Task<(bool Vinculada, bool Arbitro)> EstadoDeLaTeleAsync(string? cookie, string partida)
+    {
+        using var cliente = _fabrica.CreateDefaultClient();
+        using var pedido = new HttpRequestMessage(HttpMethod.Get, $"/api/vinculos/estado?partida={partida}");
+        if (cookie is not null)
+        {
+            pedido.Headers.Add("Cookie", cookie);
+        }
+
+        using var r = await cliente.SendAsync(pedido);
+        r.EnsureSuccessStatusCode();
+        var c = await r.Content.ReadFromJsonAsync<JsonElement>();
+        return (c.GetProperty("vinculada").GetBoolean(), c.GetProperty("arbitro").GetBoolean());
+    }
+
     private async Task<(string Numero, string Token, string Secreto)> PedirAsync()
     {
         using var r = await PostAsync("/api/vinculos", null, new { });

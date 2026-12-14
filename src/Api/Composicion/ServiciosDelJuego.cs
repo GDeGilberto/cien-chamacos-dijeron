@@ -47,6 +47,7 @@ internal static class ServiciosDelJuego
         services.AddSingleton<CatalogoDeComandos>();
         services.AddSingleton<LimitesDePin>();
         services.AddSingleton<VinculosDeProyector>();
+        services.AddSingleton<SesionesCerradas>();
         services.AddSingleton<TurnoDeCreacion>();
         services.AddSingleton<CaducidadDePartidas>();
         services.AddSingleton<IProtectorDeCodigos, ProtectorDeCodigos>();

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using CienChamacos.Api.Partidas;
 using CienChamacos.Api.Sesion;
+using CienChamacos.Application;
 using CienChamacos.Domain;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -16,6 +17,7 @@ internal static class EndpointsDeVinculos
         app.MapPost("/api/vinculos", Pedir);
         app.MapPost("/api/vinculos/confirmar", Confirmar).RequireAuthorization(EndpointsDePartidas.PoliticaStaff);
         app.MapPost("/api/vinculos/canjear", CanjearAsync);
+        app.MapGet("/api/vinculos/estado", EstadoAsync);
     }
 
     private static IResult Pedir(HttpContext http, VinculosDeProyector vinculos, LimitesDePin limites)
@@ -65,12 +67,27 @@ internal static class EndpointsDeVinculos
         return Results.NoContent();
     }
 
+    /// <summary>R-SAL-12: lo que la tele pregunta cada pocos segundos: si sigue vinculada y si su partida tiene árbitro.</summary>
+    private static async Task<IResult> EstadoAsync(string? partida, HttpContext http, ILogDeEventos log, VigilanteDeConexiones vigilante)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        var vinculada = http.User.IsInRole(nameof(Rol.Tablero));
+
+        // Solo se cuenta de una partida propia; de las demás no se dice nada.
+        var sinArbitro = vinculada
+            && !string.IsNullOrEmpty(partida)
+            && await log.SalaDeAsync(partida, http.RequestAborted) == http.User.SalaDeJuego()
+            && !vigilante.HayStaff(partida);
+
+        return Results.Ok(new { vinculada, arbitro = !sinArbitro });
+    }
+
     /// <summary>La sesión de la pantalla hereda la del árbitro que la confirma: su sala (o el PIN de casa) y lo que la invalida.</summary>
     private static List<Claim> DatosDeTablero(ClaimsPrincipal arbitro)
     {
         List<Claim> datos = [new(ClaimTypes.Role, nameof(Rol.Tablero))];
         datos.AddRange(arbitro.Claims.Where(c => c.Type is EndpointsDeSesion.ClaimSala or EndpointsDeSesion.ClaimVersion
-            or EndpointsDeSesion.ClaimDeCasa or EndpointsDeSesion.ClaimHuellaPin));
+            or EndpointsDeSesion.ClaimDeCasa or EndpointsDeSesion.ClaimHuellaPin or EndpointsDeSesion.ClaimSesion));
         return datos;
     }
 

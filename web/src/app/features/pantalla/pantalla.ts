@@ -18,6 +18,9 @@ export const CONSULTA_MS = 2000;
     <main>
       <app-logo />
       <h1 class="c-titulo">{{ t.titulo }}</h1>
+      @if (salioElArbitro) {
+        <p class="c-cuerpo-grande" role="status">{{ t.salio }}</p>
+      }
       <p class="c-cuerpo-grande">{{ t.instruccion }}</p>
       @if (numero(); as n) {
         <p class="numero" aria-live="polite">{{ n }}</p>
@@ -40,6 +43,8 @@ export class PantallaVincular implements OnInit {
   private readonly sesion = inject(Sesion);
   private readonly router = inject(Router);
   protected readonly t = TEXTOS.pantalla;
+  /** Llegó aquí porque el árbitro cerró su sesión (R-SAL-12). */
+  protected readonly salioElArbitro = history.state?.salio === true;
   protected readonly numero = signal<string | null>(null);
   protected readonly fallo = signal(false);
   private secreto: string | null = null;
@@ -69,6 +74,7 @@ export class PantallaVincular implements OnInit {
         if (r === 'listo') {
           // La cookie de la pantalla reemplaza a la de cualquier rol que hubiera en este navegador.
           this.sesion.olvidarTodo();
+          this.sesion.recordarQueEsPantalla();
           await this.router.navigate(['/tablero'], { replaceUrl: true, queryParamsHandling: 'preserve' });
           return;
         }

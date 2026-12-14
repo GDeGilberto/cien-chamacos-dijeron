@@ -21,7 +21,7 @@ import { Dialogo } from './dialogo';
       <div class="velo">
         <div class="modal" appDialogo (cerrar)="preguntando.set(false)" role="alertdialog" aria-modal="true" aria-labelledby="salir-titulo" aria-describedby="salir-detalle">
           <p id="salir-titulo" class="c-subtitulo">{{ t.titulo }}</p>
-          <p id="salir-detalle" class="c-cuerpo">{{ t.detalle }}</p>
+          <p id="salir-detalle" class="c-cuerpo">{{ sesion.conectoPantalla() ? t.detalleConPantalla : t.detalle }}</p>
           <button type="button" class="opcion seguir" (click)="preguntando.set(false)">{{ t.seguir }}</button>
           <button type="button" class="opcion" [disabled]="saliendo()" (click)="salir()">{{ t.si }}</button>
         </div>
@@ -37,7 +37,7 @@ import { Dialogo } from './dialogo';
   `,
 })
 export class Salir {
-  private readonly sesion = inject(Sesion);
+  protected readonly sesion = inject(Sesion);
   private readonly router = inject(Router);
   /** Cuando la cabecera va llena queda solo la «✕»; el lector de pantalla sigue oyendo «Salir». */
   readonly compacto = input(false);
