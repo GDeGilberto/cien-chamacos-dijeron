@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { API_JUEGO, EstadoDeVinculo, Sesion } from '../../core/api-juego';
 import { TEXTOS } from '../../core/textos';
-import { PREGUNTA_MS, SIN_ARBITRO_MS, VigiaDelArbitro } from './vigia-del-arbitro';
+import { PREGUNTA_MS, RECARGAR, SIN_ARBITRO_MS, VigiaDelArbitro } from './vigia-del-arbitro';
 
 describe('La tele y su árbitro (R-SAL-12)', () => {
   beforeEach(() => {
@@ -11,9 +11,15 @@ describe('La tele y su árbitro (R-SAL-12)', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  function montar(estado: () => EstadoDeVinculo) {
+  function montar(estado: () => EstadoDeVinculo, canje: () => 'pendiente' | 'listo' = () => 'pendiente') {
+    const recargar = vi.fn();
+    const api = {
+      estadoDeVinculo: async () => estado(),
+      pedirVinculo: async () => ({ numero: '4821', secreto: 's', venceEnSegundos: 300 }),
+      canjearVinculo: async () => canje(),
+    };
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: API_JUEGO, useValue: { estadoDeVinculo: async () => estado() } }],
+      providers: [provideRouter([]), { provide: API_JUEGO, useValue: api }, { provide: RECARGAR, useValue: recargar }],
     });
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const f = TestBed.createComponent(VigiaDelArbitro);
@@ -23,7 +29,7 @@ describe('La tele y su árbitro (R-SAL-12)', () => {
       f.detectChanges();
     };
     const texto = () => (f.nativeElement as HTMLElement).textContent!.trim();
-    return { pasar, texto, navegar };
+    return { pasar, texto, navegar, recargar };
   }
 
   it('R_SAL_12: avisa solo tras 10 s sin árbitro y se quita cuando vuelve', async () => {
@@ -40,6 +46,22 @@ describe('La tele y su árbitro (R-SAL-12)', () => {
     await p.pasar(PREGUNTA_MS);
     expect(p.texto()).toBe('');
     expect(p.navegar).not.toHaveBeenCalled();
+  });
+
+  it('R_SAL_12: mientras espera ofrece un número y, si otro árbitro lo confirma, se recarga con su juego', async () => {
+    let canje: 'pendiente' | 'listo' = 'pendiente';
+    const p = montar(
+      () => ({ vinculada: true, arbitro: false }),
+      () => canje,
+    );
+
+    await p.pasar(SIN_ARBITRO_MS + PREGUNTA_MS);
+    expect(p.texto()).toContain('4821');
+    expect(p.recargar).not.toHaveBeenCalled();
+
+    canje = 'listo';
+    await p.pasar(PREGUNTA_MS);
+    expect(p.recargar).toHaveBeenCalledOnce();
   });
 
   it('R_SAL_12: si el árbitro salió, la tele vuelve a pedir número', async () => {

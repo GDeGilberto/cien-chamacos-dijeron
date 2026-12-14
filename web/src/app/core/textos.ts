@@ -10,6 +10,7 @@ export const TEXTOS = {
     salio: 'El árbitro salió del juego.',
     esperando: 'ESPERANDO AL ÁRBITRO…',
     esperandoDetalle: 'El juego se conserva. Este aviso se quita cuando vuelva.',
+    otroCelular: '¿Con otro celular? Entra como árbitro, toca «Conectar pantalla» y escribe',
     pidiendo: 'Pidiendo el número…',
     error: 'No hay respuesta del servidor. Se intenta otra vez.',
   },
