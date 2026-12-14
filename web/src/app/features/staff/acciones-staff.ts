@@ -19,6 +19,8 @@ export class AccionesStaff {
   readonly pendiente = this.conexion.pendiente;
   /** Hoja de "Más acciones" (P-STF-20). */
   readonly masAbierto = signal(false);
+  /** A4: la vista de códigos para invitar, abierta desde arriba o desde "Más acciones". */
+  readonly invitando = signal(false);
 
   /** El staff solo muestra los botones de `comandosPermitidos`. La pantalla no decide reglas. */
   puede(tipo: TipoComando): boolean {

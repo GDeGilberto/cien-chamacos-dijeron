@@ -15,6 +15,7 @@ import { Salir } from '../../shared/ui/salir';
 import { AccionesStaff } from './acciones-staff';
 import { CaraStaff } from './cara-staff';
 import { CrearPartida } from './crear-partida';
+import { EstadoPantalla } from './estado-pantalla';
 import { FinRondaStaff } from './fin-ronda-staff';
 import { FinalStaff } from './final-staff';
 import { HojaAcciones } from './hoja-acciones';
@@ -43,6 +44,7 @@ export type PantallaStaffId = 'cargando' | 'crear' | 'lista' | 'cara' | 'ronda' 
     Invitar,
     Salir,
     RouterLink,
+    EstadoPantalla,
   ],
   providers: [PROVEEDORES_CONEXION, SeguidorDePartida, AccionesStaff],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -60,9 +62,10 @@ export class PantallaStaff implements OnInit {
   protected readonly tc = TEXTOS.conexion;
   protected readonly ti = TEXTOS.invitar;
   protected readonly tco = TEXTOS.conectar;
+  private readonly sesion = inject(Sesion);
   /** Solo quien entró con el PIN reparte códigos. */
-  protected readonly puedeInvitar = !inject(Sesion).deSala();
-  protected readonly invitando = signal(false);
+  protected readonly puedeInvitar = !this.sesion.deSala();
+  protected readonly antesDeEmpezar = computed(() => this.pantalla() === 'crear' || this.pantalla() === 'lista');
 
   /** El staff pidió otra partida desde el final (P-STF-15 → P-STF-02). */
   protected readonly creandoOtra = signal(false);
@@ -92,6 +95,25 @@ export class PantallaStaff implements OnInit {
       case 'Abandonada':
         return 'final';
     }
+  });
+
+  /** R-SAL-11: antes de empezar solo se avisa si hay pantalla (si no, está el botón); en juego también si se perdió. */
+  protected readonly estadoPantalla = computed<'viva' | 'perdida' | null>(() => {
+    const tablero = this.a.tablero();
+    // Antes de la primera partida no hay vista: vale lo que este celular conectó.
+    if (this.pantalla() === 'crear') return tablero?.conectado || this.sesion.conectoPantalla() ? 'viva' : null;
+    if (!tablero) return null;
+    if (tablero.conectado) return 'viva';
+    return this.pantalla() === 'lista' ? null : 'perdida';
+  });
+
+  /** «· EN LÍNEA» queda solo para el lector de pantalla cuando no cabe junto a la ronda o al indicador. */
+  protected readonly sinSufijo = computed(() => {
+    const c = this.a.comun();
+    // Sin partida todavía no hay conexión abierta: «sin conectar» junto a «EN VIVO» confundiría.
+    if (this.pantalla() === 'crear' && this.estadoPantalla()) return true;
+    if (this.conexion.transporte() !== 'conectado') return false;
+    return !!c?.ronda || (!!c?.modoManual && !!this.estadoPantalla());
   });
 
   /** Aviso de tiempo pendiente: el reloj llega sin fecha límite y con `restanteMs: 0`. */

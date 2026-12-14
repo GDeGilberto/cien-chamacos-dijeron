@@ -144,3 +144,31 @@ describe('PantallaStaff en modo manual (R-GEN-04)', () => {
     sim.cerrar();
   });
 });
+describe('PantallaStaff y la pantalla grande (R-SAL-11)', () => {
+  beforeEach(() => sessionStorage.clear());
+
+  const atajos = (el: HTMLElement) => [...el.querySelectorAll('.atajos > *')].map((b) => b.textContent!.trim());
+
+  it('R_SAL_11: con la pantalla conectada no se ofrece conectar y dice EN VIVO', async () => {
+    const { el, sim } = await montar(0);
+    expect(el.querySelector('app-estado-pantalla')!.textContent).toContain(TEXTOS.pantallaStaff.enVivo);
+    expect(atajos(el)).toEqual([TEXTOS.invitar.boton]);
+    sim.cerrar();
+  });
+
+  it('R_SAL_11: con un código de sala y la pantalla conectada no queda ningún botón arriba', async () => {
+    sessionStorage.setItem('cc_sesion_sala', '1');
+    const { el, sim } = await montar(0);
+    expect(el.querySelector('.atajos')).toBeNull();
+    sim.cerrar();
+  });
+
+  it('R_SAL_11: en la ronda queda solo el icono', async () => {
+    const { el, sim } = await montar(7);
+    const estado = el.querySelector('app-estado-pantalla')!;
+    expect(estado.textContent!.trim()).toBe('');
+    expect(estado.querySelector('[role=img]')!.getAttribute('aria-label')).toBe(TEXTOS.pantallaStaff.viva);
+    expect(el.querySelector('.atajos')).toBeNull();
+    sim.cerrar();
+  });
+});

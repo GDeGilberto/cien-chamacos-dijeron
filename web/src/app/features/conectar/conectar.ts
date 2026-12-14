@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { API_JUEGO, ResultadoVinculo } from '../../core/api-juego';
+import { API_JUEGO, ResultadoVinculo, Sesion } from '../../core/api-juego';
 import { TEXTOS } from '../../core/textos';
 
 /** `/conectar`: el árbitro escribe el número que ve en la tele (R-SAL-10, Figma 18 · F4). El permiso lo decide el servidor. */
@@ -41,6 +41,7 @@ import { TEXTOS } from '../../core/textos';
 })
 export class PantallaConectar {
   private readonly api = inject(API_JUEGO);
+  private readonly sesion = inject(Sesion);
   protected readonly t = TEXTOS.conectar;
   protected readonly teclas = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
   protected readonly digitos = signal('');
@@ -73,6 +74,7 @@ export class PantallaConectar {
     const r = await this.api.confirmarVinculo(this.digitos());
     this.enviando.set(false);
     this.resultado.set(r);
+    if (r === 'ok') this.sesion.recordarPantalla();
     if (r !== 'ok') this.digitos.set('');
   }
 }

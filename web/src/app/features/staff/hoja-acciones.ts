@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Equipo } from '../../core/contratos';
+import { Sesion } from '../../core/api-juego';
 import { TEXTOS } from '../../core/textos';
 import { BotonMantener } from '../../shared/ui/boton-mantener';
 import { BotonStaff } from '../../shared/ui/boton-staff';
@@ -22,6 +23,8 @@ export class HojaAcciones {
   protected readonly a = inject(AccionesStaff);
   protected readonly t = TEXTOS.staff;
   protected readonly tco = TEXTOS.conectar;
+  protected readonly ti = TEXTOS.invitar;
+  protected readonly puedeInvitar = !inject(Sesion).deSala();
   protected readonly vista = signal<Vista>('menu');
   protected readonly equipoAjuste = signal<Equipo>('A');
   protected readonly puntosAjuste = signal<number | null>(null);
@@ -33,6 +36,11 @@ export class HojaAcciones {
   protected cerrar() {
     this.vista.set('menu');
     this.a.masAbierto.set(false);
+  }
+
+  protected invitar() {
+    this.cerrar();
+    this.a.invitando.set(true);
   }
 
   protected async enviarYcerrar(p: Promise<unknown> | null) {

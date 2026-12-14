@@ -254,10 +254,20 @@ export class Sesion {
     this.olvidarTodo();
   }
 
+  /** Este celular ya conectó una pantalla: sirve mientras no haya partida que diga si sigue ahí (R-SAL-11). */
+  conectoPantalla(): boolean {
+    return sessionStorage.getItem('cc_sesion_pantalla') === '1';
+  }
+
+  recordarPantalla() {
+    sessionStorage.setItem('cc_sesion_pantalla', '1');
+  }
+
   olvidarTodo() {
     this.olvidar('Staff');
     this.olvidar('Presentador');
     sessionStorage.removeItem('cc_sesion_sala');
+    sessionStorage.removeItem('cc_sesion_pantalla');
   }
 
   olvidar(rol: 'Staff' | 'Presentador') {
