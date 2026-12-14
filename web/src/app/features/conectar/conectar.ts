@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { API_JUEGO, ResultadoVinculo, Sesion } from '../../core/api-juego';
 import { TEXTOS } from '../../core/textos';
 
@@ -13,26 +13,22 @@ import { TEXTOS } from '../../core/textos';
     <main>
       <a class="c-cuerpo volver" routerLink="/staff" queryParamsHandling="preserve">{{ t.volver }}</a>
       <h1 class="c-titulo">{{ t.titulo }}</h1>
-      @if (resultado() === 'ok') {
-        <p class="c-cuerpo-grande" role="status">{{ t.listo }}</p>
-      } @else {
-        <p class="c-cuerpo instruccion">{{ t.instruccion }}</p>
-        <div class="casillas" role="img" [attr.aria-label]="digitos().length + ' de 4 dígitos'">
-          @for (d of casillas(); track $index) {
-            <span class="casilla" [class.llena]="d" aria-hidden="true">{{ d }}</span>
-          }
-        </div>
-        <div class="teclado">
-          @for (d of teclas; track d) {
-            <button type="button" class="tecla" [disabled]="enviando()" (click)="teclear(d)">{{ d }}</button>
-          }
-          <span></span>
-          <button type="button" class="tecla" [disabled]="enviando()" (click)="teclear('0')">0</button>
-          <button type="button" class="tecla" [attr.aria-label]="t.borrar" (click)="borrar()">⌫</button>
-        </div>
-        @if (error(); as e) {
-          <p class="c-cuerpo error" role="alert">{{ e }}</p>
+      <p class="c-cuerpo instruccion">{{ t.instruccion }}</p>
+      <div class="casillas" role="img" [attr.aria-label]="digitos().length + ' de 4 dígitos'">
+        @for (d of casillas(); track $index) {
+          <span class="casilla" [class.llena]="d" aria-hidden="true">{{ d }}</span>
         }
+      </div>
+      <div class="teclado">
+        @for (d of teclas; track d) {
+          <button type="button" class="tecla" [disabled]="enviando()" (click)="teclear(d)">{{ d }}</button>
+        }
+        <span></span>
+        <button type="button" class="tecla" [disabled]="enviando()" (click)="teclear('0')">0</button>
+        <button type="button" class="tecla" [attr.aria-label]="t.borrar" (click)="borrar()">⌫</button>
+      </div>
+      @if (error(); as e) {
+        <p class="c-cuerpo error" role="alert">{{ e }}</p>
       }
     </main>
   `,
@@ -42,6 +38,7 @@ import { TEXTOS } from '../../core/textos';
 export class PantallaConectar {
   private readonly api = inject(API_JUEGO);
   private readonly sesion = inject(Sesion);
+  private readonly router = inject(Router);
   protected readonly t = TEXTOS.conectar;
   protected readonly teclas = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
   protected readonly digitos = signal('');
@@ -74,7 +71,12 @@ export class PantallaConectar {
     const r = await this.api.confirmarVinculo(this.digitos());
     this.enviando.set(false);
     this.resultado.set(r);
-    if (r === 'ok') this.sesion.recordarPantalla();
-    if (r !== 'ok') this.digitos.set('');
+    if (r !== 'ok') {
+      this.digitos.set('');
+      return;
+    }
+    this.sesion.recordarPantalla();
+    // Regresa solo al árbitro, que muestra el aviso. replaceUrl: «atrás» no vuelve al teclado.
+    await this.router.navigate(['/staff'], { replaceUrl: true, queryParamsHandling: 'preserve', state: { pantallaConectada: true } });
   }
 }

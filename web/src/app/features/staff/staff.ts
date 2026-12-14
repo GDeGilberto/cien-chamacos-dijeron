@@ -150,6 +150,9 @@ export class PantallaStaff implements OnInit {
     return c ? (c.a.enControl ? c.a.nombre : c.b.nombre) : '';
   }
 
+  /** Toast al regresar de `/conectar` con la pantalla ya vinculada (R-SAL-10). */
+  protected readonly avisoPantalla = signal(false);
+  private temporizadorPantalla: ReturnType<typeof setTimeout> | undefined;
   /** Aviso temporal al encender el modo manual durante la sesión (no al cargar con él ya activo). */
   protected readonly avisoManual = signal(false);
   private manualAnterior: boolean | null = null;
@@ -195,11 +198,18 @@ export class PantallaStaff implements OnInit {
     this.destruccion.onDestroy(() => {
       clearTimeout(this.temporizadorAviso);
       clearTimeout(this.temporizadorControl);
+      clearTimeout(this.temporizadorPantalla);
     });
   }
 
   ngOnInit(): void {
     this.seguidor.iniciar('Staff', this.ruta.snapshot.queryParamMap.get('partida'));
+    if (history.state?.pantallaConectada) {
+      // Se borra del historial para que recargar no repita el aviso.
+      history.replaceState({ ...history.state, pantallaConectada: false }, '');
+      this.avisoPantalla.set(true);
+      this.temporizadorPantalla = setTimeout(() => this.avisoPantalla.set(false), DURACION_AVISO_MS);
+    }
   }
 
   protected ocultarModal() {

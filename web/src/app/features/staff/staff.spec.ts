@@ -172,3 +172,15 @@ describe('PantallaStaff y la pantalla grande (R-SAL-11)', () => {
     sim.cerrar();
   });
 });
+
+describe('PantallaStaff al regresar de conectar la pantalla (R-SAL-10)', () => {
+  afterEach(() => history.replaceState(null, ''));
+
+  it('R_SAL_10: avisa una sola vez que la pantalla quedó conectada', async () => {
+    history.replaceState({ pantallaConectada: true }, '');
+    const { el, sim } = await montar(0);
+    expect(el.querySelector('app-aviso')!.textContent).toContain(TEXTOS.conectar.listo);
+    expect(history.state.pantallaConectada).toBe(false);
+    sim.cerrar();
+  });
+});
