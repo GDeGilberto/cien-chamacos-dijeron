@@ -2,7 +2,7 @@
 <header class="estado" [class.apagado]="conexion.reconectando()">
   <img src="/assets/punto-en-linea.svg" alt="" width="12" height="12" [class.gris]="conexion.transporte() !== 'conectado'" />
   <!-- Con la ronda a la vista no cabe todo: «· EN LÍNEA» queda solo para el lector de pantalla (el punto ya lo dice). -->
-  <span class="c-rotulo" [class.solo-lector]="!!c?.ronda && c.modoManual && conexion.transporte() === 'conectado'">{{ t.rol }}<span [class.solo-lector]="!!c?.ronda && conexion.transporte() === 'conectado'"> · {{ conexion.transporte() === 'conectado' ? tc.enLinea : tc.sinConectar }}</span></span>
+  <span class="c-rotulo" [class.solo-lector]="!!c?.ronda && c.modoManual && conexion.transporte() === 'conectado'">{{ t.rol }}<span [class.solo-lector]="sinSufijo()"> · {{ conexion.transporte() === 'conectado' ? tc.enLinea : tc.sinConectar }}</span></span>
   @if (c?.modoManual) {
     <span class="etiqueta-manual c-rotulo">{{ t.manualEtiqueta }}</span>
   }
@@ -10,7 +10,10 @@
   @if (c?.ronda; as r) {
     <app-pildora-ronda [ronda]="r" variante="celular" />
   }
-  <app-salir />
+  @if (estadoPantalla(); as estado) {
+    <app-estado-pantalla [estado]="estado" [compacto]="!!c?.ronda" />
+  }
+  <app-salir [compacto]="!!estadoPantalla()" />
 </header>
 
 @if (conexion.reconectando()) {
@@ -30,19 +33,19 @@
 }
 
 <main [class.apagado]="conexion.reconectando()" [attr.inert]="conexion.reconectando() ? '' : null">
-  @if (invitando()) {
-    <app-invitar (volver)="invitando.set(false)" />
-  }
-  @if (!invitando() && (pantalla() === 'crear' || pantalla() === 'lista')) {
-    <div class="invitar">
-      <p class="c-cuerpo">{{ puedeInvitar ? ti.aviso : ti.avisoSinInvitar }}</p>
-      @if (puedeInvitar) {
-        <button type="button" (click)="invitando.set(true)">{{ ti.boton }}</button>
+  @if (a.invitando()) {
+    <app-invitar (volver)="a.invitando.set(false)" />
+  } @else if (antesDeEmpezar() && (estadoPantalla() !== 'viva' || puedeInvitar)) {
+    <div class="atajos">
+      @if (estadoPantalla() !== 'viva') {
+        <a routerLink="/conectar" queryParamsHandling="preserve">{{ tco.boton }}</a>
       }
-      <a routerLink="/conectar" queryParamsHandling="preserve">{{ tco.boton }}</a>
+      @if (puedeInvitar) {
+        <button type="button" (click)="a.invitando.set(true)">{{ ti.boton }}</button>
+      }
     </div>
   }
-  @switch (invitando() ? 'invitar' : pantalla()) {
+  @switch (a.invitando() ? 'invitar' : pantalla()) {
     @case ('cargando') {
       <p class="cargando c-cuerpo-grande" role="status">{{ tc.sinConectar }}…</p>
     }

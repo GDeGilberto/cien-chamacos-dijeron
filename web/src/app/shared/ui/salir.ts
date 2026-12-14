@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Sesion } from '../../core/api-juego';
 import { TEXTOS } from '../../core/textos';
@@ -10,7 +10,12 @@ import { Dialogo } from './dialogo';
   imports: [Dialogo],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <button type="button" class="abrir c-rotulo" (click)="preguntando.set(true)">{{ t.boton }} <span aria-hidden="true">✕</span></button>
+    <button type="button" class="abrir c-rotulo" [attr.aria-label]="compacto() ? t.boton : null" (click)="preguntando.set(true)">
+      @if (!compacto()) {
+        {{ t.boton }}
+      }
+      <span aria-hidden="true">✕</span>
+    </button>
 
     @if (preguntando()) {
       <div class="velo">
@@ -34,6 +39,8 @@ import { Dialogo } from './dialogo';
 export class Salir {
   private readonly sesion = inject(Sesion);
   private readonly router = inject(Router);
+  /** Cuando la cabecera va llena queda solo la «✕»; el lector de pantalla sigue oyendo «Salir». */
+  readonly compacto = input(false);
   protected readonly t = TEXTOS.salir;
   protected readonly preguntando = signal(false);
   protected readonly saliendo = signal(false);

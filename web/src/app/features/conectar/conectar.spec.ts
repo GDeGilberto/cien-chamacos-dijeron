@@ -63,6 +63,7 @@ describe('Conectar la pantalla grande (R-SAL-10)', () => {
     p.teclear('4821');
 
     expect(confirmar).toHaveBeenCalledWith('4821');
+    await vi.waitFor(() => expect(TestBed.inject(Sesion).conectoPantalla()).toBe(true));
     await vi.waitFor(() => {
       p.f.detectChanges();
       expect(p.raiz.querySelector('[role=status]')?.textContent).toContain(TEXTOS.conectar.listo);

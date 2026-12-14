@@ -17,12 +17,18 @@ export const TEXTOS = {
     listo: 'Listo. La pantalla ya muestra tu juego.',
     borrar: 'Borrar',
     boton: 'CONECTAR PANTALLA',
+    opcion: 'Conectar pantalla',
     errores: {
       noExiste: 'Ese número no está esperando. Revisa la tele y escríbelo otra vez.',
       sinPermiso: 'En este celular no has entrado como árbitro.',
       bloqueado: 'Demasiados intentos. Espera un minuto.',
       error: 'No hay respuesta del servidor. Revisa tu internet.',
     },
+  },
+  pantallaStaff: {
+    enVivo: 'EN VIVO',
+    viva: 'Pantalla en vivo',
+    perdida: 'Pantalla sin conexión: conectar',
   },
   salir: {
     boton: 'Salir',
@@ -34,9 +40,8 @@ export const TEXTOS = {
     proyector: '‹ Salir del proyector',
   },
   invitar: {
-    aviso: 'Invita al presentador y conecta la pantalla grande',
-    avisoSinInvitar: 'Conecta la pantalla grande',
-    boton: 'INVITAR',
+    boton: 'INVITAR PRESENTADOR',
+    opcion: 'Invitar presentador',
     volver: '‹ Volver',
     titulo: 'INVITA A TU EQUIPO',
     presentador: 'Presentador · lee el guion',
