@@ -33,10 +33,13 @@
   @if (invitando()) {
     <app-invitar (volver)="invitando.set(false)" />
   }
-  @if (puedeInvitar && !invitando() && (pantalla() === 'crear' || pantalla() === 'lista')) {
+  @if (!invitando() && (pantalla() === 'crear' || pantalla() === 'lista')) {
     <div class="invitar">
-      <p class="c-cuerpo">{{ ti.aviso }}</p>
-      <button type="button" (click)="invitando.set(true)">{{ ti.boton }}</button>
+      <p class="c-cuerpo">{{ puedeInvitar ? ti.aviso : ti.avisoSinInvitar }}</p>
+      @if (puedeInvitar) {
+        <button type="button" (click)="invitando.set(true)">{{ ti.boton }}</button>
+      }
+      <a routerLink="/conectar" queryParamsHandling="preserve">{{ tco.boton }}</a>
     </div>
   }
   @switch (invitando() ? 'invitar' : pantalla()) {

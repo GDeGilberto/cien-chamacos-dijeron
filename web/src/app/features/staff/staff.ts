@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Sesion } from '../../core/api-juego';
 import { ConexionJuego, DURACION_AVISO_MS } from '../../core/conexion-juego';
 import { PROVEEDORES_CONEXION } from '../../core/proveedores';
@@ -42,6 +42,7 @@ export type PantallaStaffId = 'cargando' | 'crear' | 'lista' | 'cara' | 'ronda' 
     PieStaff,
     Invitar,
     Salir,
+    RouterLink,
   ],
   providers: [PROVEEDORES_CONEXION, SeguidorDePartida, AccionesStaff],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -58,6 +59,7 @@ export class PantallaStaff implements OnInit {
   protected readonly t = TEXTOS.staff;
   protected readonly tc = TEXTOS.conexion;
   protected readonly ti = TEXTOS.invitar;
+  protected readonly tco = TEXTOS.conectar;
   /** Solo quien entró con el PIN reparte códigos. */
   protected readonly puedeInvitar = !inject(Sesion).deSala();
   protected readonly invitando = signal(false);
