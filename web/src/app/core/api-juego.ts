@@ -11,6 +11,11 @@ export interface VinculoNuevo {
   secreto: string;
   venceEnSegundos: number;
 }
+export interface EstadoDeVinculo {
+  vinculada: boolean;
+  arbitro: boolean;
+}
+
 export type ResultadoCanje = 'pendiente' | 'listo' | 'vencido';
 export type ResultadoVinculo = 'ok' | 'noExiste' | 'sinPermiso' | 'bloqueado' | 'error';
 
@@ -31,6 +36,8 @@ export interface ApiJuego {
   canjearVinculo(secreto: string): Promise<ResultadoCanje>;
   /** `POST /api/vinculos/confirmar` (árbitro). */
   confirmarVinculo(numero: string): Promise<ResultadoVinculo>;
+  /** `GET /api/vinculos/estado` (R-SAL-12): la tele pregunta si sigue vinculada y si hay árbitro. */
+  estadoDeVinculo(partidaId: string | null): Promise<EstadoDeVinculo>;
   /** `POST /api/invitaciones` (solo el árbitro con PIN): los códigos para invitar. */
   invitaciones(): Promise<Invitaciones>;
   /** `GET /api/partida/actual`: null si no hay (404). */
@@ -106,6 +113,11 @@ export class ApiHttp implements ApiJuego {
     if (r.status === 410) return 'vencido';
     if (r.ok) return 'listo';
     throw new ErrorApi(r.status, '');
+  }
+
+  async estadoDeVinculo(partidaId: string | null): Promise<EstadoDeVinculo> {
+    const consulta = partidaId ? `?partida=${encodeURIComponent(partidaId)}` : '';
+    return (await (await this.pedir(`/api/vinculos/estado${consulta}`)).json()) as EstadoDeVinculo;
   }
 
   async confirmarVinculo(numero: string): Promise<ResultadoVinculo> {
@@ -263,7 +275,17 @@ export class Sesion {
     sessionStorage.setItem('cc_sesion_pantalla', '1');
   }
 
+  /** Esta pestaña es una pantalla vinculada: si deja de estarlo, vuelve a pedir número (R-SAL-12). */
+  esPantalla(): boolean {
+    return sessionStorage.getItem('cc_tablero') === '1';
+  }
+
+  recordarQueEsPantalla() {
+    sessionStorage.setItem('cc_tablero', '1');
+  }
+
   olvidarTodo() {
+    sessionStorage.removeItem('cc_tablero');
     this.olvidar('Staff');
     this.olvidar('Presentador');
     sessionStorage.removeItem('cc_sesion_sala');
