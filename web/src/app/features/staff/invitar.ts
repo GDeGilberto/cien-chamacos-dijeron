@@ -15,13 +15,16 @@ export class Invitar implements OnInit {
   readonly volver = output<void>();
   protected readonly codigos = signal<Invitaciones | null>(null);
   protected readonly fallo = signal(false);
+  /** El rol cuyo código se está por cambiar (pide confirmar). */
+  protected readonly cambiando = signal<'arbitro' | 'presentador' | null>(null);
+  protected readonly falloCambio = signal(false);
 
   protected readonly invitados = computed(() => {
     const c = this.codigos();
     if (!c) return [];
     return [
-      { titulo: this.t.presentador, codigo: c.presentador, enlace: this.whatsapp('PRESENTADOR', c.presentador), principal: true },
-      { titulo: this.t.arbitro, codigo: c.arbitro, enlace: this.whatsapp('ÁRBITRO', c.arbitro), principal: false },
+      { titulo: this.t.presentador, codigo: c.presentador, enlace: this.whatsapp('PRESENTADOR', c.presentador), rol: 'presentador' as const, principal: true },
+      { titulo: this.t.arbitro, codigo: c.arbitro, enlace: this.whatsapp('ÁRBITRO', c.arbitro), rol: 'arbitro' as const, principal: false },
     ];
   });
 
@@ -35,6 +38,18 @@ export class Invitar implements OnInit {
       this.codigos.set(await this.api.invitaciones());
     } catch {
       this.fallo.set(true);
+    }
+  }
+
+  protected async confirmarCambio() {
+    const rol = this.cambiando();
+    if (!rol) return;
+    this.falloCambio.set(false);
+    try {
+      this.codigos.set(await this.api.cambiarCodigo(rol));
+      this.cambiando.set(null);
+    } catch {
+      this.falloCambio.set(true);
     }
   }
 

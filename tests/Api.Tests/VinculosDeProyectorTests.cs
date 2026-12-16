@@ -121,6 +121,36 @@ public sealed class VinculosDeProyectorTests : IAsyncLifetime, IDisposable
         Assert.Equal((false, true), await EstadoDeLaTeleAsync(cookieTele, deCasa));
     }
 
+    [Fact]
+    public async Task R_SAL_03_cambiar_el_codigo_del_presentador_corta_su_conexion_y_el_codigo_viejo_ya_no_entra()
+    {
+        var cookieCasa = await _fabrica.IniciarSesionAsync(Rol.Staff, FabricaDeJuego.PinStaff);
+        using var invitacion = await PostAsync("/api/invitaciones", cookieCasa, new { });
+        var viejo = (await invitacion.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("presentador").GetString()!;
+        var cookiePresentador = await EntrarAsync(viejo);
+        var partida = await _fabrica.CrearPartidaAsync(cookieCasa);
+
+        await using var presentador = await _fabrica.ConectarAsync(cookiePresentador);
+        await presentador.Conexion.InvokeAsync<JsonElement>("Unirse", partida, "Presentador");
+        var cortada = new TaskCompletionSource();
+        presentador.Conexion.Closed += _ =>
+        {
+            cortada.TrySetResult();
+            return Task.CompletedTask;
+        };
+
+        using var cambio = await PostAsync("/api/invitaciones/cambiar", cookieCasa, new { rol = "presentador" });
+        cambio.EnsureSuccessStatusCode();
+        var nuevo = (await cambio.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("presentador").GetString()!;
+
+        await cortada.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.NotEqual(viejo, nuevo);
+        using var conViejo = await PostAsync("/api/sesion/codigo", null, new { codigo = viejo });
+        Assert.Equal(HttpStatusCode.Unauthorized, conViejo.StatusCode);
+        using var conNuevo = await PostAsync("/api/sesion/codigo", null, new { codigo = nuevo });
+        conNuevo.EnsureSuccessStatusCode();
+    }
+
     private async Task<(bool Vinculada, bool Arbitro)> EstadoDeLaTeleAsync(string? cookie, string partida)
     {
         using var cliente = _fabrica.CreateDefaultClient();

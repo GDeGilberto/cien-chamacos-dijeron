@@ -1,3 +1,4 @@
+using CienChamacos.Api.Salas;
 using CienChamacos.Api.Sesion;
 using CienChamacos.Application;
 using CienChamacos.Domain;
@@ -19,6 +20,7 @@ internal sealed partial class HubDeJuego(
     CatalogoDeComandos catalogo,
     VigilanteDeConexiones vigilante,
     IOptions<OpcionesDelJuego> opciones,
+    ConexionesDeSala conexionesDeSala,
     ILogger<HubDeJuego> logger) : Hub
 {
     public const string Ruta = "/hub/juego";
@@ -61,6 +63,13 @@ internal sealed partial class HubDeJuego(
             ?? throw new HubException($"NoEncontrada: no existe la partida {partidaId}");
 
         await SalirAsync();
+        if (Context.User.SalaId() is { } deSala && Context.User?.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value is { } rolDeSesion
+            && Enum.TryParse<Rol>(rolDeSesion, out var rolCookie))
+        {
+            // La pantalla vinculada vale lo que valga el árbitro: se corta junto con él.
+            conexionesDeSala.Registrar(Context, deSala, rolCookie == Rol.Tablero ? Rol.Staff : rolCookie);
+        }
+
         await Groups.AddToGroupAsync(Context.ConnectionId, PublicadorSignalR.Grupo(partidaId, rol), Context.ConnectionAborted);
         Context.Items[ClavePartida] = partidaId;
         Context.Items[ClaveRol] = rol;
@@ -152,6 +161,7 @@ internal sealed partial class HubDeJuego(
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
         vigilante.ConexionCerrada(Context.ConnectionId);
+        conexionesDeSala.Quitar(Context.ConnectionId);
         await QuitarTableroAsync();
         await base.OnDisconnectedAsync(exception);
     }

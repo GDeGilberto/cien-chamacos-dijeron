@@ -25,6 +25,40 @@ describe('Invitar (R-SAL-08)', () => {
     expect(enlaces[1]).toContain('/c/B9HW2C');
   });
 
+  it('cambiar un código pide confirmar y muestra el nuevo', async () => {
+    TestBed.configureTestingModule({
+      imports: [Invitar],
+      providers: [
+        {
+          provide: API_JUEGO,
+          useValue: {
+            invitaciones: async () => ({ arbitro: 'B9HW2C', presentador: 'M3XT8R' }),
+            cambiarCodigo: vi.fn(async () => ({ arbitro: 'B9HW2C', presentador: 'NUEVO2' })),
+          },
+        },
+      ],
+    });
+    const f = TestBed.createComponent(Invitar);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    await vi.waitFor(() => {
+      f.detectChanges();
+      expect(el.textContent).toContain('M3XT8R');
+    });
+
+    el.querySelector<HTMLButtonElement>('.cambiar')!.click();
+    f.detectChanges();
+    expect(el.querySelector('[role=alertdialog]')).not.toBeNull();
+    expect(el.textContent).toContain('M3XT8R');
+
+    [...el.querySelectorAll<HTMLButtonElement>('.dialogo button')].find((b) => b.textContent?.includes('SÍ'))!.click();
+    await vi.waitFor(() => {
+      f.detectChanges();
+      expect(el.textContent).toContain('NUEVO2');
+    });
+    expect(el.querySelector('[role=alertdialog]')).toBeNull();
+  });
+
   it('si el servidor no responde, lo dice y deja reintentar', async () => {
     const f = montar(async () => {
       throw new Error('sin red');

@@ -6,6 +6,7 @@
     <h2 class="c-subtitulo">{{ i.titulo }}</h2>
     <p class="codigo">{{ i.codigo }}</p>
     <a class="boton" [class.oro]="i.principal" [href]="i.enlace" target="_blank" rel="noopener noreferrer">{{ t.whatsapp }}</a>
+    <button type="button" class="cambiar c-cuerpo" (click)="cambiando.set(i.rol)">{{ t.cambiar }}</button>
   </section>
 } @empty {
   @if (fallo()) {
@@ -20,3 +21,17 @@
   <h2 class="c-subtitulo">{{ t.proyector }}</h2>
   <p class="c-cuerpo">{{ t.proyectorDetalle }}</p>
 </section>
+
+@if (cambiando()) {
+  <div class="velo">
+    <div class="dialogo" role="alertdialog" aria-modal="true" aria-labelledby="cambiar-titulo">
+      <h2 id="cambiar-titulo" class="c-subtitulo">{{ t.cambiarTitulo }}</h2>
+      <p class="c-cuerpo">{{ t.cambiarDetalle }}</p>
+      @if (falloCambio()) {
+        <p class="c-cuerpo" role="alert">{{ t.cambiarError }}</p>
+      }
+      <button type="button" class="boton oro" (click)="confirmarCambio()">{{ t.cambiarSi }}</button>
+      <button type="button" class="boton" (click)="cambiando.set(null)">{{ t.cambiarNo }}</button>
+    </div>
+  </div>
+}
