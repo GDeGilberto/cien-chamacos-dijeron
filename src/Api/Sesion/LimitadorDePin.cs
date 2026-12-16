@@ -89,6 +89,12 @@ internal sealed class LimitesDePin(TimeProvider tiempo)
     /// <summary>Códigos de sala: 10 fallos/minuto por IP. Sin tope global, para que un atacante no deje fuera a las demás salas (ADR 0018).</summary>
     public LimitadorDePin PorCodigo { get; } = new(tiempo, FallosPorCodigo);
 
+    /// <summary>Cuentas (ADR 0018): 10 peticiones por minuto por IP.</summary>
+    public LimitadorDePin PorCuenta { get; } = new(tiempo, FallosPorCodigo);
+
+    /// <summary>Correos que mandan código: 3 cada 10 minutos por dirección, para no llenarle la bandeja a nadie.</summary>
+    public LimitadorDePin PorCorreo { get; } = new(tiempo, 3, TimeSpan.FromMinutes(10));
+
     /// <summary>Pantallas que piden vincularse: 10 por minuto por IP.</summary>
     public LimitadorDePin PorVinculoPedido { get; } = new(tiempo, FallosPorCodigo);
 

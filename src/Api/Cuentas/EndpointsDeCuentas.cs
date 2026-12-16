@@ -1,0 +1,167 @@
+using System.Security.Claims;
+using CienChamacos.Api.Sesion;
+using CienChamacos.Infrastructure.Persistencia;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+
+namespace CienChamacos.Api.Cuentas;
+
+/// <summary><c>/api/cuentas</c> (ADR 0018, Figma 17 · A2, F1, F2, G1 a G3): crear cuenta con correo, confirmarla con un código,
+/// entrar y recuperar la contraseña. Quien entra recibe una sesión de <c>Cuenta</c>: todavía no controla ningún juego.</summary>
+internal static class EndpointsDeCuentas
+{
+    public const string RolCuenta = "Cuenta";
+    public const string ClaimCuenta = "cuenta";
+    public const string ClaimSello = "sello";
+
+    public static void MapCuentas(this IEndpointRouteBuilder app)
+    {
+        var g = app.MapGroup("/api/cuentas");
+        g.MapGet("/proveedores", (ServicioDeCuentas cuentas) => Results.Ok(new { correo = cuentas.HayCorreo, google = false }));
+        g.MapPost("/", RegistrarAsync);
+        g.MapPost("/reenviar", ReenviarAsync);
+        g.MapPost("/confirmar", ConfirmarAsync);
+        g.MapPost("/entrar", EntrarAsync);
+        g.MapPost("/olvide", OlvideAsync);
+        g.MapPost("/restablecer", RestablecerAsync);
+        g.MapGet("/yo", YoAsync).RequireAuthorization(p => p.RequireRole(RolCuenta));
+    }
+
+    private static async Task<IResult> RegistrarAsync(SolicitudRegistro s, HttpContext http, ServicioDeCuentas cuentas, LimitesDePin limites, CancellationToken ct)
+    {
+        if (!cuentas.HayCorreo)
+        {
+            return Results.NotFound();
+        }
+
+        if (Limitar(http, limites, s.Correo) is { } limitado)
+        {
+            return limitado;
+        }
+
+        // 202 aunque el correo ya tenga cuenta: no se dice cuál es el caso. Solo se avisa si los datos no sirven.
+        return await cuentas.RegistrarAsync(s.Nombre, s.Correo, s.Contrasena, ct)
+            ? Results.Accepted()
+            : Results.BadRequest(new { error = "Revisa el nombre, el correo y que la contraseña tenga 8 o más caracteres." });
+    }
+
+    private static async Task<IResult> ReenviarAsync(SolicitudCorreo s, HttpContext http, ServicioDeCuentas cuentas, LimitesDePin limites, CancellationToken ct)
+    {
+        if (!cuentas.HayCorreo)
+        {
+            return Results.NotFound();
+        }
+
+        if (Limitar(http, limites, s.Correo) is { } limitado)
+        {
+            return limitado;
+        }
+
+        await cuentas.ReenviarAsync(s.Correo, ct);
+        return Results.Accepted();
+    }
+
+    private static async Task<IResult> ConfirmarAsync(SolicitudConfirmar s, HttpContext http, ServicioDeCuentas cuentas, LimitesDePin limites, CancellationToken ct)
+    {
+        if (Limitar(http, limites) is { } limitado)
+        {
+            return limitado;
+        }
+
+        if (await cuentas.ConfirmarAsync(s.Correo, s.Codigo, ct) is not { } cuenta)
+        {
+            return Results.Unauthorized();
+        }
+
+        await IniciarSesionAsync(http, cuenta);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> EntrarAsync(SolicitudEntrar s, HttpContext http, ServicioDeCuentas cuentas, LimitesDePin limites)
+    {
+        if (Limitar(http, limites) is { } limitado)
+        {
+            return limitado;
+        }
+
+        if (await cuentas.EntrarAsync(s.Correo, s.Contrasena) is not { } cuenta)
+        {
+            return Results.Unauthorized();
+        }
+
+        await IniciarSesionAsync(http, cuenta);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> OlvideAsync(SolicitudCorreo s, HttpContext http, ServicioDeCuentas cuentas, LimitesDePin limites, CancellationToken ct)
+    {
+        if (!cuentas.HayCorreo)
+        {
+            return Results.NotFound();
+        }
+
+        if (Limitar(http, limites, s.Correo) is { } limitado)
+        {
+            return limitado;
+        }
+
+        await cuentas.OlvideAsync(s.Correo, ct);
+        return Results.Accepted();
+    }
+
+    private static async Task<IResult> RestablecerAsync(SolicitudRestablecer s, HttpContext http, ServicioDeCuentas cuentas, LimitesDePin limites, CancellationToken ct)
+    {
+        if (Limitar(http, limites) is { } limitado)
+        {
+            return limitado;
+        }
+
+        return await cuentas.RestablecerAsync(s.Correo, s.Codigo, s.Contrasena, ct) ? Results.NoContent() : Results.Unauthorized();
+    }
+
+    private static async Task<IResult> YoAsync(HttpContext http, ServicioDeCuentas cuentas)
+    {
+        var cuenta = await cuentas.PorIdAsync(http.User.FindFirstValue(ClaimCuenta) ?? "");
+        return cuenta is null ? Results.Unauthorized() : Results.Ok(new { nombre = cuenta.Nombre, correo = cuenta.Email });
+    }
+
+    private static async Task IniciarSesionAsync(HttpContext http, Cuenta cuenta)
+    {
+        var identidad = new ClaimsIdentity(
+            [
+                new Claim(ClaimTypes.Role, RolCuenta),
+                new Claim(ClaimCuenta, cuenta.Id),
+                new Claim(ClaimSello, cuenta.SecurityStamp ?? ""),
+                new Claim(EndpointsDeSesion.ClaimSesion, Guid.NewGuid().ToString("N")),
+            ],
+            CookieAuthenticationDefaults.AuthenticationScheme);
+        await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(identidad));
+    }
+
+    /// <summary>Cuenta cada petición: por IP y, si hay correo, también por correo (para no llenarle la bandeja a nadie).</summary>
+    private static IResult? Limitar(HttpContext http, LimitesDePin limites, string? correo = null)
+    {
+        var ip = http.Connection.RemoteIpAddress?.ToString() ?? "desconocida";
+        if (limites.PorCuenta.IntentarConsumir(ip, out var reintentarEn) is null)
+        {
+            return EndpointsDeSesion.Limitado(http, reintentarEn);
+        }
+
+        if (!string.IsNullOrWhiteSpace(correo) && limites.PorCorreo.IntentarConsumir(correo.Trim().ToLowerInvariant(), out reintentarEn) is null)
+        {
+            return EndpointsDeSesion.Limitado(http, reintentarEn);
+        }
+
+        return null;
+    }
+}
+
+internal sealed record SolicitudRegistro(string? Nombre, string? Correo, string? Contrasena);
+
+internal sealed record SolicitudCorreo(string? Correo);
+
+internal sealed record SolicitudConfirmar(string? Correo, string? Codigo);
+
+internal sealed record SolicitudEntrar(string? Correo, string? Contrasena);
+
+internal sealed record SolicitudRestablecer(string? Correo, string? Codigo, string? Contrasena);
