@@ -17,8 +17,14 @@ internal static class EndpointsDePartidas
 
     public static void MapPartidas(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/partida/actual", async (ILogDeEventos log, HttpContext http, CancellationToken ct) =>
+        app.MapGet("/api/partida/actual", async (ILogDeEventos log, HttpContext http, IOptions<OpcionesDelJuego> opciones, CancellationToken ct) =>
         {
+            // Sin vínculo permitido, quien no tiene sesión no se entera de la partida de la casa.
+            if (!opciones.Value.TableroSinVinculo && http.User.Identity?.IsAuthenticated != true)
+            {
+                return Results.NotFound();
+            }
+
             var activas = await log.PartidasActivasDeAsync(http.User.SalaDeJuego(), ct);
             return activas.Count == 0 ? Results.NotFound() : Results.Ok(new { partidaId = activas[0] });
         });

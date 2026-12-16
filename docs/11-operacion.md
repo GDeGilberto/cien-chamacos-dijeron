@@ -275,6 +275,7 @@ Todo se puede poner en `deploy/.env` como variable de entorno (`Juego__Clave=val
 | `Juego__ProxiesConocidos__0` | — | IP de Caddy; de ahí se acepta `X-Forwarded-For` |
 | `Juego__RedesDeProxy` | `172.16.0.0/12` | Subredes (CIDR, separadas por coma) de las que también se acepta `X-Forwarded-For`: la de las redes puente de Docker, donde vive Caddy si corre en otro contenedor. Vacío = solo `ProxiesConocidos`. Si la LAN del evento usara direcciones `172.16–31.x.x`, cámbialo a la red exacta de Docker (`docker network inspect`), o un invitado podría falsear su IP y saltarse el límite de intentos del PIN |
 | `Juego__CookieSegura` | false | Cookie `Secure`; actívala solo con HTTPS |
+| `Juego__TableroSinVinculo` | true | `true`: `/tablero` abre sin vincular y muestra el juego de la casa (la posada). `false` (desarrollo y público): sin sesión no ve nada y la tele se vincula en `/pantalla` con un árbitro |
 | `Juego__MaxPartidasActivas` | 20 | Partidas sin terminar a la vez; al llegar, crear otra responde `429`. `0` = sin tope |
 | `Juego__CaducidadPartidaHoras` | 12 | Horas sin comandos para darla por abandonada (R-FIN-04). `0` = no caducan |
 | `Juego__MaxConexiones` / `Juego__MaxConexionesPorIp` | 500 / 40 | Conexiones al hub a la vez, en total y por IP. `0` = sin tope |

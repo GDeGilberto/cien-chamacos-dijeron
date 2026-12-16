@@ -67,6 +67,10 @@ export class VigiaDelArbitro implements OnInit {
       if (this.cerrada) return;
       if (e.vinculada) {
         this.sesion.recordarQueEsPantalla();
+      } else if (e.tableroLibre === false && !this.sesion.esPantalla()) {
+        // Este servidor no deja ver el juego sin vincular: a pedir número.
+        await this.router.navigate(['/pantalla'], { replaceUrl: true, queryParamsHandling: 'preserve' });
+        return;
       } else if (this.sesion.esPantalla()) {
         this.sesion.olvidarTodo();
         await this.router.navigate(['/pantalla'], { replaceUrl: true, queryParamsHandling: 'preserve', state: { salio: true } });

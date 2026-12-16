@@ -14,6 +14,8 @@ export interface VinculoNuevo {
 export interface EstadoDeVinculo {
   vinculada: boolean;
   arbitro: boolean;
+  /** El servidor deja abrir el tablero sin vincular (la posada). Si no viene, se asume que sí. */
+  tableroLibre?: boolean;
 }
 
 export type ResultadoCanje = 'pendiente' | 'listo' | 'vencido';
