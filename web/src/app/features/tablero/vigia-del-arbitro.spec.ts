@@ -32,6 +32,22 @@ describe('La tele y su árbitro (R-SAL-12)', () => {
     return { pasar, texto, navegar, recargar };
   }
 
+  it('si el servidor no deja ver el juego sin vincular, la tele sin vínculo va a pedir su número', async () => {
+    const p = montar(() => ({ vinculada: false, arbitro: true, tableroLibre: false }));
+
+    await p.pasar(0);
+
+    expect(p.navegar).toHaveBeenCalledWith(['/pantalla'], expect.objectContaining({ replaceUrl: true }));
+  });
+
+  it('con el tablero libre (la posada) una tele sin vincular se queda con su juego', async () => {
+    const p = montar(() => ({ vinculada: false, arbitro: true, tableroLibre: true }));
+
+    await p.pasar(PREGUNTA_MS);
+
+    expect(p.navegar).not.toHaveBeenCalled();
+  });
+
   it('R_SAL_12: avisa solo tras 10 s sin árbitro y se quita cuando vuelve', async () => {
     let arbitro = false;
     const p = montar(() => ({ vinculada: true, arbitro }));

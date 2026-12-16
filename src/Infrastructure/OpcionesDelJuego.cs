@@ -47,6 +47,10 @@ public sealed class OpcionesDelJuego
     /// si corre en otro contenedor. Vacío = solo <see cref="ProxiesConocidos"/>.</summary>
     public string RedesDeProxy { get; set; } = RedesDeDocker;
 
+    /// <summary>Si /tablero puede abrirse sin vincular y mostrar el juego de la casa (la posada). En false, cada pantalla
+    /// se vincula con un árbitro (R-SAL-10): desarrollo y público.</summary>
+    public bool TableroSinVinculo { get; set; } = true;
+
     /// <summary>Gracia antes de la pausa automática si se cae el staff (R-PAU-04, D-12).</summary>
     public int GraciaStaffSegundos { get; set; } = 10;
 

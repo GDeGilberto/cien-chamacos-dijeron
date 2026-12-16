@@ -1,7 +1,9 @@
 using CienChamacos.Api.Sesion;
 using CienChamacos.Application;
 using CienChamacos.Domain;
+using CienChamacos.Infrastructure;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Options;
 
 namespace CienChamacos.Api.TiempoReal;
 
@@ -16,6 +18,7 @@ internal sealed partial class HubDeJuego(
     PublicadorSignalR publicador,
     CatalogoDeComandos catalogo,
     VigilanteDeConexiones vigilante,
+    IOptions<OpcionesDelJuego> opciones,
     ILogger<HubDeJuego> logger) : Hub
 {
     public const string Ruta = "/hub/juego";
@@ -33,6 +36,11 @@ internal sealed partial class HubDeJuego(
         if (rol != Rol.Tablero && Context.User?.IsInRole(rol.ToString()) != true)
         {
             throw new HubException($"NoPermitido: inicia sesión como {rol} con tu PIN");
+        }
+
+        if (rol == Rol.Tablero && !opciones.Value.TableroSinVinculo && !TieneSesion())
+        {
+            throw new HubException("NoPermitido: vincula esta pantalla con un árbitro");
         }
 
         // Cada sala ve solo lo suyo; sin sala (PIN o sin sesión) solo las partidas sin sala (R-SAL-06).

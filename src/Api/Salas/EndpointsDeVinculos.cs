@@ -3,8 +3,10 @@ using CienChamacos.Api.Partidas;
 using CienChamacos.Api.Sesion;
 using CienChamacos.Application;
 using CienChamacos.Domain;
+using CienChamacos.Infrastructure;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.Extensions.Options;
 
 namespace CienChamacos.Api.Salas;
 
@@ -68,7 +70,7 @@ internal static class EndpointsDeVinculos
     }
 
     /// <summary>R-SAL-12: lo que la tele pregunta cada pocos segundos: si sigue vinculada y si su partida tiene árbitro.</summary>
-    private static async Task<IResult> EstadoAsync(string? partida, HttpContext http, ILogDeEventos log, VigilanteDeConexiones vigilante)
+    private static async Task<IResult> EstadoAsync(string? partida, HttpContext http, ILogDeEventos log, VigilanteDeConexiones vigilante, IOptions<OpcionesDelJuego> opciones)
     {
         http.Response.Headers.CacheControl = "no-store";
         var vinculada = http.User.IsInRole(nameof(Rol.Tablero));
@@ -79,7 +81,7 @@ internal static class EndpointsDeVinculos
             && await log.SalaDeAsync(partida, http.RequestAborted) == http.User.SalaDeJuego()
             && !vigilante.HayStaff(partida);
 
-        return Results.Ok(new { vinculada, arbitro = !sinArbitro });
+        return Results.Ok(new { vinculada, arbitro = !sinArbitro, tableroLibre = opciones.Value.TableroSinVinculo });
     }
 
     /// <summary>La sesión de la pantalla hereda la del árbitro que la confirma: su sala (o el PIN de casa) y lo que la invalida.</summary>
