@@ -43,6 +43,10 @@ export class ApiSimulada implements ApiJuego {
     return { arbitro: 'DEMA22', presentador: 'DEMP22' };
   }
 
+  async cambiarCodigo(rol: 'arbitro' | 'presentador'): Promise<Invitaciones> {
+    return rol === 'arbitro' ? { arbitro: 'DEMA23', presentador: 'DEMP22' } : { arbitro: 'DEMA22', presentador: 'DEMP23' };
+  }
+
   async salir(): Promise<void> {
     return;
   }
