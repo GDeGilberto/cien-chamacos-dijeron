@@ -47,3 +47,32 @@ section {
   background: var(--color-gold-500);
   color: var(--color-indigo-900);
 }
+
+.cambiar {
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.velo {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgb(8 10 26 / 75%);
+}
+.dialogo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(100%, 360px);
+  padding: 16px;
+  border: 2px solid var(--border-default);
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+}

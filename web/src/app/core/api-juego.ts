@@ -40,6 +40,8 @@ export interface ApiJuego {
   estadoDeVinculo(partidaId: string | null): Promise<EstadoDeVinculo>;
   /** `POST /api/invitaciones` (solo el árbitro con PIN): los códigos para invitar. */
   invitaciones(): Promise<Invitaciones>;
+  /** `POST /api/invitaciones/cambiar` (R-SAL-03): otro código para ese rol; el anterior y sus conexiones dejan de valer. */
+  cambiarCodigo(rol: 'arbitro' | 'presentador'): Promise<Invitaciones>;
   /** `GET /api/partida/actual`: null si no hay (404). */
   partidaActual(): Promise<string | null>;
   /** `POST /api/partidas` (solo staff). */
@@ -138,6 +140,10 @@ export class ApiHttp implements ApiJuego {
 
   async invitaciones(): Promise<Invitaciones> {
     return (await (await this.pedir('/api/invitaciones', { method: 'POST' })).json()) as Invitaciones;
+  }
+
+  async cambiarCodigo(rol: 'arbitro' | 'presentador'): Promise<Invitaciones> {
+    return (await (await this.enviarJson('/api/invitaciones/cambiar', { rol })).json()) as Invitaciones;
   }
 
   async partidaActual(): Promise<string | null> {
