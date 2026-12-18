@@ -67,6 +67,15 @@ internal static class EndpointsDeSesion
 
         if (contexto.Principal.SalaId() is { } salaId)
         {
+            // Quien entró a su sala con su cuenta (ADR 0018) además deja de valer si la cuenta se borra o cambia su contraseña.
+            if (contexto.Principal!.FindFirstValue(Cuentas.EndpointsDeCuentas.ClaimCuenta) is { } cuentaId
+                && (contexto.Principal!.FindFirstValue(Cuentas.EndpointsDeCuentas.ClaimSello) is not { } selloDeCuenta
+                    || !await contexto.HttpContext.RequestServices.GetRequiredService<Cuentas.ServicioDeCuentas>().VigenteAsync(cuentaId, selloDeCuenta)))
+            {
+                await RechazarAsync(contexto);
+                return;
+            }
+
             // Sesión de sala: vale mientras la sala siga abierta y no se haya generado otro código (R-SAL-03).
             var salas = contexto.HttpContext.RequestServices.GetRequiredService<ServicioDeSalas>();
             if (!Enum.TryParse<Rol>(contexto.Principal!.FindFirstValue(ClaimTypes.Role), out var rolDeSala)
@@ -205,7 +214,7 @@ internal static class EndpointsDeSesion
         return Results.Ok(new { rol = acceso.Rol });
     }
 
-    private static Claim NuevaSesion() => new(ClaimSesion, Guid.NewGuid().ToString("N"));
+    internal static Claim NuevaSesion() => new(ClaimSesion, Guid.NewGuid().ToString("N"));
 
     internal static IResult Limitado(HttpContext http, TimeSpan reintentarEn)
     {

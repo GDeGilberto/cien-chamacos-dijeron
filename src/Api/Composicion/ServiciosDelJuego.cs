@@ -102,6 +102,7 @@ internal static class ServiciosDelJuego
                 o.Events.OnRedirectToAccessDenied = c => Estado(c.Response, StatusCodes.Status403Forbidden);
             });
         services.AddAuthorizationBuilder()
+            .AddPolicy(Cuentas.EndpointsDeCuentas.PoliticaDeCuenta, p => p.RequireAssertion(c => c.User.FindFirst(Cuentas.EndpointsDeCuentas.ClaimCuenta) is not null))
             .AddPolicy(EndpointsDePartidas.PoliticaStaff, p => p.RequireRole(nameof(Rol.Staff)))
             .AddPolicy(EndpointsDePartidas.PoliticaServidor, p => p.RequireRole(nameof(Rol.Staff))
                 .RequireAssertion(c => c.User.SalaId() is null));

@@ -223,6 +223,74 @@ public sealed partial class CuentasTests : IDisposable
         Assert.Equal(delOtro.GetProperty("arbitro").GetString(), igual.GetProperty("arbitro").GetString());
     }
 
+    [Fact]
+    public async Task Entrar_a_su_sala_da_sesion_de_arbitro_que_solo_alcanza_lo_suyo()
+    {
+        using var c = _fabrica.CreateDefaultClient();
+        var cuenta = await CrearConfirmadaAsync(c, "ana@correo.com");
+
+        using var entra = await Post(c, "/api/cuentas/sala/entrar", cuenta, null);
+        Assert.Equal(HttpStatusCode.OK, entra.StatusCode);
+        var arbitro = entra.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
+
+        using var yo = await Get(c, "/api/cuentas/yo", arbitro);
+        Assert.Equal(HttpStatusCode.OK, yo.StatusCode);
+        using var sala = await Post(c, "/api/cuentas/sala", arbitro, null);
+        Assert.Equal(HttpStatusCode.OK, sala.StatusCode);
+
+        // Es árbitro (puede crear partidas en su sala)…
+        using var partida = await Post(c, "/api/partidas", arbitro, new { });
+        Assert.NotEqual(HttpStatusCode.Unauthorized, partida.StatusCode);
+        Assert.NotEqual(HttpStatusCode.Forbidden, partida.StatusCode);
+
+        // …pero no alcanza lo del servidor (las invitaciones de la casa, del PIN).
+        using var deLaCasa = await Post(c, "/api/invitaciones", arbitro, null);
+        Assert.Equal(HttpStatusCode.Forbidden, deLaCasa.StatusCode);
+    }
+
+    [Fact]
+    public async Task Cambiar_el_codigo_del_arbitro_saca_a_los_demas_pero_no_al_dueno()
+    {
+        using var c = _fabrica.CreateDefaultClient();
+        var cuenta = await CrearConfirmadaAsync(c, "ana@correo.com");
+        using var entra = await Post(c, "/api/cuentas/sala/entrar", cuenta, null);
+        var dueno = entra.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
+        var codigo = (await entra.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("arbitro").GetString();
+
+        using var otro = await c.PostAsJsonAsync("/api/sesion/codigo", new { codigo });
+        Assert.Equal(HttpStatusCode.OK, otro.StatusCode);
+        var invitado = otro.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
+        using var conInvitado = await Post(c, "/api/partidas", invitado, new { });
+        Assert.NotEqual(HttpStatusCode.Unauthorized, conInvitado.StatusCode);
+
+        using var cambia = await Post(c, "/api/cuentas/sala/cambiar", dueno, new { rol = "arbitro" });
+        Assert.Equal(HttpStatusCode.OK, cambia.StatusCode);
+        var renovada = cambia.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
+
+        using var invitadoAhora = await Post(c, "/api/partidas", invitado, new { });
+        Assert.Equal(HttpStatusCode.Unauthorized, invitadoAhora.StatusCode);
+        using var duenoAhora = await Get(c, "/api/cuentas/yo", renovada);
+        Assert.Equal(HttpStatusCode.OK, duenoAhora.StatusCode);
+    }
+
+    [Fact]
+    public async Task Cambiar_la_contrasena_cierra_tambien_la_sesion_de_arbitro_del_dueno()
+    {
+        using var c = _fabrica.CreateDefaultClient();
+        var cuenta = await CrearConfirmadaAsync(c, "ana@correo.com");
+        using var entra = await Post(c, "/api/cuentas/sala/entrar", cuenta, null);
+        var arbitro = entra.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
+        using var antes = await Get(c, "/api/cuentas/yo", arbitro);
+        Assert.Equal(HttpStatusCode.OK, antes.StatusCode);
+
+        (await c.PostAsJsonAsync("/api/cuentas/olvide", new { correo = "ana@correo.com" })).Dispose();
+        using var restablece = await c.PostAsJsonAsync("/api/cuentas/restablecer", new { correo = "ana@correo.com", codigo = _correo.UltimoCodigo("ana@correo.com"), contrasena = "nueva-clave-1" });
+        Assert.Equal(HttpStatusCode.NoContent, restablece.StatusCode);
+
+        using var despues = await Get(c, "/api/cuentas/yo", arbitro);
+        Assert.Equal(HttpStatusCode.Unauthorized, despues.StatusCode);
+    }
+
     private static async Task<HttpResponseMessage> Post(HttpClient c, string url, string? cookie, object? cuerpo)
     {
         using var m = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(cuerpo ?? new { }) };
