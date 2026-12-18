@@ -159,6 +159,7 @@ internal static class ServiciosDelJuego
         app.MapOperacion();
         app.MapSesion();
         app.MapInvitaciones();
+        app.MapSalaDeCuenta();
         app.MapCuentas();
         app.MapVinculos();
         app.MapPartidas();

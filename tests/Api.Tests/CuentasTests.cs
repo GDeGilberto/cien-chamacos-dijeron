@@ -163,6 +163,77 @@ public sealed partial class CuentasTests : IDisposable
         Assert.Empty(_correo.Enviados);
     }
 
+    [Fact]
+    public async Task La_sala_de_la_cuenta_pide_sesion_y_es_una_sola_por_cuenta()
+    {
+        using var c = _fabrica.CreateDefaultClient();
+        using var sinSesion = await Post(c, "/api/cuentas/sala", null, null);
+        Assert.Equal(HttpStatusCode.Unauthorized, sinSesion.StatusCode);
+
+        var cookie = await CrearConfirmadaAsync(c, "ana@correo.com");
+        using var primera = await Post(c, "/api/cuentas/sala", cookie, null);
+        Assert.Equal(HttpStatusCode.OK, primera.StatusCode);
+        var a = await primera.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(6, a.GetProperty("arbitro").GetString()!.Length);
+        Assert.NotEqual(a.GetProperty("arbitro").GetString(), a.GetProperty("presentador").GetString());
+
+        using var otraVez = await Post(c, "/api/cuentas/sala", cookie, null);
+        var b = await otraVez.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(a.GetProperty("arbitro").GetString(), b.GetProperty("arbitro").GetString());
+        Assert.Equal(a.GetProperty("presentador").GetString(), b.GetProperty("presentador").GetString());
+    }
+
+    [Fact]
+    public async Task Dos_cuentas_tienen_cada_una_su_sala()
+    {
+        using var c = _fabrica.CreateDefaultClient();
+        var ana = await CrearConfirmadaAsync(c, "ana@correo.com");
+        var beto = await CrearConfirmadaAsync(c, "beto@correo.com");
+
+        using var deAna = await Post(c, "/api/cuentas/sala", ana, null);
+        using var deBeto = await Post(c, "/api/cuentas/sala", beto, null);
+        var x = await deAna.Content.ReadFromJsonAsync<JsonElement>();
+        var y = await deBeto.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.NotEqual(x.GetProperty("arbitro").GetString(), y.GetProperty("arbitro").GetString());
+        Assert.NotEqual(x.GetProperty("presentador").GetString(), y.GetProperty("presentador").GetString());
+    }
+
+    [Fact]
+    public async Task Cambiar_el_codigo_de_un_rol_deja_igual_el_otro_y_solo_toca_la_sala_propia()
+    {
+        using var c = _fabrica.CreateDefaultClient();
+        var ana = await CrearConfirmadaAsync(c, "ana@correo.com");
+        var beto = await CrearConfirmadaAsync(c, "beto@correo.com");
+        using var antes = await Post(c, "/api/cuentas/sala", ana, null);
+        using var deBeto = await Post(c, "/api/cuentas/sala", beto, null);
+        var viejo = await antes.Content.ReadFromJsonAsync<JsonElement>();
+        var delOtro = await deBeto.Content.ReadFromJsonAsync<JsonElement>();
+
+        using var malRol = await Post(c, "/api/cuentas/sala/cambiar", ana, new { rol = "tablero" });
+        Assert.Equal(HttpStatusCode.BadRequest, malRol.StatusCode);
+
+        using var cambio = await Post(c, "/api/cuentas/sala/cambiar", ana, new { rol = "arbitro" });
+        var nuevo = await cambio.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.NotEqual(viejo.GetProperty("arbitro").GetString(), nuevo.GetProperty("arbitro").GetString());
+        Assert.Equal(viejo.GetProperty("presentador").GetString(), nuevo.GetProperty("presentador").GetString());
+
+        using var despues = await Post(c, "/api/cuentas/sala", beto, null);
+        var igual = await despues.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(delOtro.GetProperty("arbitro").GetString(), igual.GetProperty("arbitro").GetString());
+    }
+
+    private static async Task<HttpResponseMessage> Post(HttpClient c, string url, string? cookie, object? cuerpo)
+    {
+        using var m = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(cuerpo ?? new { }) };
+        if (cookie is not null)
+        {
+            m.Headers.Add("Cookie", cookie);
+        }
+
+        return await c.SendAsync(m);
+    }
+
     private async Task<string> CrearConfirmadaAsync(HttpClient c, string correo)
     {
         (await c.PostAsJsonAsync("/api/cuentas", new { nombre = "Ana", correo, contrasena = "12345678" })).Dispose();
