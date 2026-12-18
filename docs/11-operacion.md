@@ -227,7 +227,7 @@ curl -X POST -H "X-Ops-Clave: $OPS_CLAVE" http://127.0.0.1:$JUEGO_PUERTO/ops/res
 
 - Usa `VACUUM INTO`: es seguro con el juego corriendo y con partidas en curso.
 - El servidor hace uno solo cada 24 horas (`Juego__RespaldoCadaHoras`); si al arrancar el último es más viejo, lo hace en ese momento.
-- Se guardan los últimos 10 en `data/respaldos/`. Para sacarlos del homelab, copia esos archivos (no `juego.db`).
+- Se guardan los últimos 10 en `data/respaldos/`, o en la carpeta de `JUEGO_RESPALDOS` si la defines en `deploy/.env` (por ejemplo otro disco: `/DATA/backups/cien-chamacos-dijeron`, con dueño `1654:1654`). Para sacarlos del homelab, copia esos archivos (no `juego.db`).
 - Para **restaurar**: `docker compose -f deploy/compose.yaml stop juego`, reemplaza `data/juego.db` por el respaldo, borra `data/juego.db-wal` y `data/juego.db-shm` si existen, y vuelve a levantar. Las partidas activas regresan en pausa recuperada (R-PAU-05).
 
 ## Endpoints de operación
