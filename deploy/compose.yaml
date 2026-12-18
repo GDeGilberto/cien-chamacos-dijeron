@@ -26,6 +26,8 @@ services:
     volumes:
       # Disco local del homelab; nunca NFS ni una carpeta de Syncthing (ADR 0006).
       - ${JUEGO_DATOS:-./data}:/data
+      # Respaldos en otro disco (opcional). Sin JUEGO_RESPALDOS quedan en la carpeta respaldos/ del volumen de datos.
+      - ${JUEGO_RESPALDOS:-${JUEGO_DATOS:-./data}/respaldos}:/data/respaldos
     # M11: sin curl en la imagen; el chequeo es un subcomando de la app. Docker marca "unhealthy" si /salud no responde.
     healthcheck:
       test: ["CMD", "dotnet", "/app/CienChamacos.Api.dll", "--healthcheck"]
