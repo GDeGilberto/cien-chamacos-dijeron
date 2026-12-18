@@ -49,24 +49,23 @@ public sealed class DosSalasTests : IAsyncLifetime, IDisposable
         Assert.Equal("Preparando", Fase(await arbitroBeto.UnirseAsync(partidaBeto, Rol.Staff)));
         Assert.Equal("Preparando", Fase(await tableroBeto.UnirseAsync(partidaBeto, Rol.Tablero)));
 
-        // Ana empieza: su tablero lo ve; Beto (árbitro y tablero) no recibe ni una vista.
-        var deBetoAntes = (arbitroBeto.Recibidas.Count, tableroBeto.Recibidas.Count);
+        // Ana empieza: su tablero lo ve. Nada de lo que reciba Beto (árbitro y tablero) es de la partida de Ana ni
+        // trae una ronda empezada: él no ha empezado. (No se cuentan vistas: el hub puede publicar una extra tras Unirse.)
         await EmpezarAsync(arbitroAna, partidaAna);
         await tableroAna.EsperarVistaAsync(v => Empezada(v));
         await Task.Delay(EsperaParaSilencio);
-        Assert.Equal(deBetoAntes, (arbitroBeto.Recibidas.Count, tableroBeto.Recibidas.Count));
+        SoloDe(partidaBeto, arbitroBeto, tableroBeto);
+        Assert.DoesNotContain(arbitroBeto.Recibidas.Concat(tableroBeto.Recibidas), Empezada);
         Assert.Empty(arbitroBeto.Avisos);
 
-        // Beto empieza: ahora es Ana la que no recibe nada nuevo.
-        var deAnaAntes = (arbitroAna.Recibidas.Count, tableroAna.Recibidas.Count);
+        // Beto empieza: lo de Ana sigue siendo solo de Ana.
         await EmpezarAsync(arbitroBeto, partidaBeto);
         await tableroBeto.EsperarVistaAsync(v => Empezada(v));
         await Task.Delay(EsperaParaSilencio);
-        Assert.Equal(deAnaAntes, (arbitroAna.Recibidas.Count, tableroAna.Recibidas.Count));
-
-        // Cada tablero recibió una sola vista nueva, y es de su propia partida.
-        Assert.Equal(partidaAna, Partida(Assert.Single(tableroAna.Recibidas)));
-        Assert.Equal(partidaBeto, Partida(Assert.Single(tableroBeto.Recibidas)));
+        SoloDe(partidaAna, arbitroAna, tableroAna);
+        SoloDe(partidaBeto, arbitroBeto, tableroBeto);
+        Assert.Contains(tableroAna.Recibidas, Empezada);
+        Assert.Contains(tableroBeto.Recibidas, Empezada);
     }
 
     [Fact]
@@ -93,12 +92,20 @@ public sealed class DosSalasTests : IAsyncLifetime, IDisposable
         var vistaAna = await tableroAna.EsperarVistaAsync(v => Empezada(v));
         var vistaBeto = await tableroBeto.EsperarVistaAsync(v => Empezada(v));
 
-        // Cada tablero recibió exactamente su cambio: una vista, de su partida, ni una de más ni la de la otra sala.
+        // Cada tablero recibió su cambio y solo vistas de su propia partida, nunca las de la otra sala.
         await Task.Delay(EsperaParaSilencio);
-        Assert.Equal(partidaAna, Partida(Assert.Single(tableroAna.Recibidas)));
-        Assert.Equal(partidaBeto, Partida(Assert.Single(tableroBeto.Recibidas)));
         Assert.Equal(partidaAna, Partida(vistaAna));
         Assert.Equal(partidaBeto, Partida(vistaBeto));
+        SoloDe(partidaAna, arbitroAna, tableroAna);
+        SoloDe(partidaBeto, arbitroBeto, tableroBeto);
+    }
+
+    private static void SoloDe(string partidaId, params Pantalla[] pantallas)
+    {
+        foreach (var pantalla in pantallas)
+        {
+            Assert.All(pantalla.Recibidas, v => Assert.Equal(partidaId, Partida(v)));
+        }
     }
 
     private static string? Fase(JsonElement vista) =>
