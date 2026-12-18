@@ -32,6 +32,8 @@ internal sealed class TitularesDeSala(
     private readonly Lock _candado = new();
     private readonly Dictionary<(string SalaId, Rol Rol), Puesto> _puestos = [];
 
+    private TimeSpan Gracia => TimeSpan.FromSeconds(Math.Max(0, opciones.Value.GraciaDeTitularSegundos));
+
     private TimeSpan Plazo => TimeSpan.FromSeconds(Math.Max(1, opciones.Value.PlazoDeEntradaSegundos));
 
     /// <summary>Entra si el rol está libre o ya es de este mismo celular. Devuelve la conexión anterior de ese celular (para cortarla)
@@ -43,7 +45,21 @@ internal sealed class TitularesDeSala(
             var clave = (salaId, rol);
             if (!_puestos.TryGetValue(clave, out var puesto) || puesto.ConexionId is null)
             {
-                _puestos[clave] = new Puesto { ConexionId = conexionId, Instancia = instancia, Pendiente = puesto?.Pendiente };
+                // Se cayó hace un instante y su lugar sigue guardado para él: otro celular tiene que esperar.
+                if (puesto is { Instancia: { } reservado } && reservado != instancia && EnGracia(puesto))
+                {
+                    return (false, null);
+                }
+
+                if (puesto?.Pendiente is { } esperaba)
+                {
+                    // Volvió el de antes mientras otro esperaba su lugar: el que esperaba se queda fuera.
+                    esperaba.Cts.Cancel();
+                    puesto.Pendiente = null;
+                    _ = hub.Clients.Client(esperaba.ConexionId).SendAsync(EventoResuelta, new { resultado = nameof(ResultadoDeEntrada.Rechazada) });
+                }
+
+                _puestos[clave] = new Puesto { ConexionId = conexionId, Instancia = instancia };
                 return (true, null);
             }
 
@@ -68,7 +84,7 @@ internal sealed class TitularesDeSala(
         lock (_candado)
         {
             var clave = (salaId, rol);
-            if (!_puestos.TryGetValue(clave, out var puesto) || puesto.ConexionId is not { } actual || puesto.Instancia == instancia || actual == conexionId)
+            if (!_puestos.TryGetValue(clave, out var puesto) || puesto.Instancia == instancia)
             {
                 return ("Libre", null);
             }
@@ -76,6 +92,25 @@ internal sealed class TitularesDeSala(
             if (puesto.Pendiente is { } existente)
             {
                 return existente.ConexionId == conexionId ? ("Esperando", existente.Vence) : ("Ocupado", null);
+            }
+
+            if (puesto.ConexionId is null)
+            {
+                // Nadie conectado, pero el lugar sigue guardado para el que se cayó: espera a que se acabe esa gracia (nadie recibe aviso).
+                if (!EnGracia(puesto))
+                {
+                    return ("Libre", null);
+                }
+
+                var enGracia = new Pendiente(conexionId, instancia, puesto.ReservadoHasta!.Value, new CancellationTokenSource());
+                puesto.Pendiente = enGracia;
+                _ = EsperarAsync(clave, enGracia);
+                return ("Esperando", enGracia.Vence);
+            }
+
+            if (puesto.ConexionId is not { } actual || actual == conexionId)
+            {
+                return ("Libre", null);
             }
 
             pendiente = new Pendiente(conexionId, instancia, tiempo.GetUtcNow() + Plazo, new CancellationTokenSource());
@@ -161,14 +196,20 @@ internal sealed class TitularesDeSala(
                 if (puesto.ConexionId == conexionId)
                 {
                     puesto.ConexionId = null;
-                    puesto.Instancia = null;
                     if (puesto.Pendiente is { } espera)
                     {
+                        // Ya había alguien esperando: entra sin más espera y el lugar no se guarda.
+                        puesto.Instancia = null;
                         promovido.Add((clave, espera));
+                    }
+                    else
+                    {
+                        // Se guarda su lugar un rato: una caída de red o una llamada no debe regalarlo.
+                        puesto.ReservadoHasta = tiempo.GetUtcNow() + Gracia;
                     }
                 }
 
-                if (puesto.ConexionId is null && puesto.Pendiente is null)
+                if (puesto.ConexionId is null && puesto.Pendiente is null && !EnGracia(puesto))
                 {
                     _puestos.Remove(clave);
                 }
@@ -187,11 +228,14 @@ internal sealed class TitularesDeSala(
         }
     }
 
+    private bool EnGracia(Puesto puesto) => puesto.ReservadoHasta is { } hasta && hasta > tiempo.GetUtcNow();
+
     private async Task EsperarAsync((string SalaId, Rol Rol) clave, Pendiente pendiente)
     {
         try
         {
-            await Task.Delay(Plazo, tiempo, pendiente.Cts.Token);
+            var falta = pendiente.Vence - tiempo.GetUtcNow();
+            await Task.Delay(falta > TimeSpan.Zero ? falta : TimeSpan.Zero, tiempo, pendiente.Cts.Token);
         }
         catch (OperationCanceledException)
         {
@@ -219,6 +263,7 @@ internal sealed class TitularesDeSala(
                 anterior = puesto.ConexionId;
                 puesto.ConexionId = pendiente.ConexionId;
                 puesto.Instancia = pendiente.Instancia;
+                puesto.ReservadoHasta = null;
             }
         }
 
@@ -242,6 +287,9 @@ internal sealed class TitularesDeSala(
         public string? ConexionId { get; set; }
 
         public string? Instancia { get; set; }
+
+        /// <summary>Si se cayó el titular: hasta cuándo su lugar queda guardado para su celular.</summary>
+        public DateTimeOffset? ReservadoHasta { get; set; }
 
         public Pendiente? Pendiente { get; set; }
     }

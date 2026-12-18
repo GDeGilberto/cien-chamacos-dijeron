@@ -68,6 +68,9 @@ public sealed class OpcionesDelJuego
     /// entre solo (R-SAL-13). Configurable para las pruebas.</summary>
     public int PlazoDeEntradaSegundos { get; set; } = 15;
 
+    /// <summary>R-SAL-13: tras caerse el árbitro o el presentador, su lugar queda guardado para su celular este tiempo; otro celular espera a que acabe.</summary>
+    public int GraciaDeTitularSegundos { get; set; } = 30;
+
     /// <summary>Gracia antes de la pausa automática si se cae el staff (R-PAU-04, D-12).</summary>
     public int GraciaStaffSegundos { get; set; } = 10;
 
