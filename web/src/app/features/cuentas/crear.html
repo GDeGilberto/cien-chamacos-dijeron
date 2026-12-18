@@ -16,6 +16,28 @@
       (enter)="enviar()"
     />
     <app-reglas-contrasena [contrasena]="contrasena()" />
+    <div class="terminos" [class.malo]="faltaTerminos()">
+      <label class="fila">
+        <input
+          #casilla
+          type="checkbox"
+          [checked]="aceptado()"
+          [attr.aria-invalid]="faltaTerminos() ? 'true' : null"
+          [attr.aria-describedby]="faltaTerminos() ? 'error-terminos' : null"
+          (change)="marcar(casilla.checked)"
+        />
+        <span class="c-cuerpo">
+          {{ t.crear.terminos.acepto }}
+          <button type="button" class="lnk" (click)="abrirHoja('terminos', $event)">{{ t.crear.terminos.terminos }}</button>
+          {{ t.crear.terminos.y }}
+          <button type="button" class="lnk" (click)="abrirHoja('aviso', $event)">{{ t.crear.terminos.aviso }}</button>
+        </span>
+      </label>
+      @if (faltaTerminos()) {
+        <p id="error-terminos" class="c-cuerpo error" role="alert">{{ t.crear.terminos.falta }}</p>
+      }
+      <p class="c-nota datos">{{ t.crear.terminos.datos }}</p>
+    </div>
     @if (error(); as e) {
       <p id="error-crear" class="c-cuerpo error" role="alert">{{ e }}</p>
     }
@@ -27,3 +49,9 @@
     <p class="c-nota nota">{{ t.crear.nota }}</p>
   </div>
 </main>
+@if (hoja() === 'terminos') {
+  <app-hoja-legal [titulo]="t.crear.terminos.tituloTerminos" [secciones]="TERMINOS" (cerrar)="cerrarHoja()" />
+}
+@if (hoja() === 'aviso') {
+  <app-hoja-legal [titulo]="t.crear.terminos.tituloAviso" [secciones]="PRIVACIDAD" (cerrar)="cerrarHoja()" />
+}

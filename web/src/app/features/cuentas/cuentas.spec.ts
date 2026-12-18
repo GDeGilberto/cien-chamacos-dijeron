@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { API_CUENTAS, ApiCuentas, FlujoDeCuenta, ResultadoCuenta } from '../../core/api-cuentas';
 import { Sesion } from '../../core/api-juego';
+import { VERSION_DE_TERMINOS } from '../../core/legal';
 import { TEXTOS } from '../../core/textos';
 import { PantallaConfirmarCuenta } from './confirmar';
 import { PantallaCrearCuenta } from './crear';
@@ -53,7 +54,11 @@ async function montar<C>(pantalla: Type<C>, falsa: ApiCuentas, correoPrevio = ''
     await f.whenStable();
     f.detectChanges();
   };
-  return { f, el, navegar, escribir, tocar };
+  const marcar = () => {
+    el.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    f.detectChanges();
+  };
+  return { f, el, navegar, escribir, tocar, marcar };
 }
 
 describe('Cuentas · entrar (A2 / G1)', () => {
@@ -117,12 +122,13 @@ describe('Cuentas · entrar (A2 / G1)', () => {
 describe('Cuentas · crear (F1)', () => {
   it('crea la cuenta y pasa a confirmar el correo', async () => {
     const { falsa, llamadas } = api();
-    const { escribir, tocar, navegar, f } = await montar(PantallaCrearCuenta, falsa);
+    const { escribir, tocar, navegar, f, marcar } = await montar(PantallaCrearCuenta, falsa);
     escribir(0, ' Ana ');
     escribir(1, 'ana@correo.com');
     escribir(2, 'Secreto123');
+    marcar();
     await tocar(T.crear.boton);
-    expect(llamadas).toContainEqual(['registrar', 'Ana', 'ana@correo.com', 'Secreto123']);
+    expect(llamadas).toContainEqual(['registrar', 'Ana', 'ana@correo.com', 'Secreto123', VERSION_DE_TERMINOS]);
     expect(TestBed.inject(FlujoDeCuenta).correo).toBe('ana@correo.com');
     expect(navegar).toHaveBeenCalledWith(['/cuenta/confirmar']);
     expect(f.componentInstance).toBeTruthy();
@@ -136,7 +142,7 @@ describe('Cuentas · crear (F1)', () => {
     escribir(2, 'Corta1');
     await tocar(T.crear.boton);
     expect(llamadas).toEqual([]);
-    expect(el.querySelector('[role=alert]')?.textContent).toContain(T.crear.invalido);
+    expect(el.querySelector('#error-crear')?.textContent).toContain(T.crear.invalido);
   });
 
   it('muestra qué le falta a la contraseña mientras se escribe y lo marca al cumplirlo', async () => {
@@ -163,13 +169,49 @@ describe('Cuentas · crear (F1)', () => {
 
   it('si el servidor dice que no sirven los datos, lo muestra', async () => {
     const { falsa } = api({ registrar: 'invalido' });
-    const { el, escribir, tocar, navegar } = await montar(PantallaCrearCuenta, falsa);
+    const { el, escribir, tocar, navegar, marcar } = await montar(PantallaCrearCuenta, falsa);
+    escribir(0, 'Ana');
+    escribir(1, 'ana@correo.com');
+    escribir(2, 'Secreto123');
+    marcar();
+    await tocar(T.crear.boton);
+    expect(el.querySelector('[role=alert]')?.textContent).toContain(T.crear.invalido);
+    expect(navegar).not.toHaveBeenCalled();
+  });
+
+  it('sin marcar la casilla de términos no llama al servidor, lo dice junto a la casilla y le da el foco', async () => {
+    const { falsa, llamadas } = api();
+    const { el, escribir, tocar, marcar, f } = await montar(PantallaCrearCuenta, falsa);
     escribir(0, 'Ana');
     escribir(1, 'ana@correo.com');
     escribir(2, 'Secreto123');
     await tocar(T.crear.boton);
-    expect(el.querySelector('[role=alert]')?.textContent).toContain(T.crear.invalido);
-    expect(navegar).not.toHaveBeenCalled();
+    const casilla = el.querySelector<HTMLInputElement>('input[type=checkbox]')!;
+    expect(llamadas).toEqual([]);
+    expect(el.querySelector('#error-terminos')?.textContent).toContain(T.crear.terminos.falta);
+    expect(casilla.getAttribute('aria-invalid')).toBe('true');
+    expect(casilla.getAttribute('aria-describedby')).toBe('error-terminos');
+    expect(document.activeElement).toBe(casilla);
+    marcar();
+    expect(el.querySelector('#error-terminos')).toBeNull();
+    expect(f.componentInstance).toBeTruthy();
+  });
+
+  it('los enlaces abren la hoja con el texto, sin marcar la casilla ni perder lo escrito, y al cerrarla vuelve el foco al enlace', async () => {
+    const { el, escribir, tocar, f } = await montar(PantallaCrearCuenta, api().falsa);
+    escribir(0, 'Ana');
+    const enlace = [...el.querySelectorAll<HTMLButtonElement>('.lnk')].find((b) => b.textContent === T.crear.terminos.terminos)!;
+    enlace.focus();
+    enlace.click();
+    f.detectChanges();
+    await f.whenStable();
+    f.detectChanges();
+    expect(el.querySelector('[role=dialog]')?.textContent).toContain(T.crear.terminos.tituloTerminos);
+    expect(el.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(false);
+    await tocar(T.crear.terminos.entendido);
+    expect(el.querySelector('[role=dialog]')).toBeNull();
+    expect(document.activeElement).toBe(enlace);
+    expect(el.querySelectorAll<HTMLInputElement>('input')[0].value).toBe('Ana');
   });
 });
 
