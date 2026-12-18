@@ -2,6 +2,7 @@ import { ChildProcess, spawn } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
+import { CorreoFalso } from './correo';
 import { baseTemporal, CSV_EJEMPLO, entornoConDotnet, OPS_CLAVE, PIN_PRESENTADOR, PIN_STAFF } from './rutas';
 
 export interface OpcionesServidor {
@@ -10,6 +11,8 @@ export interface OpcionesServidor {
   /** Contenido de un CSV propio (reemplaza a `csv`). */
   csvTexto?: string;
   graciaStaffSegundos?: number;
+  /** Con un Brevo de mentiras: se pueden crear cuentas y leer el código que llegaría al correo. */
+  conCorreo?: boolean;
 }
 
 async function puertoLibre(): Promise<number> {
@@ -37,6 +40,9 @@ export class Servidor {
     private readonly opciones: OpcionesServidor,
   ) {}
 
+  /** El Brevo de mentiras, si la prueba pidió `conCorreo`. */
+  correo?: CorreoFalso;
+
   get url() {
     return `http://127.0.0.1:${this.puerto}`;
   }
@@ -57,6 +63,7 @@ export class Servidor {
     if (opciones.csvTexto !== undefined) writeFileSync(join(dir, 'preguntas.csv'), opciones.csvTexto, 'utf8');
     else copyFileSync(opciones.csv ?? CSV_EJEMPLO, join(dir, 'preguntas.csv'));
     const s = new Servidor(dir, await puertoLibre(), opciones);
+    if (opciones.conCorreo) s.correo = await CorreoFalso.crear();
     await s.iniciar();
     return s;
   }
@@ -77,6 +84,7 @@ export class Servidor {
       Juego__CarpetaLlaves: join(this.dir, 'llaves'),
       Juego__MigrarAlArrancar: 'true',
       Juego__GraciaStaffSegundos: String(this.opciones.graciaStaffSegundos ?? 10),
+      ...(this.correo ? { Juego__BrevoApiKey: 'e2e', Juego__CorreoRemitente: 'e2e@example.com', Juego__BrevoUrl: this.correo.url } : {}),
     });
     const proceso = spawn('dotnet', [join(pub, 'CienChamacos.Api.dll')], { cwd: pub, env, stdio: ['ignore', 'pipe', 'pipe'] });
     this.proceso = proceso;
@@ -120,6 +128,7 @@ export class Servidor {
 
   async detener(): Promise<void> {
     await this.matar();
+    await this.correo?.cerrar();
     rmSync(this.dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
   }
 }

@@ -53,6 +53,9 @@ public sealed class OpcionesDelJuego
     /// <summary>Llave de la API de Brevo (<c>Juego__BrevoApiKey</c>) y remitente verificado. Sin ellas no hay cuentas con correo.</summary>
     public string BrevoApiKey { get; set; } = "";
 
+    /// <summary>Dirección del envío de Brevo (<c>Juego__BrevoUrl</c>). Solo se cambia en las pruebas E2E, que apuntan a un Brevo falso.</summary>
+    public string BrevoUrl { get; set; } = "https://api.brevo.com/v3/smtp/email";
+
     public string CorreoRemitente { get; set; } = "";
 
     public string CorreoRemitenteNombre { get; set; } = "Cien Chamacos Dijeron";
