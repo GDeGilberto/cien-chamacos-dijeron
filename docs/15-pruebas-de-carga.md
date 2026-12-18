@@ -25,4 +25,16 @@ Servidor y herramienta en la misma PC de desarrollo (Windows, sin Docker ni red 
 
 Sin fallas. Con esto, los topes por defecto (20 partidas, 500 conexiones) quedan lejos del límite de 512 MB del contenedor.
 
-**Falta** repetirla en el homelab (ambiente de desarrollo) y a través del túnel: estos números no incluyen su CPU ni la red.
+## Resultados en el homelab (17 dic 2026)
+
+Servidor: ambiente de desarrollo del homelab (contenedor con límite de 512 MB), puerto 8081. Herramienta: la PC de desarrollo por la red local, 20 s por tanda. Con `Juego__MaxConexionesPorIp=0` y `Juego__MaxConexiones=0` solo durante la prueba; después se restauraron.
+
+| Partidas x tableros | Conexiones | Demora mediana / p95 / p99 | Memoria del servidor | CPU del contenedor |
+|---|---|---|---|---|
+| 5 x 20 | 105 | 4 / 14 / 238 ms | n/d | n/d |
+| 20 x 50 | 1020 | 5 / 13 / 23 ms | 234 MB | 6.5 % |
+| 20 x 100 | 2020 | 6 / 19 / 41 ms | 278 MB | 2.8 % |
+
+Sin fallas y sin conexiones ni llamadas rechazadas. Los resultados son parecidos a los de la PC de desarrollo: el homelab no es el cuello de botella con los topes por defecto (20 partidas, 500 conexiones). La CPU se midió al terminar cada tanda, no durante ella.
+
+**Falta** repetirla a través del túnel de Cloudflare: estos números no incluyen su latencia.
