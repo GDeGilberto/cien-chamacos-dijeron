@@ -151,6 +151,33 @@ describe('Cuentas · crear (F1)', () => {
   });
 });
 
+describe('Cuentas · ver la contraseña', () => {
+  it('el ojo muestra y vuelve a ocultar lo que se escribe, y avisa su estado', async () => {
+    const { el, f } = await montar(PantallaEntrarCuenta, api().falsa);
+    const clave = el.querySelectorAll<HTMLInputElement>('input')[1];
+    const ojo = el.querySelector<HTMLButtonElement>('.ojo')!;
+
+    expect(clave.type).toBe('password');
+    expect(ojo.getAttribute('aria-label')).toBe(T.verContrasena);
+    expect(ojo.getAttribute('aria-pressed')).toBe('false');
+
+    ojo.click();
+    f.detectChanges();
+    expect(clave.type).toBe('text');
+    expect(ojo.getAttribute('aria-label')).toBe(T.ocultarContrasena);
+    expect(ojo.getAttribute('aria-pressed')).toBe('true');
+
+    ojo.click();
+    f.detectChanges();
+    expect(clave.type).toBe('password');
+  });
+
+  it('solo las contraseñas tienen ojo: el correo no', async () => {
+    const { el } = await montar(PantallaEntrarCuenta, api().falsa);
+    expect(el.querySelectorAll('.ojo').length).toBe(1);
+  });
+});
+
 describe('Cuentas · confirmar (F2)', () => {
   it('sin correo en el flujo empieza otra vez por crear la cuenta', async () => {
     const { falsa } = api();
@@ -167,6 +194,17 @@ describe('Cuentas · confirmar (F2)', () => {
     await tocar(T.confirmar.boton);
     expect(llamadas).toContainEqual(['confirmar', 'ana@correo.com', '482017']);
     expect(navegar).toHaveBeenCalledWith(['/organizar'], { replaceUrl: true });
+  });
+
+  it('con el sexto número confirma solo, sin tocar el botón', async () => {
+    const { falsa, llamadas } = api();
+    const { escribir, navegar } = await montar(PantallaConfirmarCuenta, falsa, 'ana@correo.com');
+    escribir(0, '48201');
+    await Promise.resolve();
+    expect(llamadas).toEqual([]);
+    escribir(0, '482017');
+    await vi.waitFor(() => expect(llamadas).toContainEqual(['confirmar', 'ana@correo.com', '482017']));
+    await vi.waitFor(() => expect(navegar).toHaveBeenCalledWith(['/organizar'], { replaceUrl: true }));
   });
 
   it('un código malo avisa', async () => {

@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, input, model, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, model, output, signal } from '@angular/core';
+import { TEXTOS } from '../../core/textos';
 
 let siguiente = 0;
 
@@ -11,10 +12,11 @@ export const SOLO_CODIGO = (texto: string) => texto.replace(/\D/g, '').slice(0, 
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <label class="c-rotulo etiqueta" [for]="id">{{ etiqueta() }}</label>
+    <div class="caja">
     <input
       #entrada
       [id]="id"
-      [type]="tipo()"
+      [type]="tipoVisible()"
       [attr.autocomplete]="autocompletar()"
       [attr.inputmode]="modo()"
       [attr.maxlength]="largoMaximo()"
@@ -26,6 +28,24 @@ export const SOLO_CODIGO = (texto: string) => texto.replace(/\D/g, '').slice(0, 
       (input)="escribir(entrada)"
       (keydown.enter)="enter.emit()"
     />
+    @if (tipo() === 'password') {
+      <button
+        type="button"
+        class="ojo"
+        [attr.aria-label]="verContrasena() ? t.ocultarContrasena : t.verContrasena"
+        [attr.aria-pressed]="verContrasena()"
+        (click)="verContrasena.set(!verContrasena())"
+      >
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2" />
+          @if (verContrasena()) {
+            <path d="M3 3l18 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+          }
+        </svg>
+      </button>
+    }
+    </div>
   `,
   styles: `
     :host {
@@ -36,6 +56,9 @@ export const SOLO_CODIGO = (texto: string) => texto.replace(/\D/g, '').slice(0, 
     }
     .etiqueta {
       color: var(--text-secondary);
+    }
+    .caja {
+      position: relative;
     }
     input {
       box-sizing: border-box;
@@ -52,6 +75,28 @@ export const SOLO_CODIGO = (texto: string) => texto.replace(/\D/g, '').slice(0, 
     input:focus-visible {
       outline: 3px solid var(--text-primary);
       outline-offset: 2px;
+    }
+    .ojo {
+      position: absolute;
+      top: 0;
+      right: 0;
+      display: grid;
+      place-items: center;
+      // Zona de toque de 56 px, igual que el campo.
+      width: 56px;
+      height: 56px;
+      border: 0;
+      border-radius: var(--radius-md);
+      background: none;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+    .ojo:focus-visible {
+      outline: 3px solid var(--text-primary);
+      outline-offset: -3px;
+    }
+    :host(:has(.ojo)) input {
+      padding-right: 56px;
     }
     input[aria-invalid='true'] {
       border-color: var(--color-red-500);
@@ -73,6 +118,9 @@ export class Campo {
   readonly enter = output<void>();
 
   protected readonly id = `campo-${++siguiente}`;
+  protected readonly t = TEXTOS.cuentas;
+  protected readonly verContrasena = signal(false);
+  protected readonly tipoVisible = computed(() => (this.tipo() === 'password' && this.verContrasena() ? 'text' : this.tipo()));
 
   protected escribir(entrada: HTMLInputElement) {
     const limpio = this.normalizar()(entrada.value);
