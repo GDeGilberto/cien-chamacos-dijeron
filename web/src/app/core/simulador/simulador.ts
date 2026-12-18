@@ -310,6 +310,19 @@ export class FuenteSimulada implements FuenteDeVistas {
     this.simulador.informarSonido(activo);
   }
 
+  // El simulador tiene un solo celular por rol: nunca hay otro que pida entrar.
+  async pedirEntrada(): Promise<{ estado: 'Libre'; vence: null }> {
+    return { estado: 'Libre', vence: null };
+  }
+
+  responderEntrada(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  cancelarEntrada(): Promise<void> {
+    return Promise.resolve();
+  }
+
   async desconectar(): Promise<void> {
     this.quitar?.();
   }

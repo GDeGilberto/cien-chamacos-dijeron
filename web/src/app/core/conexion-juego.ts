@@ -9,7 +9,7 @@ import {
   TipoComando,
   VistasPorRol,
 } from './contratos';
-import { ErrorDelServidor, EstadoTransporte, FUENTE_DE_VISTAS } from './fuente-de-vistas';
+import { ErrorDelServidor, EstadoTransporte, FUENTE_DE_VISTAS, ResultadoDeEntrada, SolicitudDeEntrada } from './fuente-de-vistas';
 import { RelojServidor } from './reloj-servidor';
 import { TEXTOS, textoRechazo } from './textos';
 import { nuevoCommandId } from './uuid';
@@ -18,6 +18,30 @@ export interface AvisoPantalla {
   tipo: 'Deshacer' | 'Rechazado' | 'Error';
   titulo: string;
   detalle: string | null;
+}
+
+/**
+ * R-SAL-13: dónde va este celular cuando otro ya es el árbitro (o el presentador) de la sala.
+ * `normal`: nada pasa. `esperando`: pidió entrar y corre el plazo. `ocupado`: otro celular ya está esperando antes.
+ * `rechazado`: el que está dijo que no (puede pedir otra vez cuando pase `hastaMs`). `cerrado`: dos «no» seguidos.
+ * `desplazado`: otro celular tomó su lugar. Fuera de `normal` no se vuelve a unir solo: lo decide la persona.
+ */
+export type EstadoDeEntrada =
+  | { fase: 'normal' }
+  | { fase: 'esperando'; venceMs: number }
+  | { fase: 'ocupado' }
+  | { fase: 'rechazado'; hastaMs: number }
+  | { fase: 'cerrado' }
+  | { fase: 'desplazado' };
+
+/** Cuánto espera quien fue rechazado para pedir otra vez, y cuántos «no» seguidos cierran la puerta. */
+export const ESPERA_TRAS_RECHAZO_MS = 60_000;
+export const RECHAZOS_PARA_CERRAR = 2;
+
+/** Otro celular quiere el rol de este: hasta cuándo (hora del servidor) y de qué rol. */
+export interface SolicitudPendiente {
+  rol: 'Staff' | 'Presentador';
+  venceMs: number;
 }
 
 export const DURACION_AVISO_MS = 3000;
@@ -63,6 +87,12 @@ export class ConexionJuego implements OnDestroy {
   readonly aviso = signal<AvisoPantalla | null>(null);
   /** `Unirse` respondió NoPermitido: la sesión ya no vale (hay que volver a pedir el PIN). */
   readonly sinPermiso = signal(false);
+  /** R-SAL-13: este celular quiere entrar a un rol ocupado, o ya lo sacaron. */
+  readonly entrada = signal<EstadoDeEntrada>({ fase: 'normal' });
+  /** R-SAL-13: otro celular quiere el rol de este (aviso «¿Dejar entrar?»). */
+  readonly solicitud = signal<SolicitudPendiente | null>(null);
+  private rechazos = 0;
+  private libresSeguidos = 0;
 
   readonly seq = computed(() => this.sobre()?.seq ?? null);
   readonly reconectando = computed(
@@ -89,6 +119,10 @@ export class ConexionJuego implements OnDestroy {
         vista: (s) => this.recibir(s),
         aviso: (a) => this.recibirAviso(a),
         estado: (e) => this.cambioDeTransporte(e),
+        solicitud: (s) => this.recibirSolicitud(s),
+        solicitudCancelada: () => this.solicitud.set(null),
+        entradaResuelta: (r) => this.entradaResuelta(r),
+        desplazado: () => this.fueDesplazado(),
       });
     }
     await this.unirse();
@@ -207,6 +241,9 @@ export class ConexionJuego implements OnDestroy {
     if (estado === 'reconectando') this.esperandoVistaNueva.set(true);
     if (estado === 'conectado') {
       this.liberarEsperas();
+      // Al reconectar la petición anterior ya no existe en el servidor: se vuelve a intentar desde cero.
+      const fase = this.entrada().fase;
+      if (previo === 'reconectando' && (fase === 'esperando' || fase === 'ocupado')) this.entrada.set({ fase: 'normal' });
       if (previo === 'reconectando' && this.partidaId) void this.unirse();
     }
   }
@@ -215,6 +252,8 @@ export class ConexionJuego implements OnDestroy {
     if (this.temporizadorUnirse) clearTimeout(this.temporizadorUnirse);
     this.temporizadorUnirse = null;
     if (!this.partidaId || !this.rol || this.destruido) return;
+    // Pidiendo entrar, rechazado o desplazado: no se une solo (sería pedir entrar una y otra vez al que ya está).
+    if (this.entrada().fase !== 'normal') return;
     const partida = this.partidaId;
     this.esperandoVistaNueva.set(true);
     try {
@@ -230,9 +269,88 @@ export class ConexionJuego implements OnDestroy {
         this.sinPermiso.set(true);
         return;
       }
+      if (e instanceof ErrorDelServidor && e.codigo === 'Ocupado') {
+        await this.pedirEntrada();
+        return;
+      }
       // Sigue bloqueado y vuelve a intentar en un momento (una sola cadena de reintentos).
       this.temporizadorUnirse = setTimeout(() => void this.unirse(), REINTENTO_UNIRSE_MS);
     }
+  }
+
+  /** Otro celular ya es el árbitro (o el presentador): se le pide entrar y se espera su respuesta o el plazo. */
+  private async pedirEntrada() {
+    const rol = this.rol;
+    if ((rol !== 'Staff' && rol !== 'Presentador') || this.destruido) return;
+    try {
+      const r = await this.fuente.pedirEntrada(rol);
+      if (this.destruido) return;
+      if (r.estado === 'Libre') {
+        // Se liberó mientras tanto. Con tope: si siguiera «ocupado» y «libre» en vuelta, no se queda dando vueltas.
+        if (++this.libresSeguidos <= 3) void this.unirse();
+        return;
+      }
+      this.libresSeguidos = 0;
+      this.entrada.set(r.estado === 'Ocupado' ? { fase: 'ocupado' } : { fase: 'esperando', venceMs: Date.parse(r.vence ?? '') });
+    } catch {
+      if (!this.destruido) this.temporizadorUnirse = setTimeout(() => void this.unirse(), REINTENTO_UNIRSE_MS);
+    }
+  }
+
+  private recibirSolicitud(s: SolicitudDeEntrada) {
+    this.solicitud.set({ rol: s.rol, venceMs: Date.parse(s.vence) });
+  }
+
+  private entradaResuelta(r: ResultadoDeEntrada) {
+    if (this.entrada().fase !== 'esperando') return;
+    if (r === 'Permitida' || r === 'Vencida') {
+      this.rechazos = 0;
+      this.entrada.set({ fase: 'normal' });
+      void this.unirse();
+    } else if (r === 'Rechazada') {
+      this.rechazos++;
+      this.entrada.set(
+        this.rechazos >= RECHAZOS_PARA_CERRAR ? { fase: 'cerrado' } : { fase: 'rechazado', hastaMs: Date.now() + ESPERA_TRAS_RECHAZO_MS },
+      );
+    } else {
+      this.entrada.set({ fase: 'normal' });
+    }
+  }
+
+  private fueDesplazado() {
+    this.solicitud.set(null);
+    this.entrada.set({ fase: 'desplazado' });
+  }
+
+  /** El que ya está contesta el aviso de otro celular. */
+  async responderSolicitud(permitir: boolean): Promise<void> {
+    this.solicitud.set(null);
+    try {
+      await this.fuente.responderEntrada(permitir);
+    } catch {
+      /* si no llegó, el plazo decide */
+    }
+  }
+
+  /** El que esperaba se arrepiente. */
+  async cancelarEspera(): Promise<void> {
+    try {
+      await this.fuente.cancelarEntrada();
+    } catch {
+      /* al cerrar la conexión el servidor también lo cancela */
+    }
+  }
+
+  /** «Pedir otra vez» / «Pedir de vuelta»: vuelve a intentar entrar (el servidor vuelve a preguntar al que está). */
+  pedirOtraVez(): void {
+    this.libresSeguidos = 0;
+    this.entrada.set({ fase: 'normal' });
+    void this.unirse();
+  }
+
+  /** El rol que se pide, para los textos («árbitro» o «presentador»). */
+  rolDeEntrada(): 'Staff' | 'Presentador' | null {
+    return this.rol === 'Staff' || this.rol === 'Presentador' ? this.rol : null;
   }
 
   private async enviarSonido(): Promise<void> {

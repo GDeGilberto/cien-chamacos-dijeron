@@ -11,6 +11,8 @@ export interface OpcionesServidor {
   /** Contenido de un CSV propio (reemplaza a `csv`). */
   csvTexto?: string;
   graciaStaffSegundos?: number;
+  /** Segundos que tiene el árbitro o presentador para dejar entrar a otro celular antes de que entre solo (R-SAL-13). */
+  plazoDeEntradaSegundos?: number;
   /** Con un Brevo de mentiras: se pueden crear cuentas y leer el código que llegaría al correo. */
   conCorreo?: boolean;
 }
@@ -84,6 +86,7 @@ export class Servidor {
       Juego__CarpetaLlaves: join(this.dir, 'llaves'),
       Juego__MigrarAlArrancar: 'true',
       Juego__GraciaStaffSegundos: String(this.opciones.graciaStaffSegundos ?? 10),
+      Juego__PlazoDeEntradaSegundos: String(this.opciones.plazoDeEntradaSegundos ?? 15),
       ...(this.correo ? { Juego__BrevoApiKey: 'e2e', Juego__CorreoRemitente: 'e2e@example.com', Juego__BrevoUrl: this.correo.url } : {}),
     });
     const proceso = spawn('dotnet', [join(pub, 'CienChamacos.Api.dll')], { cwd: pub, env, stdio: ['ignore', 'pipe', 'pipe'] });

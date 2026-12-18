@@ -1,0 +1,64 @@
+@if (c.solicitud(); as s) {
+  <div class="velo"></div>
+  <section class="hoja" role="alertdialog" aria-modal="true" aria-labelledby="entrada-titulo" aria-describedby="entrada-cuerpo">
+    <h2 id="entrada-titulo" class="c-titulo">{{ t.titular.titulo }}</h2>
+    <p id="entrada-cuerpo" class="c-cuerpo">{{ t.titular.cuerpo(t.rol[s.rol]) }}</p>
+    <p class="cuenta" aria-hidden="true">{{ t.titular.contador(segundosDelAviso()) }}</p>
+    <div #no>
+      <app-boton-staff tipo="accion" [deshabilitado]="!listo()" (pulsar)="responder(false)">{{ t.titular.no }}</app-boton-staff>
+    </div>
+    <app-boton-staff tipo="secundario" [deshabilitado]="!listo()" (pulsar)="responder(true)">{{ t.titular.si }}</app-boton-staff>
+  </section>
+}
+
+@switch (c.entrada().fase) {
+  @case ('esperando') {
+    <main class="pantalla" data-theme="staff" role="status">
+      <app-avatar estado="feliz" [tamano]="110" />
+      <h1 class="c-titulo">{{ t.espera.titulo(rol()) }}</h1>
+      <p class="c-cuerpo">{{ t.espera.cuerpo }}</p>
+      <p class="numero" aria-hidden="true">{{ segundosDeEspera() }}</p>
+      <p class="c-nota">{{ t.espera.segundos }}</p>
+      <app-boton-staff tipo="secundario" (pulsar)="cancelar()">{{ t.espera.cancelar }}</app-boton-staff>
+    </main>
+  }
+  @case ('ocupado') {
+    <main class="pantalla" data-theme="staff" role="status">
+      <app-avatar estado="ay" [tamano]="110" />
+      <h1 class="c-titulo">{{ t.ocupado.titulo }}</h1>
+      <p class="c-cuerpo">{{ t.ocupado.cuerpo }}</p>
+      <app-boton-staff tipo="accion" (pulsar)="c.pedirOtraVez()">{{ t.rechazado.otraVez }}</app-boton-staff>
+      <app-boton-staff tipo="secundario" (pulsar)="salir()">{{ t.rechazado.salir }}</app-boton-staff>
+    </main>
+  }
+  @case ('rechazado') {
+    <main class="pantalla" data-theme="staff" role="status">
+      <app-avatar estado="ay" [tamano]="110" />
+      <h1 class="c-titulo">{{ t.rechazado.titulo }}</h1>
+      <p class="c-cuerpo">{{ t.rechazado.cuerpo(rol()) }}</p>
+      <app-boton-staff tipo="accion" [deshabilitado]="faltaParaOtraVez() > 0" (pulsar)="c.pedirOtraVez()">
+        {{ t.rechazado.otraVez }}@if (faltaParaOtraVez() > 0) {
+          · {{ cuentaOtraVez() }}
+        }
+      </app-boton-staff>
+      <app-boton-staff tipo="secundario" (pulsar)="salir()">{{ t.rechazado.salir }}</app-boton-staff>
+    </main>
+  }
+  @case ('cerrado') {
+    <main class="pantalla" data-theme="staff" role="status">
+      <app-avatar estado="ay" [tamano]="110" />
+      <h1 class="c-titulo">{{ t.cerrado.titulo }}</h1>
+      <p class="c-cuerpo">{{ t.cerrado.cuerpo }}</p>
+      <app-boton-staff tipo="accion" (pulsar)="salir()">{{ t.rechazado.salir }}</app-boton-staff>
+    </main>
+  }
+  @case ('desplazado') {
+    <main class="pantalla" data-theme="staff" role="alert">
+      <app-avatar estado="ay" [tamano]="110" />
+      <h1 class="c-titulo">{{ t.desplazado.titulo }}</h1>
+      <p class="c-cuerpo">{{ t.desplazado.cuerpo(rol()) }}</p>
+      <app-boton-staff tipo="accion" (pulsar)="c.pedirOtraVez()">{{ t.desplazado.pedir }}</app-boton-staff>
+      <app-boton-staff tipo="secundario" (pulsar)="salir()">{{ t.desplazado.salir }}</app-boton-staff>
+    </main>
+  }
+}

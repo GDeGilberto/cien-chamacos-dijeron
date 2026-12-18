@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ConexionJuego } from './conexion-juego';
 import { ResultadoComando, SobreComando, SobreVista, VistaStaff } from './contratos';
-import { ErrorDelServidor, EstadoTransporte, FUENTE_DE_VISTAS, FuenteDeVistas, OyenteDeVistas } from './fuente-de-vistas';
+import { ErrorDelServidor, EstadoTransporte, FUENTE_DE_VISTAS, FuenteDeVistas, OyenteDeVistas, RespuestaDePedirEntrada } from './fuente-de-vistas';
 import { esperaEntreIntentos } from './conexion-juego';
 import { RelojServidor } from './reloj-servidor';
 
@@ -47,6 +47,20 @@ class FuenteFalsa implements FuenteDeVistas {
   sonidos: boolean[] = [];
   async informarSonido(activo: boolean) {
     this.sonidos.push(activo);
+  }
+  pedidos: ('Staff' | 'Presentador')[] = [];
+  pedirDevuelve: RespuestaDePedirEntrada = { estado: 'Esperando', vence: new Date(Date.now() + 15000).toISOString() };
+  respuestasDadas: boolean[] = [];
+  canceladas = 0;
+  async pedirEntrada(rol: 'Staff' | 'Presentador') {
+    this.pedidos.push(rol);
+    return this.pedirDevuelve;
+  }
+  async responderEntrada(permitir: boolean) {
+    this.respuestasDadas.push(permitir);
+  }
+  async cancelarEntrada() {
+    this.canceladas++;
   }
   async desconectar() {
     return;
@@ -269,5 +283,123 @@ describe('ConexionJuego en el tablero', () => {
     await conexion.iniciar('Tablero', 'p1');
     fuente.oyente.aviso({ tipo: 'Deshacer', texto: 'Se deshizo: Reveló PONCHE +24' });
     expect(conexion.aviso()?.titulo).toBe('Se deshizo la última acción');
+  });
+});
+
+describe('ConexionJuego · un solo titular por rol (R-SAL-13)', () => {
+  let fuente: FuenteFalsa;
+  let conexion: ConexionJuego;
+  const OCUPADO = new ErrorDelServidor('Ocupado: ya hay otro celular como árbitro', 'Ocupado', false);
+  const pasar = () => new Promise<void>((r) => setTimeout(r, 0));
+
+  beforeEach(async () => {
+    fuente = new FuenteFalsa();
+    fuente.unirseFalla = OCUPADO;
+    TestBed.configureTestingModule({ providers: [ConexionJuego, { provide: FUENTE_DE_VISTAS, useValue: fuente }] });
+    conexion = TestBed.inject(ConexionJuego);
+    await conexion.iniciar('Staff', 'p1');
+  });
+
+  it('si el rol está ocupado pide entrar y queda esperando con la hora en que vence', () => {
+    expect(fuente.pedidos).toEqual(['Staff']);
+    const e = conexion.entrada();
+    expect(e.fase).toBe('esperando');
+    expect(e.fase === 'esperando' && e.venceMs).toBe(Date.parse(fuente.pedirDevuelve.vence!));
+  });
+
+  it('si otro ya espera antes, lo dice y no pide de nuevo solo', async () => {
+    const f = new FuenteFalsa();
+    f.unirseFalla = OCUPADO;
+    f.pedirDevuelve = { estado: 'Ocupado', vence: null };
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [ConexionJuego, { provide: FUENTE_DE_VISTAS, useValue: f }] });
+    const c = TestBed.inject(ConexionJuego);
+    await c.iniciar('Staff', 'p1');
+    expect(c.entrada().fase).toBe('ocupado');
+  });
+
+  it.each(['Permitida', 'Vencida'] as const)('al resolverse como %s vuelve a unirse y entra', async (resultado) => {
+    fuente.unirseFalla = null;
+    fuente.oyente.entradaResuelta!(resultado);
+    await pasar();
+    expect(fuente.unidos).toBe(2);
+    expect(conexion.entrada().fase).toBe('normal');
+    expect(conexion.seq()).toBe(1);
+  });
+
+  it('si dicen que no, espera un minuto para pedir otra vez; al segundo no se cierra la puerta', async () => {
+    fuente.oyente.entradaResuelta!('Rechazada');
+    const primero = conexion.entrada();
+    expect(primero.fase).toBe('rechazado');
+    expect(primero.fase === 'rechazado' && primero.hastaMs - Date.now()).toBeGreaterThan(55_000);
+
+    conexion.pedirOtraVez();
+    await pasar();
+    expect(conexion.entrada().fase).toBe('esperando');
+    fuente.oyente.entradaResuelta!('Rechazada');
+    expect(conexion.entrada().fase).toBe('cerrado');
+  });
+
+  it('rechazado, cerrado o desplazado no se une solo al reconectar (sería insistir)', async () => {
+    fuente.oyente.entradaResuelta!('Rechazada');
+    const antes = fuente.unidos;
+    fuente.estado('reconectando');
+    fuente.estado('conectado');
+    await pasar();
+    expect(fuente.unidos).toBe(antes);
+    expect(conexion.entrada().fase).toBe('rechazado');
+  });
+
+  it('si se cae la red mientras espera, al reconectar vuelve a pedir desde cero', async () => {
+    expect(fuente.pedidos).toHaveLength(1);
+    fuente.estado('reconectando');
+    fuente.estado('conectado');
+    await pasar();
+    expect(fuente.pedidos).toHaveLength(2);
+  });
+
+  it('desplazado: se queda quieto hasta que la persona pide de vuelta', async () => {
+    fuente.unirseFalla = null;
+    fuente.oyente.desplazado!();
+    expect(conexion.entrada().fase).toBe('desplazado');
+    const antes = fuente.unidos;
+    fuente.estado('reconectando');
+    fuente.estado('conectado');
+    await pasar();
+    expect(fuente.unidos).toBe(antes);
+
+    conexion.pedirOtraVez();
+    await pasar();
+    expect(fuente.unidos).toBe(antes + 1);
+    expect(conexion.entrada().fase).toBe('normal');
+  });
+
+  it('si al pedir ya estaba libre, se une; y no da vueltas sin fin', async () => {
+    fuente.pedirDevuelve = { estado: 'Libre', vence: null };
+    conexion.pedirOtraVez();
+    await pasar();
+    await pasar();
+    expect(fuente.unidos).toBeLessThan(10);
+  });
+
+  it('el aviso al que ya está guarda cuándo vence y su respuesta se manda al servidor', async () => {
+    const vence = new Date(Date.now() + 15000).toISOString();
+    fuente.oyente.solicitud!({ rol: 'Staff', vence });
+    expect(conexion.solicitud()).toEqual({ rol: 'Staff', venceMs: Date.parse(vence) });
+
+    await conexion.responderSolicitud(false);
+    expect(fuente.respuestasDadas).toEqual([false]);
+    expect(conexion.solicitud()).toBeNull();
+  });
+
+  it('si el que pedía se arrepiente, el aviso desaparece', () => {
+    fuente.oyente.solicitud!({ rol: 'Staff', vence: new Date().toISOString() });
+    fuente.oyente.solicitudCancelada!();
+    expect(conexion.solicitud()).toBeNull();
+  });
+
+  it('cancelar la espera se lo avisa al servidor', async () => {
+    await conexion.cancelarEspera();
+    expect(fuente.canceladas).toBe(1);
   });
 });
