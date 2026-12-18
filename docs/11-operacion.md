@@ -226,6 +226,7 @@ curl -X POST -H "X-Ops-Clave: $OPS_CLAVE" http://127.0.0.1:$JUEGO_PUERTO/ops/res
 ```
 
 - Usa `VACUUM INTO`: es seguro con el juego corriendo y con partidas en curso.
+- El servidor hace uno solo cada 24 horas (`Juego__RespaldoCadaHoras`); si al arrancar el último es más viejo, lo hace en ese momento.
 - Se guardan los últimos 10 en `data/respaldos/`. Para sacarlos del homelab, copia esos archivos (no `juego.db`).
 - Para **restaurar**: `docker compose -f deploy/compose.yaml stop juego`, reemplaza `data/juego.db` por el respaldo, borra `data/juego.db-wal` y `data/juego.db-shm` si existen, y vuelve a levantar. Las partidas activas regresan en pausa recuperada (R-PAU-05).
 
@@ -237,8 +238,15 @@ curl -X POST -H "X-Ops-Clave: $OPS_CLAVE" http://127.0.0.1:$JUEGO_PUERTO/ops/res
 | `dotnet CienChamacos.Api.dll --healthcheck` | Subcomando sin servidor: hace `GET /salud` por loopback (puerto de `ASPNETCORE_HTTP_PORTS`/`ASPNETCORE_URLS`, 8080 por defecto) y sale con `0` si responde 200, `1` si no. Lo usa el `HEALTHCHECK` |
 | `GET /ops/estado` | `{"partidasActivas":[...]}`. Header `X-Ops-Clave` |
 | `POST /ops/respaldo` | `{"archivo": ...}`. Header `X-Ops-Clave` |
+| `GET /ops/metricas` | Estado del servidor (ver abajo). Header `X-Ops-Clave` |
 
 Sin la clave (o si `OPS_CLAVE` está vacía) responden `401`.
+
+### Métricas y avisos
+
+`GET /ops/metricas` devuelve: `partidasActivas`, `conexiones`, `conexionesRechazadas` y `llamadasRechazadas` (desde el arranque), `memoriaMb`, `baseMb`, `discoLibreMb` (del volumen de datos), `ultimoRespaldo` y `segundosArriba`.
+
+El log avisa (`warn`) si queda menos de 1 GB libre en el volumen o si falla un respaldo automático. Todavía no se manda ningún aviso fuera del homelab.
 
 ### Healthcheck del contenedor
 
@@ -270,6 +278,7 @@ Todo se puede poner en `deploy/.env` como variable de entorno (`Juego__Clave=val
 | `Juego__CarpetaMusica` | `/data/musica` | Dónde se guardan las canciones descargadas (D-49) |
 | `Juego__GraciaStaffSegundos` | 10 | Gracia antes de la pausa automática (R-PAU-04) |
 | `Juego__RespaldosAConservar` | 10 | Respaldos de la base que se guardan |
+| `Juego__RespaldoCadaHoras` | 24 | Respaldo automático de la base. `0` = solo a pedido |
 | `Juego__RespaldosDePreguntasAConservar` | 20 | Copias de `preguntas.csv` que se guardan antes de cada edición (D-40) |
 | `Juego__OrigenesPermitidos__0` | — | Orígenes extra para el hub y los POST (por defecto, solo el mismo host) |
 | `Juego__ProxiesConocidos__0` | — | IP de Caddy; de ahí se acepta `X-Forwarded-For` |

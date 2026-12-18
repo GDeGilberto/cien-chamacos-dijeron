@@ -19,6 +19,7 @@ internal static class EndpointsDeOperacion
         var ops = app.MapGroup("/ops").AddEndpointFilter(ValidarClaveAsync);
         ops.MapGet("/estado", async (ILogDeEventos log, CancellationToken ct) =>
             Results.Ok(new { partidasActivas = await log.PartidasActivasAsync(ct) }));
+        ops.MapGet("/metricas", async (Metricas metricas, CancellationToken ct) => Results.Ok(await metricas.LeerAsync(ct)));
         ops.MapPost("/respaldo", async (ServicioDeRespaldos respaldos, CancellationToken ct) =>
             Results.Ok(new { archivo = await respaldos.RespaldarAsync(ct) }));
     }
