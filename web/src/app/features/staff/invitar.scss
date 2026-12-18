@@ -76,3 +76,41 @@ section {
   background: var(--bg-surface);
   color: var(--text-secondary);
 }
+
+/* Nota de «Conectar pantalla» (A4 / A4c): sin fondo ni borde, para que no parezca un botón. */
+.nota {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 4px;
+  text-align: left;
+  color: var(--text-secondary);
+}
+.encabezado {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.titulo {
+  flex: 1;
+  margin: 0;
+  font-size: 17px;
+}
+.estado {
+  margin: 0;
+  font: 700 12px/1 var(--fuente-texto);
+  letter-spacing: 0.5px;
+  color: var(--color-gold-500);
+}
+.nota-viva .estado {
+  color: var(--text-success);
+}
+.pasos {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 22px;
+  font-size: 14px;
+  line-height: 20px;
+}

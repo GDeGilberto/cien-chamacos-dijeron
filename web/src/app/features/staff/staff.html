@@ -36,7 +36,7 @@
 
 <main [class.apagado]="conexion.reconectando()" [attr.inert]="conexion.reconectando() ? '' : null">
   @if (a.invitando()) {
-    <app-invitar (volver)="a.invitando.set(false)" />
+    <app-invitar [pantallaViva]="estadoPantalla() === 'viva'" (volver)="a.invitando.set(false)" />
   } @else if (antesDeEmpezar() && (estadoPantalla() !== 'viva' || puedeInvitar)) {
     <div class="atajos">
       @if (estadoPantalla() !== 'viva') {

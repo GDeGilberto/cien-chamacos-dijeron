@@ -17,10 +17,29 @@
   }
 }
 
-<section>
-  <h2 class="c-subtitulo">{{ t.proyector }}</h2>
-  <p class="c-cuerpo">{{ t.proyectorDetalle }}</p>
-</section>
+<!-- Es una nota, no una tarjeta con botón: nada de aquí se toca (la conexión se hace en «Más acciones»). -->
+@if (pantallaViva()) {
+  <div class="nota nota-viva" role="status">
+    <div class="encabezado">
+      <img src="assets/iconos/conectada.svg" alt="" width="24" height="24" />
+      <p class="c-cuerpo titulo">{{ t.conectar.conectada }}</p>
+      <p class="estado">{{ t.conectar.enVivo }}</p>
+    </div>
+  </div>
+} @else {
+  <div class="nota">
+    <div class="encabezado">
+      <img src="assets/iconos/tele.svg" alt="" width="24" height="24" />
+      <p class="c-cuerpo titulo">{{ t.conectar.titulo }}</p>
+      <p class="estado">{{ t.conectar.sinConectar }}</p>
+    </div>
+    <ol class="c-cuerpo pasos">
+      @for (paso of t.conectar.pasos; track paso) {
+        <li>{{ paso }}</li>
+      }
+    </ol>
+  </div>
+}
 
 @if (cambiando()) {
   <div class="velo">

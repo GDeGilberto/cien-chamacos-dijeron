@@ -34,7 +34,7 @@ export class CrearPartida {
   protected readonly t = TEXTOS.staff;
   protected readonly tm = TEXTOS.musica;
   /** Con un código de sala no se editan las preguntas de todos. */
-  protected readonly verPreguntas = !inject(Sesion).deSala();
+  protected readonly verPreguntas = inject(Sesion).puedeVerPreguntas();
   readonly creada = output<string>();
 
   protected readonly nombreA = signal('');

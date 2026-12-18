@@ -23,6 +23,8 @@ export interface ApiCuentas {
   entrar(correo: string, contrasena: string): Promise<ResultadoCuenta>;
   /** `POST /api/cuentas/olvide`: manda el código para elegir otra contraseña. */
   olvide(correo: string): Promise<ResultadoCuenta>;
+  /** `POST /api/cuentas/sala/entrar`: abre la sala de la cuenta y entra a ella como árbitro (la cookie pasa a ser de árbitro). */
+  entrarASala(): Promise<ResultadoCuenta>;
   /** `POST /api/cuentas/restablecer`: la contraseña nueva; no abre sesión, para eso está `entrar`. */
   restablecer(correo: string, codigo: string, contrasena: string): Promise<ResultadoCuenta>;
 }
@@ -70,6 +72,10 @@ export class ApiCuentasHttp implements ApiCuentas {
     return this.enviar('/api/cuentas/restablecer', { correo, codigo, contrasena });
   }
 
+  entrarASala() {
+    return this.enviar('/api/cuentas/sala/entrar', {});
+  }
+
   private async enviar(ruta: string, cuerpo: object): Promise<ResultadoCuenta> {
     try {
       const r = await this.f(ruta, {
@@ -98,6 +104,7 @@ class ApiCuentasSinCuentas implements ApiCuentas {
   entrar = async () => 'error' as const;
   olvide = async () => 'error' as const;
   restablecer = async () => 'error' as const;
+  entrarASala = async () => 'error' as const;
 }
 
 /** Lo que una pantalla del flujo le deja a la siguiente (el correo con el que se está trabajando). */
