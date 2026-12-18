@@ -159,6 +159,15 @@ internal sealed partial class HubDeJuego(
             return sinPermiso;
         }
 
+        // R-SAL-13: con sala, solo la conexión que hoy es la titular manda comandos. Una desplazada (que sigue abierta unos 300 ms)
+        // se rechaza antes de tocar la partida. Con PIN (sin sala) no hay titular único.
+        if (Context.User.SalaDeJuego() is { } salaDelComando && !titulares.EsTitular(salaDelComando, Rol.Staff, Context.ConnectionId))
+        {
+            var desplazado = ResultadoComando.No(new Rechazo(CodigoRechazo.NoPermitido, "Este celular ya no es el árbitro"), 0);
+            await Clients.Caller.SendAsync(PublicadorSignalR.EventoAviso, new Aviso("Rechazado", desplazado.Rechazo!.Mensaje));
+            return desplazado;
+        }
+
         var comando = catalogo.Crear(sobre, rol, out var invalido);
         ResultadoComando resultado;
         if (comando is null)

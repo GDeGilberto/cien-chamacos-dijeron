@@ -75,6 +75,16 @@ internal sealed class TitularesDeSala(
         }
     }
 
+    /// <summary>¿Esta conexión es hoy la titular de ese rol en la sala? Una conexión desplazada deja de serlo en el mismo instante,
+    /// aunque su corte (unos 300 ms después) aún no haya ocurrido; así no puede mandar comandos en ese rato.</summary>
+    public bool EsTitular(string salaId, Rol rol, string conexionId)
+    {
+        lock (_candado)
+        {
+            return _puestos.TryGetValue((salaId, rol), out var puesto) && puesto.ConexionId == conexionId;
+        }
+    }
+
     /// <summary>Un celular pide entrar a un rol ocupado: se le avisa al que lo tiene y corre el plazo.
     /// <c>Estado</c>: «Esperando», «Libre» (ya puede entrar) u «Ocupado» (otro ya está esperando).</summary>
     public async Task<(string Estado, DateTimeOffset? Vence)> PedirAsync(string salaId, Rol rol, string conexionId, string instancia)
@@ -270,16 +280,21 @@ internal sealed class TitularesDeSala(
         await hub.Clients.Client(pendiente.ConexionId).SendAsync(EventoResuelta, new { resultado = resultado.ToString() });
         if (anterior is not null && anterior != pendiente.ConexionId)
         {
-            // Primero se le avisa y luego se corta; al reconectar tendrá que pedirlo (ya no es el titular).
-            await hub.Clients.Client(anterior).SendAsync(EventoDesplazado, new { rol = clave.Rol.ToString() });
-
-            // Un instante después, para que le llegue el aviso (y su propia respuesta, si fue quien dijo «Dejar entrar»).
-            _ = Task.Run(async () =>
-            {
-                await Task.Delay(TimeSpan.FromMilliseconds(300));
-                conexiones.CortarConexion(anterior);
-            });
+            await DesalojarAsync(anterior, clave.Rol);
         }
+    }
+
+    /// <summary>Primero se le avisa al que sale y luego se corta su conexión; al reconectar tendrá que pedirlo (ya no es el titular).</summary>
+    private async Task DesalojarAsync(string conexionId, Rol rol)
+    {
+        await hub.Clients.Client(conexionId).SendAsync(EventoDesplazado, new { rol = rol.ToString() });
+
+        // Un instante después, para que le llegue el aviso (y su propia respuesta, si fue quien dijo «Dejar entrar»).
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(300));
+            conexiones.CortarConexion(conexionId);
+        });
     }
 
     private sealed class Puesto
