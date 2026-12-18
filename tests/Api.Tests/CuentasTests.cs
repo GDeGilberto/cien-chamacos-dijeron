@@ -39,7 +39,7 @@ public sealed partial class CuentasTests : IDisposable
         using var c = _fabrica.CreateDefaultClient();
 
         Assert.False((await c.GetFromJsonAsync<JsonElement>("/api/cuentas/proveedores")).GetProperty("correo").GetBoolean());
-        using var r = await c.PostAsJsonAsync("/api/cuentas", new { nombre = "Ana", correo = "ana@correo.com", contrasena = "12345678" });
+        using var r = await c.PostAsJsonAsync("/api/cuentas", new { nombre = "Ana", correo = "ana@correo.com", contrasena = "Clave12345" });
         Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
     }
 
@@ -48,11 +48,11 @@ public sealed partial class CuentasTests : IDisposable
     {
         using var c = _fabrica.CreateDefaultClient();
 
-        using var registro = await c.PostAsJsonAsync("/api/cuentas", new { nombre = "Ana", correo = "Ana@Correo.com ", contrasena = "12345678" });
+        using var registro = await c.PostAsJsonAsync("/api/cuentas", new { nombre = "Ana", correo = "Ana@Correo.com ", contrasena = "Clave12345" });
         Assert.Equal(HttpStatusCode.Accepted, registro.StatusCode);
         var codigo = _correo.UltimoCodigo("ana@correo.com");
 
-        using var antes = await c.PostAsJsonAsync("/api/cuentas/entrar", new { correo = "ana@correo.com", contrasena = "12345678" });
+        using var antes = await c.PostAsJsonAsync("/api/cuentas/entrar", new { correo = "ana@correo.com", contrasena = "Clave12345" });
         Assert.Equal(HttpStatusCode.Unauthorized, antes.StatusCode);
 
         using var mal = await c.PostAsJsonAsync("/api/cuentas/confirmar", new { correo = "ana@correo.com", codigo = codigo == "000000" ? "111111" : "000000" });
@@ -66,7 +66,7 @@ public sealed partial class CuentasTests : IDisposable
         using var otraVez = await c.PostAsJsonAsync("/api/cuentas/confirmar", new { correo = "ana@correo.com", codigo });
         Assert.Equal(HttpStatusCode.Unauthorized, otraVez.StatusCode);
 
-        using var entra = await c.PostAsJsonAsync("/api/cuentas/entrar", new { correo = "ana@correo.com", contrasena = "12345678" });
+        using var entra = await c.PostAsJsonAsync("/api/cuentas/entrar", new { correo = "ana@correo.com", contrasena = "Clave12345" });
         Assert.Equal(HttpStatusCode.NoContent, entra.StatusCode);
         using var equivocada = await c.PostAsJsonAsync("/api/cuentas/entrar", new { correo = "ana@correo.com", contrasena = "otra-clave" });
         Assert.Equal(HttpStatusCode.Unauthorized, equivocada.StatusCode);
@@ -76,7 +76,7 @@ public sealed partial class CuentasTests : IDisposable
     public async Task Tras_5_codigos_mal_escritos_el_codigo_deja_de_servir()
     {
         using var c = _fabrica.CreateDefaultClient();
-        (await c.PostAsJsonAsync("/api/cuentas", new { nombre = "Ana", correo = "ana@correo.com", contrasena = "12345678" })).Dispose();
+        (await c.PostAsJsonAsync("/api/cuentas", new { nombre = "Ana", correo = "ana@correo.com", contrasena = "Clave12345" })).Dispose();
         var codigo = _correo.UltimoCodigo("ana@correo.com");
         var malo = codigo == "000000" ? "111111" : "000000";
 
@@ -101,8 +101,38 @@ public sealed partial class CuentasTests : IDisposable
 
         Assert.Equal(HttpStatusCode.Accepted, r.StatusCode);
         Assert.Equal(antes, _correo.Enviados.Count);
-        using var entra = await c.PostAsJsonAsync("/api/cuentas/entrar", new { correo = "ana@correo.com", contrasena = "12345678" });
+        using var entra = await c.PostAsJsonAsync("/api/cuentas/entrar", new { correo = "ana@correo.com", contrasena = "Clave12345" });
         Assert.Equal(HttpStatusCode.NoContent, entra.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("Abcdefg1", HttpStatusCode.Accepted)]
+    [InlineData("abcdefg1", HttpStatusCode.BadRequest)]
+    [InlineData("Abcdefgh", HttpStatusCode.BadRequest)]
+    [InlineData("Abc1", HttpStatusCode.BadRequest)]
+    public async Task La_contrasena_pide_8_caracteres_una_mayuscula_y_un_numero(string contrasena, HttpStatusCode esperado)
+    {
+        using var c = _fabrica.CreateDefaultClient();
+        using var r = await c.PostAsJsonAsync("/api/cuentas", new { nombre = "Ana", correo = "ana@correo.com", contrasena });
+        Assert.Equal(esperado, r.StatusCode);
+    }
+
+    [Fact]
+    public async Task Al_recuperar_la_contrasena_nueva_tambien_debe_cumplir_la_regla()
+    {
+        using var c = _fabrica.CreateDefaultClient();
+        (await CrearConfirmadaAsync(c, "ana@correo.com")).ToString();
+        (await c.PostAsJsonAsync("/api/cuentas/olvide", new { correo = "ana@correo.com" })).Dispose();
+        var codigo = _correo.UltimoCodigo("ana@correo.com");
+
+        using var floja = await c.PostAsJsonAsync("/api/cuentas/restablecer", new { correo = "ana@correo.com", codigo, contrasena = "solominusculas" });
+        Assert.Equal(HttpStatusCode.Unauthorized, floja.StatusCode);
+
+        // La contraseña de antes sigue sirviendo, y el código no se gastó: con una buena se puede cambiar.
+        using var buena = await c.PostAsJsonAsync("/api/cuentas/entrar", new { correo = "ana@correo.com", contrasena = "Clave12345" });
+        Assert.Equal(HttpStatusCode.NoContent, buena.StatusCode);
+        using var cambia = await c.PostAsJsonAsync("/api/cuentas/restablecer", new { correo = "ana@correo.com", codigo, contrasena = "Nueva-clave-1" });
+        Assert.Equal(HttpStatusCode.NoContent, cambia.StatusCode);
     }
 
     [Fact]
@@ -111,7 +141,7 @@ public sealed partial class CuentasTests : IDisposable
         using var c = _fabrica.CreateDefaultClient();
 
         using var corta = await c.PostAsJsonAsync("/api/cuentas", new { nombre = "Ana", correo = "ana@correo.com", contrasena = "1234567" });
-        using var raro = await c.PostAsJsonAsync("/api/cuentas", new { nombre = "Ana", correo = "no-es-correo", contrasena = "12345678" });
+        using var raro = await c.PostAsJsonAsync("/api/cuentas", new { nombre = "Ana", correo = "no-es-correo", contrasena = "Clave12345" });
 
         Assert.Equal(HttpStatusCode.BadRequest, corta.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, raro.StatusCode);
@@ -128,7 +158,7 @@ public sealed partial class CuentasTests : IDisposable
             Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode);
         }
 
-        using var buena = await _fabrica.CreateDefaultClient().PostAsJsonAsync("/api/cuentas/entrar", new { correo = "ana@correo.com", contrasena = "12345678" });
+        using var buena = await _fabrica.CreateDefaultClient().PostAsJsonAsync("/api/cuentas/entrar", new { correo = "ana@correo.com", contrasena = "Clave12345" });
         Assert.True(buena.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.TooManyRequests);
     }
 
@@ -141,12 +171,12 @@ public sealed partial class CuentasTests : IDisposable
         using var olvide = await c.PostAsJsonAsync("/api/cuentas/olvide", new { correo = "ana@correo.com" });
         Assert.Equal(HttpStatusCode.Accepted, olvide.StatusCode);
         var codigo = _correo.UltimoCodigo("ana@correo.com");
-        using var restablece = await c.PostAsJsonAsync("/api/cuentas/restablecer", new { correo = "ana@correo.com", codigo, contrasena = "nueva-clave-1" });
+        using var restablece = await c.PostAsJsonAsync("/api/cuentas/restablecer", new { correo = "ana@correo.com", codigo, contrasena = "Nueva-clave-1" });
         Assert.Equal(HttpStatusCode.NoContent, restablece.StatusCode);
 
-        using var vieja = await c.PostAsJsonAsync("/api/cuentas/entrar", new { correo = "ana@correo.com", contrasena = "12345678" });
+        using var vieja = await c.PostAsJsonAsync("/api/cuentas/entrar", new { correo = "ana@correo.com", contrasena = "Clave12345" });
         Assert.Equal(HttpStatusCode.Unauthorized, vieja.StatusCode);
-        using var nueva = await c.PostAsJsonAsync("/api/cuentas/entrar", new { correo = "ana@correo.com", contrasena = "nueva-clave-1" });
+        using var nueva = await c.PostAsJsonAsync("/api/cuentas/entrar", new { correo = "ana@correo.com", contrasena = "Nueva-clave-1" });
         Assert.Equal(HttpStatusCode.NoContent, nueva.StatusCode);
         using var sesionVieja = await Get(c, "/api/cuentas/yo", cookie);
         Assert.Equal(HttpStatusCode.Unauthorized, sesionVieja.StatusCode);
@@ -284,7 +314,7 @@ public sealed partial class CuentasTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, antes.StatusCode);
 
         (await c.PostAsJsonAsync("/api/cuentas/olvide", new { correo = "ana@correo.com" })).Dispose();
-        using var restablece = await c.PostAsJsonAsync("/api/cuentas/restablecer", new { correo = "ana@correo.com", codigo = _correo.UltimoCodigo("ana@correo.com"), contrasena = "nueva-clave-1" });
+        using var restablece = await c.PostAsJsonAsync("/api/cuentas/restablecer", new { correo = "ana@correo.com", codigo = _correo.UltimoCodigo("ana@correo.com"), contrasena = "Nueva-clave-1" });
         Assert.Equal(HttpStatusCode.NoContent, restablece.StatusCode);
 
         using var despues = await Get(c, "/api/cuentas/yo", arbitro);
@@ -304,7 +334,7 @@ public sealed partial class CuentasTests : IDisposable
 
     private async Task<string> CrearConfirmadaAsync(HttpClient c, string correo)
     {
-        (await c.PostAsJsonAsync("/api/cuentas", new { nombre = "Ana", correo, contrasena = "12345678" })).Dispose();
+        (await c.PostAsJsonAsync("/api/cuentas", new { nombre = "Ana", correo, contrasena = "Clave12345" })).Dispose();
         using var r = await c.PostAsJsonAsync("/api/cuentas/confirmar", new { correo, codigo = _correo.UltimoCodigo(correo) });
         r.EnsureSuccessStatusCode();
         return r.Headers.GetValues("Set-Cookie").Single().Split(';')[0];

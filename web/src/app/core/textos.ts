@@ -460,6 +460,8 @@ export const TEXTOS = {
   /** Cuentas con correo (Figma 17 · A2, F1, F2, G1 a G3). Los avisos de error que el Figma no dibuja están marcados. */
   cuentas: {
     volver: '‹ Volver',
+    /** La regla de la contraseña que se crea, con aviso mientras se escribe (la misma que exige el servidor). No está en el Figma. */
+    reglas: { minimo: 'Mínimo 8 caracteres', mayuscula: 'Una mayúscula', numero: 'Un número', cumple: 'cumple', falta: 'falta' },
     /** El ojo para ver lo que se escribe en la contraseña: no está en el Figma. */
     verContrasena: 'Mostrar contraseña',
     ocultarContrasena: 'Ocultar contraseña',
@@ -484,11 +486,11 @@ export const TEXTOS = {
     crear: {
       titulo: 'CREA TU CUENTA',
       nombre: 'TU NOMBRE',
-      contrasena: 'CONTRASEÑA (MÍNIMO 8)',
+      contrasena: 'CONTRASEÑA',
       boton: 'CREAR CUENTA',
       nota: 'Te mandaremos un código para confirmar que el correo es tuyo.',
       /** No está en el Figma: es el mensaje del servidor. */
-      invalido: 'Revisa el nombre, el correo y que la contraseña tenga 8 o más caracteres.',
+      invalido: 'Revisa el nombre, el correo y que la contraseña cumpla las reglas de abajo.',
     },
     confirmar: {
       titulo: 'REVISA TU CORREO',
@@ -508,10 +510,10 @@ export const TEXTOS = {
     nueva: {
       titulo: 'NUEVA CONTRASEÑA',
       codigo: 'CÓDIGO DEL CORREO',
-      contrasena: 'CONTRASEÑA NUEVA (MÍNIMO 8)',
+      contrasena: 'CONTRASEÑA NUEVA',
       boton: 'GUARDAR Y ENTRAR',
       /** No está en el Figma. */
-      incorrecto: 'Ese código no es correcto o ya venció, o la contraseña es muy corta.',
+      incorrecto: 'Ese código no es correcto o ya venció, o la contraseña no cumple las reglas.',
     },
     /** Pantalla de paso, no está en el Figma: abre la sala de la cuenta y la lleva a las pantallas del árbitro (A3). */
     lista: {

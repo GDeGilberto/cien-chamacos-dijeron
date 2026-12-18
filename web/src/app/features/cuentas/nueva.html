@@ -24,6 +24,7 @@
       [(valor)]="contrasena"
       (enter)="enviar()"
     />
+    <app-reglas-contrasena [contrasena]="contrasena()" />
     @if (error(); as e) {
       <p id="error-nueva" class="c-cuerpo error" role="alert">{{ e }}</p>
     }
