@@ -20,6 +20,9 @@ if [[ ! -f .env ]]; then
   exit 1
 fi
 
+# Antes de tocar nada: .env válido y proyecto de Compose correcto (PROYECTO_ESPERADO la define el workflow).
+./verificar-ambiente.sh
+
 # Lee una variable del .env sin ejecutarlo.
 valor() {
   # Quita el \r de un .env editado en Windows.
