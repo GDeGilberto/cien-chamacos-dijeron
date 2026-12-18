@@ -1,4 +1,5 @@
 using System.Net;
+using CienChamacos.Api.Cuentas;
 using CienChamacos.Api.Musica;
 using CienChamacos.Api.Operacion;
 using CienChamacos.Api.Partidas;
@@ -10,6 +11,7 @@ using CienChamacos.Api.TiempoReal;
 using CienChamacos.Application;
 using CienChamacos.Domain;
 using CienChamacos.Infrastructure;
+using CienChamacos.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -54,6 +56,20 @@ internal static class ServiciosDelJuego
         services.AddSingleton<Metricas>();
         services.AddSingleton<IProtectorDeCodigos, ProtectorDeCodigos>();
         services.AddSingleton<ServicioDeSalas>();
+        services.AddIdentityCore<Cuenta>(o =>
+            {
+                o.User.RequireUniqueEmail = true;
+                o.Password.RequiredLength = 8;
+                o.Password.RequireDigit = false;
+                o.Password.RequireLowercase = false;
+                o.Password.RequireUppercase = false;
+                o.Password.RequireNonAlphanumeric = false;
+                o.Lockout.AllowedForNewUsers = true;
+                o.Lockout.MaxFailedAccessAttempts = 5;
+                o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+            })
+            .AddEntityFrameworkStores<JuegoDbContext>();
+        services.AddScoped<ServicioDeCuentas>();
         services.AddHostedService<ArranqueDelJuego>();
         services.AddHostedService<RespaldoProgramado>();
         services.AddHostedService(sp => sp.GetRequiredService<CaducidadDePartidas>()); // después de recuperar
@@ -143,6 +159,7 @@ internal static class ServiciosDelJuego
         app.MapOperacion();
         app.MapSesion();
         app.MapInvitaciones();
+        app.MapCuentas();
         app.MapVinculos();
         app.MapPartidas();
         app.MapPreguntas();

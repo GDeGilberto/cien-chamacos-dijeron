@@ -1,9 +1,10 @@
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace CienChamacos.Infrastructure.Persistencia;
 
 /// <summary>Base SQLite del juego (ADR 0006). <c>Eventos</c> es append-only: nunca UPDATE ni DELETE (ADR 0003).</summary>
-public sealed class JuegoDbContext(DbContextOptions<JuegoDbContext> options) : DbContext(options)
+public sealed class JuegoDbContext(DbContextOptions<JuegoDbContext> options) : IdentityDbContext<Cuenta>(options)
 {
     public DbSet<PartidaFila> Partidas => Set<PartidaFila>();
 
@@ -13,9 +14,12 @@ public sealed class JuegoDbContext(DbContextOptions<JuegoDbContext> options) : D
 
     public DbSet<SecretoFila> Secretos => Set<SecretoFila>();
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    public DbSet<CodigoDeCuentaFila> CodigosDeCuenta => Set<CodigoDeCuentaFila>();
+
+    protected override void OnModelCreating(ModelBuilder builder)
     {
-        modelBuilder.Entity<PartidaFila>(e =>
+        base.OnModelCreating(builder);
+        builder.Entity<PartidaFila>(e =>
         {
             e.ToTable("Partidas");
             e.HasKey(p => p.Id);
@@ -26,7 +30,7 @@ public sealed class JuegoDbContext(DbContextOptions<JuegoDbContext> options) : D
             e.HasIndex(p => p.SalaId);
         });
 
-        modelBuilder.Entity<EventoFila>(e =>
+        builder.Entity<EventoFila>(e =>
         {
             e.ToTable("Eventos");
             e.HasKey(x => x.Id);
@@ -38,7 +42,7 @@ public sealed class JuegoDbContext(DbContextOptions<JuegoDbContext> options) : D
             e.HasOne<PartidaFila>().WithMany().HasForeignKey(x => x.PartidaId).OnDelete(DeleteBehavior.Restrict);
         });
 
-        modelBuilder.Entity<SalaFila>(e =>
+        builder.Entity<SalaFila>(e =>
         {
             e.ToTable("Salas");
             e.HasKey(s => s.Id);
@@ -52,7 +56,18 @@ public sealed class JuegoDbContext(DbContextOptions<JuegoDbContext> options) : D
             e.HasIndex(s => s.PresentadorHuella).IsUnique().HasFilter(abierta);
         });
 
-        modelBuilder.Entity<SecretoFila>(e =>
+        builder.Entity<CodigoDeCuentaFila>(e =>
+        {
+            e.ToTable("CodigosDeCuenta");
+            e.HasKey(c => c.Id);
+            e.Property(c => c.CuentaId).HasMaxLength(450);
+            e.Property(c => c.Proposito).HasMaxLength(16);
+            e.Property(c => c.Huella).HasMaxLength(64);
+            // Un solo código vivo por cuenta y propósito: pedir otro reemplaza al anterior.
+            e.HasIndex(c => new { c.CuentaId, c.Proposito }).IsUnique();
+        });
+
+        builder.Entity<SecretoFila>(e =>
         {
             e.ToTable("Secretos");
             e.HasKey(s => s.Nombre);

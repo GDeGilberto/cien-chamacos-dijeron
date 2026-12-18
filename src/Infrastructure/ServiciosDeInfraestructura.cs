@@ -31,6 +31,8 @@ public static class ServiciosDeInfraestructura
         services.TryAddSingleton<IAzar>(AzarCriptografico.Instancia);
         services.AddSingleton<ILogDeEventos, LogDeEventosSqlite>();
         services.AddSingleton<IRepositorioDeSalas, SalasSqlite>();
+        services.AddSingleton<ICorreo, Correo.CorreoBrevo>();
+        services.AddHttpClient(Correo.CorreoBrevo.NombreCliente, c => c.Timeout = TimeSpan.FromSeconds(15));
         services.AddSingleton<IFuenteDePreguntas, FuenteDePreguntasCsv>();
         services.AddSingleton<BancoDePreguntas>();
         services.AddSingleton<ServicioDeRespaldos>();

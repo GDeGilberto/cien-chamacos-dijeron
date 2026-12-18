@@ -51,6 +51,20 @@ internal static class EndpointsDeSesion
             return;
         }
 
+        if (contexto.Principal?.IsInRole(Cuentas.EndpointsDeCuentas.RolCuenta) == true)
+        {
+            // Sesión de cuenta: vale mientras la cuenta exista y no haya cambiado su contraseña (mismo sello).
+            var cuentas = contexto.HttpContext.RequestServices.GetRequiredService<Cuentas.ServicioDeCuentas>();
+            if (contexto.Principal.FindFirstValue(Cuentas.EndpointsDeCuentas.ClaimCuenta) is not { } id
+                || contexto.Principal.FindFirstValue(Cuentas.EndpointsDeCuentas.ClaimSello) is not { } sello
+                || !await cuentas.VigenteAsync(id, sello))
+            {
+                await RechazarAsync(contexto);
+            }
+
+            return;
+        }
+
         if (contexto.Principal.SalaId() is { } salaId)
         {
             // Sesión de sala: vale mientras la sala siga abierta y no se haya generado otro código (R-SAL-03).
