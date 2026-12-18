@@ -162,6 +162,8 @@ jobs:
       RAMA: ${{ needs.publicar.outputs.ambiente == 'desarrollo' && 'develop' || 'main' }}
       CLON: ${{ needs.publicar.outputs.ambiente == 'desarrollo' && '/opt/cien-chamacos-dev' || '/opt/cien-chamacos' }}
       IMAGEN: ghcr.io/gdegilberto/cien-chamacos-dijeron
+      # Lo revisa deploy/verificar-ambiente.sh antes de detener nada: evita que un .env dañado apunte al otro ambiente.
+      PROYECTO_ESPERADO: ${{ needs.publicar.outputs.ambiente == 'desarrollo' && 'cien-chamacos-dev' || 'cien-chamacos' }}
     steps:
       - name: Respetar deploy/.no-actualizar
         id: pausa

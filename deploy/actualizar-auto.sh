@@ -33,6 +33,9 @@ if [[ ! -f .env ]]; then
   exit 1
 fi
 
+# Antes de tocar nada: .env válido y proyecto de Compose correcto (PROYECTO_ESPERADO la define el workflow).
+./verificar-ambiente.sh || { log "el ambiente no pasó la verificación; no hago nada" >&2; exit 1; }
+
 # Las imágenes de versiones anteriores quedan sin etiqueta cuando :latest se mueve y llenan el disco del homelab.
 # Solo borra las que ningún contenedor usa (la que corre no se toca); volver atrás baja el tag sha-xxxxxxx de GHCR.
 limpiar() {
