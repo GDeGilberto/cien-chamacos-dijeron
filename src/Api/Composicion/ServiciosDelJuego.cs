@@ -51,6 +51,7 @@ internal static class ServiciosDelJuego
         services.AddSingleton<VinculosDeProyector>();
         services.AddSingleton<SesionesCerradas>();
         services.AddSingleton<ConexionesDeSala>();
+        services.AddSingleton<TitularesDeSala>();
         services.AddSingleton<TurnoDeCreacion>();
         services.AddSingleton<CaducidadDePartidas>();
         services.AddSingleton<Metricas>();

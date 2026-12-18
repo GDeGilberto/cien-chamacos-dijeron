@@ -70,9 +70,12 @@ Catálogo de canciones del tablero (D-49). `catalogo.json` va embebido en el ser
 
 | Método | Argumentos | Devuelve |
 |---|---|---|
-| `Unirse` | `partidaId: string, rol: "Tablero" \| "Staff" \| "Presentador"` | El sobre `Vista` actual de ese rol. El rol se valida contra la cookie (el tablero no la necesita). Sin cookie solo se puede abrir la partida actual: la última creada o una activa |
+| `Unirse` | `partidaId: string, rol: "Tablero" \| "Staff" \| "Presentador"` | El sobre `Vista` actual de ese rol. Con código de sala, el árbitro y el presentador son uno por sala (R-SAL-13): si otro celular ya lo es, `HubException("Ocupado: …")`; el mismo celular (parámetro de la URL `?instancia=`) entra sin preguntar y reemplaza su conexión anterior. El rol se valida contra la cookie (el tablero no la necesita). Sin cookie solo se puede abrir la partida actual: la última creada o una activa |
 | `InformarSonido` | `activo: boolean` | Nada. Solo lo acepta una conexión unida como `Tablero` (otro rol, o sin `Unirse`, recibe `HubException`): el proyector avisa si ya activó el sonido de la PC (el navegador exige un clic) y el servidor lo refleja en `VistaStaff.tablero`. **No es un comando**: no pasa por el motor ni el log, y no pausa nada (D-51). Cada conexión nueva del tablero empieza con el sonido sin activar, así que repite el aviso tras cada `Unirse` |
 | `Enviar` | `SobreComando` | `ResultadoComando`. Solo lo acepta una conexión unida como `Staff`; el tablero y el presentador reciben `NoPermitido` con `version: 0` sin que el comando llegue a la partida |
+| `PedirEntrada` | `rol: "Staff" \| "Presentador"` | `{ estado: "Esperando" \| "Libre" \| "Ocupado", vence }` (R-SAL-13). Para un celular que recibió `Ocupado:` al unirse: avisa al que ocupa el rol y corre el plazo (15 s, `Juego__PlazoDeEntradaSegundos`). `Libre`: ya puede llamar a `Unirse`. `Ocupado`: otro celular ya está esperando. El resultado llega por `EntradaResuelta`. |
+| `ResponderEntrada` | `permitir: boolean` | `boolean`. Lo llama el celular que ocupa el rol: `true` deja entrar al que espera (y él sale), `false` lo rechaza. |
+| `CancelarEntrada` | — | Nada. El que esperaba se arrepintió; al que ocupa el rol se le quita el aviso (`SolicitudCancelada`). |
 
 ```ts
 interface SobreComando {

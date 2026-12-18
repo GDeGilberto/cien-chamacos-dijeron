@@ -15,6 +15,15 @@ internal sealed class ConexionesDeSala
 
     public void Quitar(string conexionId) => _conexiones.TryRemove(conexionId, out _);
 
+    /// <summary>Corta una conexión (la que dejó su lugar a otro celular).</summary>
+    public void CortarConexion(string conexionId)
+    {
+        if (_conexiones.TryRemove(conexionId, out var c))
+        {
+            c.Contexto.Abort();
+        }
+    }
+
     /// <summary>Corta las conexiones de ese rol en esa sala; devuelve cuántas.</summary>
     public int Cortar(string salaId, Rol rol)
     {

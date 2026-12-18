@@ -21,6 +21,7 @@ internal sealed partial class HubDeJuego(
     VigilanteDeConexiones vigilante,
     IOptions<OpcionesDelJuego> opciones,
     ConexionesDeSala conexionesDeSala,
+    TitularesDeSala titulares,
     ILogger<HubDeJuego> logger) : Hub
 {
     public const string Ruta = "/hub/juego";
@@ -62,6 +63,21 @@ internal sealed partial class HubDeJuego(
         var estado = await servicio.EstadoAsync(partidaId, Context.ConnectionAborted)
             ?? throw new HubException($"NoEncontrada: no existe la partida {partidaId}");
 
+        // R-SAL-13: un solo árbitro y un solo presentador por sala (con PIN, sin sala, no aplica). El mismo celular reemplaza al suyo.
+        if (rol is Rol.Staff or Rol.Presentador && salaId is not null)
+        {
+            var (entra, anterior) = titulares.Intentar(salaId, rol, Context.ConnectionId, Instancia());
+            if (!entra)
+            {
+                throw new HubException($"Ocupado: ya hay otro celular como {(rol == Rol.Staff ? "árbitro" : "presentador")}");
+            }
+
+            if (anterior is not null)
+            {
+                conexionesDeSala.CortarConexion(anterior);
+            }
+        }
+
         await SalirAsync();
         if (Context.User.SalaId() is { } deSala && Context.User?.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value is { } rolDeSesion
             && Enum.TryParse<Rol>(rolDeSesion, out var rolCookie))
@@ -85,6 +101,27 @@ internal sealed partial class HubDeJuego(
         // Después de entrar al grupo: si se publica algo más nuevo, también llega por el evento Vista.
         return publicador.VistaActual(partidaId, rol, estado);
     }
+
+    /// <summary>R-SAL-13: este celular quiere ser el árbitro o el presentador y ya hay otro. Se le avisa al que está; si no
+    /// contesta en el plazo, entra este. El resultado llega por el evento <c>EntradaResuelta</c> y entonces vuelve a llamar a <see cref="Unirse"/>.</summary>
+    public async Task<RespuestaDePedirEntrada> PedirEntrada(Rol rol)
+    {
+        if (rol is not (Rol.Staff or Rol.Presentador) || Context.User?.IsInRole(rol.ToString()) != true || Context.User.SalaDeJuego() is not { } salaId)
+        {
+            throw new HubException("NoPermitido: no puedes pedir entrar a ese rol");
+        }
+
+        // Si se corta el código de la sala, esta conexión (aunque aún no se haya unido) se corta con él.
+        conexionesDeSala.Registrar(Context, salaId, rol);
+        var (estado, vence) = await titulares.PedirAsync(salaId, rol, Context.ConnectionId, Instancia());
+        return new RespuestaDePedirEntrada(estado, vence);
+    }
+
+    /// <summary>R-SAL-13: el celular que ya está contesta si deja entrar a quien lo pidió.</summary>
+    public Task<bool> ResponderEntrada(bool permitir) => titulares.ResponderAsync(Context.ConnectionId, permitir);
+
+    /// <summary>R-SAL-13: el que esperaba se arrepintió.</summary>
+    public Task CancelarEntrada() => titulares.CancelarAsync(Context.ConnectionId);
 
     /// <summary>D-51: el tablero avisa si ya activó el sonido (el navegador exige un clic). Solo informa al staff: no es un comando ni toca la partida.</summary>
     public async Task InformarSonido(bool activo)
@@ -162,6 +199,7 @@ internal sealed partial class HubDeJuego(
     {
         vigilante.ConexionCerrada(Context.ConnectionId);
         conexionesDeSala.Quitar(Context.ConnectionId);
+        await titulares.ConexionCerradaAsync(Context.ConnectionId);
         await QuitarTableroAsync();
         await base.OnDisconnectedAsync(exception);
     }
@@ -204,6 +242,16 @@ internal sealed partial class HubDeJuego(
         }
     }
 
+    /// <summary>Identifica este celular (un valor guardado en el navegador que viaja en la URL de conexión). Si no llega o no sirve,
+    /// cada conexión cuenta como un celular distinto.</summary>
+    private string Instancia()
+    {
+        var valor = Context.GetHttpContext()?.Request.Query["instancia"].ToString();
+        return valor is { Length: >= 8 and <= 64 } && valor.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')
+            ? valor
+            : "conexion:" + Context.ConnectionId;
+    }
+
     private object? Leer(string clave) => Context.Items.TryGetValue(clave, out var valor) ? valor : null;
 
     private bool TieneSesion() =>
@@ -227,3 +275,6 @@ internal sealed partial class HubDeJuego(
     [LoggerMessage(Level = LogLevel.Error, Message = "Falló el comando {Tipo} en la partida {PartidaId}")]
     private static partial void LogFallaAlGuardar(ILogger logger, Exception ex, string tipo, string partidaId);
 }
+
+/// <summary>Lo que contesta <c>PedirEntrada</c>: «Esperando» (con la hora en que vence), «Libre» (ya puede entrar) u «Ocupado» (otro celular ya está esperando).</summary>
+internal sealed record RespuestaDePedirEntrada(string Estado, DateTimeOffset? Vence);
