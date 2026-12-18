@@ -64,6 +64,10 @@ public sealed class OpcionesDelJuego
     /// se vincula con un árbitro (R-SAL-10): desarrollo y público.</summary>
     public bool TableroSinVinculo { get; set; } = true;
 
+    /// <summary>Segundos que tiene el celular que ya ocupa el rol (árbitro o presentador) para dejar entrar a otro antes de que
+    /// entre solo (R-SAL-13). Configurable para las pruebas.</summary>
+    public int PlazoDeEntradaSegundos { get; set; } = 15;
+
     /// <summary>Gracia antes de la pausa automática si se cae el staff (R-PAU-04, D-12).</summary>
     public int GraciaStaffSegundos { get; set; } = 10;
 

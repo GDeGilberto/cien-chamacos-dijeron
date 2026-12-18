@@ -1,0 +1,75 @@
+:host {
+  display: contents;
+}
+// Pantalla completa (I2, I3, I3b, I4): tapa el juego mientras este celular no es el titular.
+.pantalla {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  box-sizing: border-box;
+  padding: 24px 18px;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  text-align: center;
+}
+.pantalla > app-boton-staff {
+  width: 100%;
+  max-width: 380px;
+}
+.pantalla h1 {
+  margin: 0;
+  color: var(--text-accent);
+}
+.pantalla p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+.numero {
+  color: var(--text-accent) !important;
+  font: 72px/1 var(--fuente-titulo, inherit);
+}
+// Aviso al titular (I1): hoja abajo, lejos de los botones del juego.
+.velo {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgb(0 0 0 / 0.6);
+}
+.hoja {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 71;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 20px 18px 24px;
+  border: 2px solid var(--border-default);
+  border-bottom: 0;
+  border-radius: 24px 24px 0 0;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  text-align: center;
+}
+.hoja h2 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 26px;
+}
+.hoja p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+.hoja .cuenta {
+  color: var(--text-accent);
+  font-size: 28px;
+}

@@ -1,44 +1,10 @@
-import type { Page } from '@playwright/test';
-import { expect, test, type Juego } from '../support/fixtures';
+import { CLAVE, crearCuenta, codigosDeInvitar } from '../support/cuentas';
+import { expect, test } from '../support/fixtures';
 import { Presentador, Staff, type EquipoNuevo } from '../support/pantallas';
 
 /** Dos personas organizan a la vez, cada una con su cuenta (ADR 0018, R-SAL-01, R-SAL-06): cada una ve y maneja solo lo suyo. */
 const ALEBRIJES: EquipoNuevo = { nombre: 'Los Alebrijes', integrantes: ['Pedro', 'Rosa'] };
 const MARIACHIS: EquipoNuevo = { nombre: 'Los Mariachis', integrantes: ['Tomás', 'Lola'] };
-const CLAVE = 'Clave12345';
-
-/** Desde la portada: «Organizar un juego», crear la cuenta, escribir el código del correo y llegar a las pantallas del árbitro. */
-async function crearCuenta(juego: Juego, nombre: string, correo: string): Promise<Staff> {
-  const ctx = await juego.contexto();
-  const page = await ctx.newPage();
-  const staff = new Staff(page, juego.servidor.url);
-  await page.goto('/');
-  await page.getByRole('link', { name: 'ORGANIZAR UN JUEGO' }).click();
-  await expect(page.getByRole('heading', { name: 'ENTRA A TU CUENTA' })).toBeVisible();
-  await page.getByRole('link', { name: /Crear cuenta/ }).click();
-  await page.getByLabel('TU NOMBRE').fill(nombre);
-  await page.getByLabel('CORREO').fill(correo);
-  await page.getByLabel('CONTRASEÑA', { exact: true }).fill(CLAVE);
-  await page.getByRole('checkbox').check();
-  await page.getByRole('button', { name: 'CREAR CUENTA' }).click();
-  await expect(page.getByRole('heading', { name: 'REVISA TU CORREO' })).toBeVisible();
-
-  // El código llega por «correo» y, al escribir el sexto número, se confirma solo y se entra a la sala propia.
-  await page.getByLabel('CÓDIGO').fill(await juego.servidor.correo!.codigoPara(correo));
-  await expect(page.getByRole('heading', { name: 'NUEVA PARTIDA' })).toBeVisible();
-  return staff;
-}
-
-/** Abre «Invitar» y lee los dos códigos de la sala. */
-async function codigosDeInvitar(page: Page): Promise<{ presentador: string; arbitro: string }> {
-  await page.getByRole('button', { name: 'INVITAR PRESENTADOR' }).click();
-  await expect(page.getByRole('heading', { name: 'INVITA A TU EQUIPO' })).toBeVisible();
-  const codigos = page.locator('.codigo');
-  await expect(codigos).toHaveCount(2);
-  const [presentador, arbitro] = await codigos.allTextContents();
-  await page.getByRole('button', { name: '‹ Volver' }).click();
-  return { presentador: presentador.trim(), arbitro: arbitro.trim() };
-}
 
 test.describe('E2E-NAV-27 dos salas con cuenta (ADR 0018, R-SAL-01, R-SAL-06)', () => {
   test.use({ opcionesServidor: { conCorreo: true } });
@@ -91,7 +57,8 @@ test.describe('E2E-NAV-27 dos salas con cuenta (ADR 0018, R-SAL-01, R-SAL-06)', 
     await page.getByLabel('CORREO').fill('ana@correo.com');
     await page.getByLabel('CONTRASEÑA', { exact: true }).fill(CLAVE);
     await page.getByRole('button', { name: 'ENTRAR CON CORREO' }).click();
-    await expect(page.getByText('Los Alebrijes', { exact: true })).toBeVisible();
+    // El primer aparato sigue abierto y es otro celular (R-SAL-13): espera su plazo y entra. («Tomar el control» sin esperar llega después.)
+    await expect(page.getByText('Los Alebrijes', { exact: true })).toBeVisible({ timeout: 30_000 });
     expect(await codigosDeInvitar(page)).toEqual(antes);
     expect(otro.comun.partidaId).toBe(ana.comun.partidaId);
   });

@@ -169,10 +169,10 @@ public sealed class FabricaDeJuego : WebApplicationFactory<Program>
         return cuerpo.GetProperty("partidaId").GetString()!;
     }
 
-    public async Task<Pantalla> ConectarAsync(string? cookie = null)
+    public async Task<Pantalla> ConectarAsync(string? cookie = null, string? instancia = null)
     {
         var conexion = new HubConnectionBuilder()
-            .WithUrl(new Uri(Server.BaseAddress, "hub/juego"), o =>
+            .WithUrl(new Uri(Server.BaseAddress, instancia is null ? "hub/juego" : $"hub/juego?instancia={instancia}"), o =>
             {
                 o.HttpMessageHandlerFactory = _ => Server.CreateHandler();
                 o.Transports = HttpTransportType.LongPolling;
@@ -234,7 +234,54 @@ public sealed class Pantalla : IAsyncDisposable
                 _avisos.Add(a.Clone());
             }
         });
+        foreach (var nombre in new[] { "SolicitudDeEntrada", "SolicitudCancelada", "EntradaResuelta", "Desplazado" })
+        {
+            conexion.On<JsonElement>(nombre, e =>
+            {
+                lock (_eventos)
+                {
+                    _eventos.Add((nombre, e.Clone()));
+                }
+            });
+        }
     }
+
+    private readonly List<(string Nombre, JsonElement Datos)> _eventos = [];
+
+    /// <summary>R-SAL-13: espera el primer evento de ese nombre (SolicitudDeEntrada, EntradaResuelta, Desplazado, SolicitudCancelada).</summary>
+    public async Task<JsonElement> EsperarEventoAsync(string nombre, int segundos = 10)
+    {
+        var limite = DateTime.UtcNow.AddSeconds(segundos);
+        while (DateTime.UtcNow < limite)
+        {
+            lock (_eventos)
+            {
+                var hay = _eventos.FindIndex(e => e.Nombre == nombre);
+                if (hay >= 0)
+                {
+                    return _eventos[hay].Datos;
+                }
+            }
+
+            await Task.Delay(25);
+        }
+
+        throw new TimeoutException($"No llegó el evento {nombre}");
+    }
+
+    public bool LlegoEvento(string nombre)
+    {
+        lock (_eventos)
+        {
+            return _eventos.Exists(e => e.Nombre == nombre);
+        }
+    }
+
+    public Task<JsonElement> PedirEntradaAsync(Rol rol) => Conexion.InvokeAsync<JsonElement>("PedirEntrada", rol.ToString());
+
+    public Task<bool> ResponderEntradaAsync(bool permitir) => Conexion.InvokeAsync<bool>("ResponderEntrada", permitir);
+
+    public Task CancelarEntradaAsync() => Conexion.InvokeAsync("CancelarEntrada");
 
     public HubConnection Conexion { get; }
 

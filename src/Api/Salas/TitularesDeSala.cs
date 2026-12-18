@@ -1,0 +1,250 @@
+using CienChamacos.Api.TiempoReal;
+using CienChamacos.Domain;
+using CienChamacos.Infrastructure;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Options;
+
+namespace CienChamacos.Api.Salas;
+
+/// <summary>Cómo quedó una petición para entrar a un rol ocupado.</summary>
+internal enum ResultadoDeEntrada
+{
+    Permitida,
+    Rechazada,
+    Vencida,
+    Cancelada,
+}
+
+/// <summary>R-SAL-13: en cada sala hay un solo celular como árbitro y uno como presentador. Quien llega a un rol ocupado pide
+/// entrar: el que ya está decide con «No permitir» o «Dejar entrar» y, si no responde en el plazo (15 s), entra el nuevo y el
+/// anterior sale. El mismo celular (misma <c>instancia</c>) que reconecta o recarga entra sin preguntar. Vive en memoria.</summary>
+internal sealed class TitularesDeSala(
+    TimeProvider tiempo,
+    IHubContext<HubDeJuego> hub,
+    ConexionesDeSala conexiones,
+    IOptions<OpcionesDelJuego> opciones)
+{
+    public const string EventoSolicitud = "SolicitudDeEntrada";
+    public const string EventoSolicitudCancelada = "SolicitudCancelada";
+    public const string EventoResuelta = "EntradaResuelta";
+    public const string EventoDesplazado = "Desplazado";
+
+    private readonly Lock _candado = new();
+    private readonly Dictionary<(string SalaId, Rol Rol), Puesto> _puestos = [];
+
+    private TimeSpan Plazo => TimeSpan.FromSeconds(Math.Max(1, opciones.Value.PlazoDeEntradaSegundos));
+
+    /// <summary>Entra si el rol está libre o ya es de este mismo celular. Devuelve la conexión anterior de ese celular (para cortarla)
+    /// o <c>null</c>; <c>Entra == false</c> si lo tiene otro celular.</summary>
+    public (bool Entra, string? Anterior) Intentar(string salaId, Rol rol, string conexionId, string instancia)
+    {
+        lock (_candado)
+        {
+            var clave = (salaId, rol);
+            if (!_puestos.TryGetValue(clave, out var puesto) || puesto.ConexionId is null)
+            {
+                _puestos[clave] = new Puesto { ConexionId = conexionId, Instancia = instancia, Pendiente = puesto?.Pendiente };
+                return (true, null);
+            }
+
+            if (puesto.ConexionId == conexionId || puesto.Instancia == instancia)
+            {
+                var anterior = puesto.ConexionId == conexionId ? null : puesto.ConexionId;
+                puesto.ConexionId = conexionId;
+                puesto.Instancia = instancia;
+                return (true, anterior);
+            }
+
+            return (false, null);
+        }
+    }
+
+    /// <summary>Un celular pide entrar a un rol ocupado: se le avisa al que lo tiene y corre el plazo.
+    /// <c>Estado</c>: «Esperando», «Libre» (ya puede entrar) u «Ocupado» (otro ya está esperando).</summary>
+    public async Task<(string Estado, DateTimeOffset? Vence)> PedirAsync(string salaId, Rol rol, string conexionId, string instancia)
+    {
+        Pendiente pendiente;
+        string titular;
+        lock (_candado)
+        {
+            var clave = (salaId, rol);
+            if (!_puestos.TryGetValue(clave, out var puesto) || puesto.ConexionId is not { } actual || puesto.Instancia == instancia || actual == conexionId)
+            {
+                return ("Libre", null);
+            }
+
+            if (puesto.Pendiente is { } existente)
+            {
+                return existente.ConexionId == conexionId ? ("Esperando", existente.Vence) : ("Ocupado", null);
+            }
+
+            pendiente = new Pendiente(conexionId, instancia, tiempo.GetUtcNow() + Plazo, new CancellationTokenSource());
+            puesto.Pendiente = pendiente;
+            titular = actual;
+            _ = EsperarAsync(clave, pendiente);
+        }
+
+        await hub.Clients.Client(titular).SendAsync(EventoSolicitud, new { rol = rol.ToString(), vence = pendiente.Vence });
+        return ("Esperando", pendiente.Vence);
+    }
+
+    /// <summary>Lo que contesta el celular que ya está: dejar entrar o no.</summary>
+    public async Task<bool> ResponderAsync(string titularConexionId, bool permitir)
+    {
+        (string SalaId, Rol Rol)? clave = null;
+        Pendiente? pendiente = null;
+        lock (_candado)
+        {
+            foreach (var (k, p) in _puestos)
+            {
+                if (p.ConexionId == titularConexionId && p.Pendiente is { } pe)
+                {
+                    clave = k;
+                    pendiente = pe;
+                    break;
+                }
+            }
+        }
+
+        if (clave is null || pendiente is null)
+        {
+            return false;
+        }
+
+        await ResolverAsync(clave.Value, pendiente, permitir ? ResultadoDeEntrada.Permitida : ResultadoDeEntrada.Rechazada);
+        return true;
+    }
+
+    /// <summary>El que esperaba se arrepintió: el aviso del que ya estaba desaparece.</summary>
+    public async Task CancelarAsync(string conexionId)
+    {
+        string? titular = null;
+        lock (_candado)
+        {
+            foreach (var puesto in _puestos.Values)
+            {
+                if (puesto.Pendiente is { } espera && espera.ConexionId == conexionId)
+                {
+                    espera.Cts.Cancel();
+                    puesto.Pendiente = null;
+                    titular = puesto.ConexionId;
+                }
+            }
+        }
+
+        if (titular is not null)
+        {
+            await hub.Clients.Client(titular).SendAsync(EventoSolicitudCancelada, new { });
+        }
+    }
+
+    /// <summary>Se cayó una conexión: si era la del que ocupa el rol, queda libre (y si alguien esperaba, entra); si era
+    /// la de quien esperaba, se cancela la petición.</summary>
+    public async Task ConexionCerradaAsync(string conexionId)
+    {
+        var promovido = new List<((string SalaId, Rol Rol), Pendiente)>();
+        var avisar = new List<string>();
+        lock (_candado)
+        {
+            foreach (var (clave, puesto) in _puestos.ToArray())
+            {
+                if (puesto.Pendiente is { } espera0 && espera0.ConexionId == conexionId)
+                {
+                    espera0.Cts.Cancel();
+                    puesto.Pendiente = null;
+                    if (puesto.ConexionId is { } titular)
+                    {
+                        avisar.Add(titular);
+                    }
+                }
+
+                if (puesto.ConexionId == conexionId)
+                {
+                    puesto.ConexionId = null;
+                    puesto.Instancia = null;
+                    if (puesto.Pendiente is { } espera)
+                    {
+                        promovido.Add((clave, espera));
+                    }
+                }
+
+                if (puesto.ConexionId is null && puesto.Pendiente is null)
+                {
+                    _puestos.Remove(clave);
+                }
+            }
+        }
+
+        foreach (var titular in avisar)
+        {
+            await hub.Clients.Client(titular).SendAsync(EventoSolicitudCancelada, new { });
+        }
+
+        foreach (var (clave, espera) in promovido)
+        {
+            // El que ocupaba el rol ya no está: el que esperaba entra sin que haga falta el plazo.
+            await ResolverAsync(clave, espera, ResultadoDeEntrada.Vencida);
+        }
+    }
+
+    private async Task EsperarAsync((string SalaId, Rol Rol) clave, Pendiente pendiente)
+    {
+        try
+        {
+            await Task.Delay(Plazo, tiempo, pendiente.Cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        await ResolverAsync(clave, pendiente, ResultadoDeEntrada.Vencida);
+    }
+
+    /// <summary>Un solo desenlace por petición: el primero gana (el que responde justo cuando vence, o la caída, no la repiten).</summary>
+    private async Task ResolverAsync((string SalaId, Rol Rol) clave, Pendiente pendiente, ResultadoDeEntrada resultado)
+    {
+        string? anterior = null;
+        lock (_candado)
+        {
+            if (!_puestos.TryGetValue(clave, out var puesto) || !ReferenceEquals(puesto.Pendiente, pendiente))
+            {
+                return;
+            }
+
+            puesto.Pendiente = null;
+            pendiente.Cts.Cancel();
+            if (resultado is ResultadoDeEntrada.Permitida or ResultadoDeEntrada.Vencida)
+            {
+                anterior = puesto.ConexionId;
+                puesto.ConexionId = pendiente.ConexionId;
+                puesto.Instancia = pendiente.Instancia;
+            }
+        }
+
+        await hub.Clients.Client(pendiente.ConexionId).SendAsync(EventoResuelta, new { resultado = resultado.ToString() });
+        if (anterior is not null && anterior != pendiente.ConexionId)
+        {
+            // Primero se le avisa y luego se corta; al reconectar tendrá que pedirlo (ya no es el titular).
+            await hub.Clients.Client(anterior).SendAsync(EventoDesplazado, new { rol = clave.Rol.ToString() });
+
+            // Un instante después, para que le llegue el aviso (y su propia respuesta, si fue quien dijo «Dejar entrar»).
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(300));
+                conexiones.CortarConexion(anterior);
+            });
+        }
+    }
+
+    private sealed class Puesto
+    {
+        public string? ConexionId { get; set; }
+
+        public string? Instancia { get; set; }
+
+        public Pendiente? Pendiente { get; set; }
+    }
+
+    private sealed record Pendiente(string ConexionId, string Instancia, DateTimeOffset Vence, CancellationTokenSource Cts);
+}

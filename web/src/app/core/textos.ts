@@ -82,6 +82,43 @@ export const TEXTOS = {
     logoAlt: 'Cien Chamacos Dijeron',
     evento: 'POSADA TECNOLÓGICA 2026',
   },
+  /** R-SAL-13: un solo árbitro y un solo presentador por sala (Figma 21 · I1 a I4). */
+  entrada: {
+    titular: {
+      titulo: '¿DEJAR ENTRAR A OTRO CELULAR?',
+      cuerpo: (rol: string) => `Un celular nuevo quiere ser el ${rol}. Si no respondes, entra y este celular sale.`,
+      contador: (s: number) => `ENTRA EN ${s} s`,
+      no: 'NO PERMITIR',
+      si: 'DEJAR ENTRAR',
+    },
+    espera: {
+      titulo: (rol: string) => `ESPERANDO AL ${rol.toUpperCase()}`,
+      cuerpo: 'Le avisamos. Si no responde, entras solo.',
+      segundos: 'segundos',
+      cancelar: 'CANCELAR',
+    },
+    ocupado: {
+      titulo: 'YA HAY ALGUIEN ESPERANDO',
+      cuerpo: 'Otro celular pidió entrar antes que tú. Intenta en un momento.',
+    },
+    rechazado: {
+      titulo: 'AHORITA NO TE LO PASAN',
+      cuerpo: (rol: string) => `El ${rol} dijo que no. Puedes pedirlo otra vez en 1 min.`,
+      otraVez: 'PEDIR OTRA VEZ',
+      salir: 'SALIR',
+    },
+    cerrado: {
+      titulo: 'YA INTENTASTE DOS VECES',
+      cuerpo: 'Pídele al organizador que te dé el control o que cambie el código.',
+    },
+    desplazado: {
+      titulo: 'YA CEDISTE EL CONTROL',
+      cuerpo: (rol: string) => `Otro celular es ahora el ${rol}. Si quieres volver, pídeselo.`,
+      pedir: 'PEDIR DE VUELTA',
+      salir: 'SALIR',
+    },
+    rol: { Staff: 'árbitro', Presentador: 'presentador' },
+  },
   conexion: {
     reconectando: 'RECONECTANDO…',
     reconectandoDetalle: 'Los botones se bloquean hasta sincronizar. La partida espera en pausa.',

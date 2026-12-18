@@ -12,6 +12,7 @@ import { BotonStaff } from '../../shared/ui/boton-staff';
 import { Dialogo } from '../../shared/ui/dialogo';
 import { PildoraRonda } from '../../shared/ui/pildora-ronda';
 import { Salir } from '../../shared/ui/salir';
+import { EntradaDeCelular } from '../../shared/ui/entrada-de-celular';
 import { AccionesStaff } from './acciones-staff';
 import { CaraStaff } from './cara-staff';
 import { CrearPartida } from './crear-partida';
@@ -28,7 +29,7 @@ export type PantallaStaffId = 'cargando' | 'crear' | 'lista' | 'cara' | 'ronda' 
 /** `/staff`: el celular que controla la partida. Solo muestra los botones de `comandosPermitidos`. */
 @Component({
   selector: 'app-staff',
-  imports: [
+  imports: [EntradaDeCelular, 
     FormsModule,
     Aviso,
     BotonStaff,

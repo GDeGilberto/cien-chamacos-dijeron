@@ -1,6 +1,7 @@
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr';
 import { AvisoServidor, ResultadoComando, RolPantalla, SobreComando, SobreVista } from './contratos';
-import { ErrorDelServidor, FuenteDeVistas, OyenteDeVistas } from './fuente-de-vistas';
+import { ErrorDelServidor, FuenteDeVistas, OyenteDeVistas, RespuestaDePedirEntrada, ResultadoDeEntrada, SolicitudDeEntrada } from './fuente-de-vistas';
+import { instanciaDeEsteCelular } from './instancia';
 
 const RUTA_HUB = '/hub/juego';
 
@@ -37,6 +38,10 @@ export class FuenteSignalR implements FuenteDeVistas {
     this.conexion = conexion;
     conexion.on('Vista', (sobre: SobreVista) => this.oyente?.vista(sobre));
     conexion.on('Aviso', (aviso: AvisoServidor) => this.oyente?.aviso(aviso));
+    conexion.on('SolicitudDeEntrada', (s: SolicitudDeEntrada) => this.oyente?.solicitud?.(s));
+    conexion.on('SolicitudCancelada', () => this.oyente?.solicitudCancelada?.());
+    conexion.on('EntradaResuelta', (r: { resultado: ResultadoDeEntrada }) => this.oyente?.entradaResuelta?.(r.resultado));
+    conexion.on('Desplazado', () => this.oyente?.desplazado?.());
     conexion.onreconnecting(() => this.oyente?.estado('reconectando'));
     conexion.onreconnected(() => this.oyente?.estado('conectado'));
     conexion.onclose(() => {
@@ -69,6 +74,24 @@ export class FuenteSignalR implements FuenteDeVistas {
     return hub.invoke('InformarSonido', activo).catch((e: unknown) => Promise.reject(traducirError(e)));
   }
 
+  pedirEntrada(rol: 'Staff' | 'Presentador'): Promise<RespuestaDePedirEntrada> {
+    return this.hub()
+      .invoke<RespuestaDePedirEntrada>('PedirEntrada', rol)
+      .catch((e: unknown) => Promise.reject(traducirError(e)));
+  }
+
+  async responderEntrada(permitir: boolean): Promise<void> {
+    await this.hub()
+      .invoke('ResponderEntrada', permitir)
+      .catch((e: unknown) => Promise.reject(traducirError(e)));
+  }
+
+  async cancelarEntrada(): Promise<void> {
+    await this.hub()
+      .invoke('CancelarEntrada')
+      .catch((e: unknown) => Promise.reject(traducirError(e)));
+  }
+
   async desconectar(): Promise<void> {
     this.cerrada = true;
     await this.conexion?.stop();
@@ -95,7 +118,7 @@ export class FuenteSignalR implements FuenteDeVistas {
 
 function crearConexion(): HubConnection {
   return new HubConnectionBuilder()
-    .withUrl(RUTA_HUB)
+    .withUrl(`${RUTA_HUB}?instancia=${instanciaDeEsteCelular()}`)
     .withAutomaticReconnect({ nextRetryDelayInMilliseconds: (c) => esperaReintento(c.previousRetryCount) })
     .configureLogging(LogLevel.Warning)
     .build();

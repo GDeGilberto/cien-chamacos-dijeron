@@ -3,11 +3,34 @@ import { AvisoServidor, ResultadoComando, RolPantalla, SobreComando, SobreVista 
 
 export type EstadoTransporte = 'desconectado' | 'conectando' | 'conectado' | 'reconectando';
 
+/** R-SAL-13: cómo terminó la petición de entrar a un rol ocupado. */
+export type ResultadoDeEntrada = 'Permitida' | 'Rechazada' | 'Vencida' | 'Cancelada';
+
+/** R-SAL-13: otro celular quiere entrar al rol de este; `vence` es la hora del servidor (ISO) en que entra solo. */
+export interface SolicitudDeEntrada {
+  rol: 'Staff' | 'Presentador';
+  vence: string;
+}
+
+/** R-SAL-13: lo que contesta `PedirEntrada`. */
+export interface RespuestaDePedirEntrada {
+  estado: 'Esperando' | 'Libre' | 'Ocupado';
+  vence: string | null;
+}
+
 /** Lo que el transporte le avisa a quien lo usa. */
 export interface OyenteDeVistas {
   vista(sobre: SobreVista): void;
   aviso(aviso: AvisoServidor): void;
   estado(estado: EstadoTransporte): void;
+  /** Otro celular quiere el rol de este (R-SAL-13). */
+  solicitud?(solicitud: SolicitudDeEntrada): void;
+  /** El que pedía entrar se arrepintió. */
+  solicitudCancelada?(): void;
+  /** Cómo terminó mi petición de entrar. */
+  entradaResuelta?(resultado: ResultadoDeEntrada): void;
+  /** Otro celular tomó mi lugar. */
+  desplazado?(): void;
 }
 
 /**
@@ -23,6 +46,12 @@ export interface FuenteDeVistas {
   enviar(sobre: SobreComando): Promise<ResultadoComando>;
   /** El tablero avisa si ya activó el sonido (D-51); el staff lo ve en `VistaStaff.tablero`. Solo lo usa el tablero. */
   informarSonido(activo: boolean): Promise<void>;
+  /** R-SAL-13: este celular quiere el rol ocupado por otro. El resultado llega por `entradaResuelta`. */
+  pedirEntrada(rol: 'Staff' | 'Presentador'): Promise<RespuestaDePedirEntrada>;
+  /** R-SAL-13: el que ocupa el rol deja entrar (`true`) o no al que lo pidió. */
+  responderEntrada(permitir: boolean): Promise<void>;
+  /** R-SAL-13: el que esperaba se arrepintió. */
+  cancelarEntrada(): Promise<void>;
   desconectar(): Promise<void>;
 }
 
