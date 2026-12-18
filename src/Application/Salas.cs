@@ -16,7 +16,7 @@ public sealed record SalaGuardada(
     DateTimeOffset? Cerrada);
 
 /// <summary>Lo que ve quien organiza. En código el árbitro sigue siendo <see cref="Rol.Staff"/>.</summary>
-public sealed record SalaAbierta(string Id, string Nombre, string CodigoArbitro, string CodigoPresentador);
+public sealed record SalaAbierta(string Id, string Nombre, string CodigoArbitro, string CodigoPresentador, int VersionArbitro = 1);
 
 /// <summary>A qué sala y con qué rol da acceso un código.</summary>
 /// <param name="DeCasa">Es la sala de casa: sus códigos dan acceso a las partidas sin sala, las del PIN (R-SAL-08).</param>
@@ -199,5 +199,5 @@ public sealed class ServicioDeSalas(IRepositorioDeSalas salas, IProtectorDeCodig
     }
 
     private SalaAbierta Mostrar(SalaGuardada sala) =>
-        new(sala.Id, sala.Nombre, protector.Descifrar(sala.Arbitro.Cifrado), protector.Descifrar(sala.Presentador.Cifrado));
+        new(sala.Id, sala.Nombre, protector.Descifrar(sala.Arbitro.Cifrado), protector.Descifrar(sala.Presentador.Cifrado), sala.Arbitro.Version);
 }

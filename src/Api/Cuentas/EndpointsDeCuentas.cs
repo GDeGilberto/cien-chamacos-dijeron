@@ -12,6 +12,9 @@ internal static class EndpointsDeCuentas
 {
     public const string RolCuenta = "Cuenta";
     public const string ClaimCuenta = "cuenta";
+
+    /// <summary>Sesión de cuenta, o de árbitro de su propia sala abierta con la cuenta: las dos traen la marca de la cuenta.</summary>
+    public const string PoliticaDeCuenta = "DeCuenta";
     public const string ClaimSello = "sello";
 
     public static void MapCuentas(this IEndpointRouteBuilder app)
@@ -24,7 +27,7 @@ internal static class EndpointsDeCuentas
         g.MapPost("/entrar", EntrarAsync);
         g.MapPost("/olvide", OlvideAsync);
         g.MapPost("/restablecer", RestablecerAsync);
-        g.MapGet("/yo", YoAsync).RequireAuthorization(p => p.RequireRole(RolCuenta));
+        g.MapGet("/yo", YoAsync).RequireAuthorization(PoliticaDeCuenta);
     }
 
     private static async Task<IResult> RegistrarAsync(SolicitudRegistro s, HttpContext http, ServicioDeCuentas cuentas, LimitesDePin limites, CancellationToken ct)
