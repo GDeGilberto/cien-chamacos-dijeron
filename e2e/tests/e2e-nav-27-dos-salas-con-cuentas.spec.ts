@@ -19,6 +19,7 @@ async function crearCuenta(juego: Juego, nombre: string, correo: string): Promis
   await page.getByLabel('TU NOMBRE').fill(nombre);
   await page.getByLabel('CORREO').fill(correo);
   await page.getByLabel('CONTRASEÑA', { exact: true }).fill(CLAVE);
+  await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'CREAR CUENTA' }).click();
   await expect(page.getByRole('heading', { name: 'REVISA TU CORREO' })).toBeVisible();
 
@@ -103,9 +104,23 @@ test.describe('E2E-NAV-27 dos salas con cuenta (ADR 0018, R-SAL-01, R-SAL-06)', 
     await page.getByLabel('CORREO').fill('ana@correo.com');
     await page.getByLabel('CONTRASEÑA', { exact: true }).fill('sinmayuscula1');
     await expect(page.getByRole('listitem').filter({ hasText: 'Una mayúscula' })).not.toHaveClass(/cumple/);
+    await page.getByRole('checkbox').check();
     await page.getByRole('button', { name: 'CREAR CUENTA' }).click();
     await expect(page.getByRole('alert')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'CREA TU CUENTA' })).toBeVisible();
+    expect(juego.servidor.correo!.recibidos).toHaveLength(0);
+  });
+
+  test('E2E_NAV_27_sin_marcar_los_terminos_no_se_crea_la_cuenta_y_el_foco_va_a_la_casilla', async ({ juego }) => {
+    const ctx = await juego.contexto();
+    const page = await ctx.newPage();
+    await page.goto('/cuenta/crear');
+    await page.getByLabel('TU NOMBRE').fill('Ana');
+    await page.getByLabel('CORREO').fill('ana@correo.com');
+    await page.getByLabel('CONTRASEÑA', { exact: true }).fill('Clave12345');
+    await page.getByRole('button', { name: 'CREAR CUENTA' }).click();
+    await expect(page.getByText('Marca la casilla para crear tu cuenta.')).toBeVisible();
+    await expect(page.getByRole('checkbox')).toBeFocused();
     expect(juego.servidor.correo!.recibidos).toHaveLength(0);
   });
 });

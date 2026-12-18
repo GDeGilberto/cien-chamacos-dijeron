@@ -14,7 +14,7 @@ export type ResultadoCuenta = 'ok' | 'incorrecto' | 'invalido' | 'bloqueado' | '
 export interface ApiCuentas {
   proveedores(): Promise<Proveedores>;
   /** `POST /api/cuentas`: 202 aunque el correo ya tenga cuenta (no se dice cuál es el caso). */
-  registrar(nombre: string, correo: string, contrasena: string): Promise<ResultadoCuenta>;
+  registrar(nombre: string, correo: string, contrasena: string, terminos: string): Promise<ResultadoCuenta>;
   /** `POST /api/cuentas/reenviar`. */
   reenviar(correo: string): Promise<ResultadoCuenta>;
   /** `POST /api/cuentas/confirmar`: con `ok` el navegador ya tiene la sesión de la cuenta. */
@@ -48,8 +48,8 @@ export class ApiCuentasHttp implements ApiCuentas {
     }
   }
 
-  registrar(nombre: string, correo: string, contrasena: string) {
-    return this.enviar('/api/cuentas', { nombre, correo, contrasena });
+  registrar(nombre: string, correo: string, contrasena: string, terminos: string) {
+    return this.enviar('/api/cuentas', { nombre, correo, contrasena, terminos });
   }
 
   reenviar(correo: string) {

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net.Mail;
+using System.Security.Claims;
 using CienChamacos.Application;
 using CienChamacos.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Identity;
@@ -20,16 +21,21 @@ internal sealed partial class ServicioDeCuentas(
 {
     public const string Confirmar = "confirmar";
     public const string Recuperar = "recuperar";
+
+    /// <summary>Versión de los términos y del aviso de privacidad que se aceptan al crear la cuenta (la fecha en que se publicó el texto).
+    /// Se guarda con la cuenta como la prueba de que se aceptó; si el texto cambia, se sube esta fecha.</summary>
+    public const string VersionDeTerminos = "2026-12-17";
+    public const string ClaimDeTerminos = "terminos";
     public const int IntentosDelCodigo = 5;
     public static readonly TimeSpan VigenciaDelCodigo = TimeSpan.FromMinutes(15);
 
     public bool HayCorreo => correo.Disponible;
 
     /// <summary>Crea la cuenta sin confirmar (o actualiza una sin confirmar) y manda el código. Quien ya tiene cuenta confirmada no recibe nada.</summary>
-    public async Task<bool> RegistrarAsync(string? nombre, string? direccion, string? contrasena, CancellationToken ct)
+    public async Task<bool> RegistrarAsync(string? nombre, string? direccion, string? contrasena, string? terminos, CancellationToken ct)
     {
         nombre = nombre?.Trim();
-        if (Normalizar(direccion) is not { } mail || string.IsNullOrEmpty(nombre) || nombre.Length > 60 || string.IsNullOrEmpty(contrasena))
+        if (Normalizar(direccion) is not { } mail || string.IsNullOrEmpty(nombre) || nombre.Length > 60 || string.IsNullOrEmpty(contrasena) || terminos != VersionDeTerminos)
         {
             return false;
         }
@@ -65,8 +71,21 @@ internal sealed partial class ServicioDeCuentas(
             await usuarios.UpdateAsync(cuenta);
         }
 
+        await GuardarAceptacionAsync(cuenta);
         await MandarCodigoAsync(cuenta, Confirmar, "Confirma tu correo en Cien Chamacos Dijeron", "Tu código para confirmar el correo", ct);
         return true;
+    }
+
+    /// <summary>Deja en la cuenta la versión de los términos aceptados y cuándo (un solo registro, el último).</summary>
+    private async Task GuardarAceptacionAsync(Cuenta cuenta)
+    {
+        var anteriores = (await usuarios.GetClaimsAsync(cuenta)).Where(c => c.Type == ClaimDeTerminos).ToList();
+        if (anteriores.Count > 0)
+        {
+            await usuarios.RemoveClaimsAsync(cuenta, anteriores);
+        }
+
+        await usuarios.AddClaimAsync(cuenta, new Claim(ClaimDeTerminos, $"{VersionDeTerminos}|{tiempo.GetUtcNow():O}"));
     }
 
     /// <summary>Manda otro código de confirmación si la cuenta existe y no está confirmada. Siempre parece que sí.</summary>

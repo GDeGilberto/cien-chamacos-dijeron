@@ -489,6 +489,18 @@ export const TEXTOS = {
       contrasena: 'CONTRASEÑA',
       boton: 'CREAR CUENTA',
       nota: 'Te mandaremos un código para confirmar que el correo es tuyo.',
+      /** Casilla obligatoria (Figma 17 · F1, F1b, F1c). */
+      terminos: {
+        acepto: 'Acepto los',
+        terminos: 'términos',
+        y: 'y el',
+        aviso: 'aviso de privacidad',
+        datos: 'Guardamos tu nombre y correo para tu cuenta.',
+        falta: 'Marca la casilla para crear tu cuenta.',
+        tituloTerminos: 'TÉRMINOS DE USO',
+        tituloAviso: 'AVISO DE PRIVACIDAD',
+        entendido: 'ENTENDIDO',
+      },
       /** No está en el Figma: es el mensaje del servidor. */
       invalido: 'Revisa el nombre, el correo y que la contraseña cumpla las reglas de abajo.',
     },

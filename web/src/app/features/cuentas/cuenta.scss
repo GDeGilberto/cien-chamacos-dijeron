@@ -108,3 +108,65 @@ form {
   color: var(--text-secondary);
   text-align: center;
 }
+
+// Casilla de términos y privacidad (Figma 17 · F1, F1b, F1c): zona táctil de 44 px, enlaces con su propia zona.
+.terminos {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+}
+.terminos .fila {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.terminos input {
+  flex: none;
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  border: 2px solid var(--border-default);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  cursor: pointer;
+}
+.terminos input:checked {
+  border-color: var(--text-accent);
+  background: var(--text-accent)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none'%3E%3Cpath d='M3 9.5l4 4 8-9' stroke='%231A1040' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 18px no-repeat;
+}
+.terminos input:focus-visible {
+  outline: 3px solid var(--text-primary);
+  outline-offset: 2px;
+}
+.terminos.malo input {
+  border: 3px solid var(--color-red-500);
+}
+.terminos .lnk {
+  min-height: 24px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.terminos .lnk:focus-visible {
+  outline: 3px solid var(--text-primary);
+  outline-offset: 2px;
+}
+.terminos .error {
+  text-align: left;
+}
+.terminos .datos {
+  margin: 0;
+  color: var(--text-secondary);
+}

@@ -43,9 +43,9 @@ internal static class EndpointsDeCuentas
         }
 
         // 202 aunque el correo ya tenga cuenta: no se dice cuál es el caso. Solo se avisa si los datos no sirven.
-        return await cuentas.RegistrarAsync(s.Nombre, s.Correo, s.Contrasena, ct)
+        return await cuentas.RegistrarAsync(s.Nombre, s.Correo, s.Contrasena, s.Terminos, ct)
             ? Results.Accepted()
-            : Results.BadRequest(new { error = "Revisa el nombre, el correo y que la contraseña tenga 8 o más caracteres." });
+            : Results.BadRequest(new { error = "Revisa el nombre, el correo, que la contraseña cumpla las reglas y que aceptes los términos." });
     }
 
     private static async Task<IResult> ReenviarAsync(SolicitudCorreo s, HttpContext http, ServicioDeCuentas cuentas, LimitesDePin limites, CancellationToken ct)
@@ -159,7 +159,7 @@ internal static class EndpointsDeCuentas
     }
 }
 
-internal sealed record SolicitudRegistro(string? Nombre, string? Correo, string? Contrasena);
+internal sealed record SolicitudRegistro(string? Nombre, string? Correo, string? Contrasena, string? Terminos);
 
 internal sealed record SolicitudCorreo(string? Correo);
 

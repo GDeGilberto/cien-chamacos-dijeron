@@ -2,7 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using CienChamacos.Api.Cuentas;
 using CienChamacos.Application;
+using CienChamacos.Infrastructure.Persistencia;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -39,7 +41,7 @@ public sealed partial class CuentasTests : IDisposable
         using var c = _fabrica.CreateDefaultClient();
 
         Assert.False((await c.GetFromJsonAsync<JsonElement>("/api/cuentas/proveedores")).GetProperty("correo").GetBoolean());
-        using var r = await c.PostAsJsonAsync("/api/cuentas", new { nombre = "Ana", correo = "ana@correo.com", contrasena = "Clave12345" });
+        using var r = await c.PostAsJsonAsync("/api/cuentas", new { terminos = ServicioDeCuentas.VersionDeTerminos, nombre = "Ana", correo = "ana@correo.com", contrasena = "Clave12345" });
         Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
     }
 
@@ -48,7 +50,7 @@ public sealed partial class CuentasTests : IDisposable
     {
         using var c = _fabrica.CreateDefaultClient();
 
-        using var registro = await c.PostAsJsonAsync("/api/cuentas", new { nombre = "Ana", correo = "Ana@Correo.com ", contrasena = "Clave12345" });
+        using var registro = await c.PostAsJsonAsync("/api/cuentas", new { terminos = ServicioDeCuentas.VersionDeTerminos, nombre = "Ana", correo = "Ana@Correo.com ", contrasena = "Clave12345" });
         Assert.Equal(HttpStatusCode.Accepted, registro.StatusCode);
         var codigo = _correo.UltimoCodigo("ana@correo.com");
 
@@ -76,7 +78,7 @@ public sealed partial class CuentasTests : IDisposable
     public async Task Tras_5_codigos_mal_escritos_el_codigo_deja_de_servir()
     {
         using var c = _fabrica.CreateDefaultClient();
-        (await c.PostAsJsonAsync("/api/cuentas", new { nombre = "Ana", correo = "ana@correo.com", contrasena = "Clave12345" })).Dispose();
+        (await c.PostAsJsonAsync("/api/cuentas", new { terminos = ServicioDeCuentas.VersionDeTerminos, nombre = "Ana", correo = "ana@correo.com", contrasena = "Clave12345" })).Dispose();
         var codigo = _correo.UltimoCodigo("ana@correo.com");
         var malo = codigo == "000000" ? "111111" : "000000";
 
@@ -97,7 +99,7 @@ public sealed partial class CuentasTests : IDisposable
         await CrearConfirmadaAsync(c, "ana@correo.com");
         var antes = _correo.Enviados.Count;
 
-        using var r = await c.PostAsJsonAsync("/api/cuentas", new { nombre = "Otra", correo = "ana@correo.com", contrasena = "87654321" });
+        using var r = await c.PostAsJsonAsync("/api/cuentas", new { terminos = ServicioDeCuentas.VersionDeTerminos, nombre = "Otra", correo = "ana@correo.com", contrasena = "87654321" });
 
         Assert.Equal(HttpStatusCode.Accepted, r.StatusCode);
         Assert.Equal(antes, _correo.Enviados.Count);
@@ -113,7 +115,7 @@ public sealed partial class CuentasTests : IDisposable
     public async Task La_contrasena_pide_8_caracteres_una_mayuscula_y_un_numero(string contrasena, HttpStatusCode esperado)
     {
         using var c = _fabrica.CreateDefaultClient();
-        using var r = await c.PostAsJsonAsync("/api/cuentas", new { nombre = "Ana", correo = "ana@correo.com", contrasena });
+        using var r = await c.PostAsJsonAsync("/api/cuentas", new { terminos = ServicioDeCuentas.VersionDeTerminos, nombre = "Ana", correo = "ana@correo.com", contrasena });
         Assert.Equal(esperado, r.StatusCode);
     }
 
@@ -135,13 +137,42 @@ public sealed partial class CuentasTests : IDisposable
         Assert.Equal(HttpStatusCode.NoContent, cambia.StatusCode);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("2020-01-01")]
+    public async Task Sin_aceptar_los_terminos_vigentes_no_se_crea_la_cuenta(string? terminos)
+    {
+        using var c = _fabrica.CreateDefaultClient();
+
+        using var r = await c.PostAsJsonAsync("/api/cuentas", new { terminos, nombre = "Ana", correo = "ana@correo.com", contrasena = "Clave12345" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+        Assert.Empty(_correo.Enviados);
+    }
+
+    [Fact]
+    public async Task Al_crear_la_cuenta_se_guarda_la_version_de_los_terminos_aceptados()
+    {
+        using var c = _fabrica.CreateDefaultClient();
+
+        (await c.PostAsJsonAsync("/api/cuentas", new { terminos = ServicioDeCuentas.VersionDeTerminos, nombre = "Ana", correo = "ana@correo.com", contrasena = "Clave12345" })).Dispose();
+
+        using var scope = _fabrica.Services.CreateScope();
+        var usuarios = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<Cuenta>>();
+        var cuenta = await usuarios.FindByEmailAsync("ana@correo.com");
+        var claims = await usuarios.GetClaimsAsync(cuenta!);
+        var terminos = Assert.Single(claims, x => x.Type == ServicioDeCuentas.ClaimDeTerminos);
+        Assert.StartsWith(ServicioDeCuentas.VersionDeTerminos + "|", terminos.Value);
+    }
+
     [Fact]
     public async Task Contrasena_corta_o_correo_invalido_se_rechazan()
     {
         using var c = _fabrica.CreateDefaultClient();
 
-        using var corta = await c.PostAsJsonAsync("/api/cuentas", new { nombre = "Ana", correo = "ana@correo.com", contrasena = "1234567" });
-        using var raro = await c.PostAsJsonAsync("/api/cuentas", new { nombre = "Ana", correo = "no-es-correo", contrasena = "Clave12345" });
+        using var corta = await c.PostAsJsonAsync("/api/cuentas", new { terminos = ServicioDeCuentas.VersionDeTerminos, nombre = "Ana", correo = "ana@correo.com", contrasena = "1234567" });
+        using var raro = await c.PostAsJsonAsync("/api/cuentas", new { terminos = ServicioDeCuentas.VersionDeTerminos, nombre = "Ana", correo = "no-es-correo", contrasena = "Clave12345" });
 
         Assert.Equal(HttpStatusCode.BadRequest, corta.StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, raro.StatusCode);
@@ -334,7 +365,7 @@ public sealed partial class CuentasTests : IDisposable
 
     private async Task<string> CrearConfirmadaAsync(HttpClient c, string correo)
     {
-        (await c.PostAsJsonAsync("/api/cuentas", new { nombre = "Ana", correo, contrasena = "Clave12345" })).Dispose();
+        (await c.PostAsJsonAsync("/api/cuentas", new { terminos = ServicioDeCuentas.VersionDeTerminos, nombre = "Ana", correo, contrasena = "Clave12345" })).Dispose();
         using var r = await c.PostAsJsonAsync("/api/cuentas/confirmar", new { correo, codigo = _correo.UltimoCodigo(correo) });
         r.EnsureSuccessStatusCode();
         return r.Headers.GetValues("Set-Cookie").Single().Split(';')[0];
