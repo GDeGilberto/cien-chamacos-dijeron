@@ -40,6 +40,8 @@ export class PantallaConfirmarCuenta implements OnInit {
     this.error.set(null);
     this.aviso.set(null);
     this.codigo.set(SOLO_CODIGO(texto));
+    // Con el sexto número ya no hace falta tocar «Confirmar».
+    if (this.codigo().length === LARGO) void this.enviar();
   }
 
   protected async enviar() {

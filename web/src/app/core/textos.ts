@@ -460,6 +460,9 @@ export const TEXTOS = {
   /** Cuentas con correo (Figma 17 · A2, F1, F2, G1 a G3). Los avisos de error que el Figma no dibuja están marcados. */
   cuentas: {
     volver: '‹ Volver',
+    /** El ojo para ver lo que se escribe en la contraseña: no está en el Figma. */
+    verContrasena: 'Mostrar contraseña',
+    ocultarContrasena: 'Ocultar contraseña',
     correo: 'CORREO',
     contrasena: 'CONTRASEÑA',
     terminos: 'Al continuar aceptas los términos y el aviso de privacidad.',
