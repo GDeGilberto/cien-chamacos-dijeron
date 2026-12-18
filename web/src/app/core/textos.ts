@@ -447,6 +447,65 @@ export const TEXTOS = {
     sinRespuesta: 'No hay respuesta del servidor. Revisa tu internet.',
     demo: 'Modo demostración: un servidor simulado en este navegador.',
   },
+  /** Cuentas con correo (Figma 17 · A2, F1, F2, G1 a G3). Los avisos de error que el Figma no dibuja están marcados. */
+  cuentas: {
+    volver: '‹ Volver',
+    correo: 'CORREO',
+    contrasena: 'CONTRASEÑA',
+    terminos: 'Al continuar aceptas los términos y el aviso de privacidad.',
+    /** No está en el Figma. */
+    bloqueado: 'Demasiados intentos. Espera un minuto.',
+    /** No está en el Figma. */
+    sinRespuesta: 'No hay respuesta del servidor. Revisa tu internet.',
+    entrar: {
+      titulo: 'ENTRA A TU CUENTA',
+      apoyo: 'Solo quien organiza. Tus invitados no necesitan cuenta.',
+      google: 'CONTINUAR CON GOOGLE',
+      o: 'o con tu correo',
+      entrar: 'ENTRAR CON CORREO',
+      olvide: 'Olvidé mi contraseña',
+      sinCuenta: '¿No tienes cuenta?',
+      crear: 'Crear cuenta',
+      noCoincide: 'El correo o la contraseña no coinciden.',
+    },
+    crear: {
+      titulo: 'CREA TU CUENTA',
+      nombre: 'TU NOMBRE',
+      contrasena: 'CONTRASEÑA (MÍNIMO 8)',
+      boton: 'CREAR CUENTA',
+      nota: 'Te mandaremos un código para confirmar que el correo es tuyo.',
+      /** No está en el Figma: es el mensaje del servidor. */
+      invalido: 'Revisa el nombre, el correo y que la contraseña tenga 8 o más caracteres.',
+    },
+    confirmar: {
+      titulo: 'REVISA TU CORREO',
+      instruccion: (correo: string) => `Escribe el código de 6 números que mandamos a ${correo}. Revisa también «no deseados».`,
+      codigo: 'CÓDIGO',
+      boton: 'CONFIRMAR',
+      otro: 'Mandar otro código',
+      /** Los dos siguientes no están en el Figma. */
+      otroEnviado: 'Te mandamos otro código.',
+      incorrecto: 'Ese código no es correcto o ya venció.',
+    },
+    recuperar: {
+      titulo: 'RECUPERA TU CUENTA',
+      instruccion: 'Escribe tu correo y te mandamos un código.',
+      boton: 'MANDAR CÓDIGO',
+    },
+    nueva: {
+      titulo: 'NUEVA CONTRASEÑA',
+      codigo: 'CÓDIGO DEL CORREO',
+      contrasena: 'CONTRASEÑA NUEVA (MÍNIMO 8)',
+      boton: 'GUARDAR Y ENTRAR',
+      /** No está en el Figma. */
+      incorrecto: 'Ese código no es correcto o ya venció, o la contraseña es muy corta.',
+    },
+    /** Provisional, no está en el Figma: la pantalla A3 (crear el juego con la cuenta) aún no se construye. */
+    lista: {
+      titulo: 'TU CUENTA ESTÁ LISTA',
+      apoyo: 'Pronto vas a poder crear tu juego desde aquí.',
+    },
+  },
   /** Chip del staff en la muerte súbita; solo si la partida cambia de pregunta (R-CAC-14). */
   cicloMuerteSubita: (n: number, de: number) => `CICLO ${n} DE ${de}`,
   preguntaDesempate: (n: number) => `PREGUNTA ${n} DE 2`,

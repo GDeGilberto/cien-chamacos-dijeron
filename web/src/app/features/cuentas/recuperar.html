@@ -1,0 +1,27 @@
+<main>
+  <a class="c-cuerpo volver" routerLink="/entrar" queryParamsHandling="preserve">{{ volver }}</a>
+  <app-avatar [estado]="error() ? 'ay' : 'feliz'" [tamano]="110" />
+  <h1 class="c-titulo">{{ t.recuperar.titulo }}</h1>
+  <p class="c-cuerpo apoyo">{{ t.recuperar.instruccion }}</p>
+
+  <form (submit)="$event.preventDefault()" novalidate>
+    <app-campo
+      [etiqueta]="t.correo"
+      tipo="email"
+      autocompletar="email"
+      modo="email"
+      [malo]="!!error()"
+      descripcion="error-recuperar"
+      [(valor)]="correo"
+      (enter)="enviar()"
+    />
+    @if (error(); as e) {
+      <p id="error-recuperar" class="c-cuerpo error" role="alert">{{ e }}</p>
+    }
+  </form>
+
+  <div class="aire"></div>
+  <div class="pie">
+    <app-boton-staff tipo="siguiente" [esperando]="enviando()" (pulsar)="enviar()">{{ t.recuperar.boton }}</app-boton-staff>
+  </div>
+</main>

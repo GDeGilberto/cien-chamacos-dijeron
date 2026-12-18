@@ -30,7 +30,7 @@
     <button type="submit" class="boton oro" [disabled]="enviando()">{{ t.entrar }}</button>
   </form>
 
-  <a class="boton" routerLink="/staff" queryParamsHandling="preserve">{{ t.organizar }}</a>
+  <a class="boton" [routerLink]="rutaOrganizar()" queryParamsHandling="preserve">{{ t.organizar }}</a>
   <p class="c-nota apoyo">{{ t.organizarApoyo }}</p>
   <a class="c-cuerpo enlace" routerLink="/pantalla" queryParamsHandling="preserve">{{ t.proyector }}</a>
   <p class="c-nota apoyo">{{ t.proyectorApoyo }}</p>

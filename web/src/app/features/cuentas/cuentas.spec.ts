@@ -1,0 +1,236 @@
+import { Type } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { API_CUENTAS, ApiCuentas, FlujoDeCuenta, ResultadoCuenta } from '../../core/api-cuentas';
+import { TEXTOS } from '../../core/textos';
+import { PantallaConfirmarCuenta } from './confirmar';
+import { PantallaCrearCuenta } from './crear';
+import { PantallaEntrarCuenta } from './entrar';
+import { PantallaNuevaContrasena } from './nueva';
+import { PantallaRecuperarCuenta } from './recuperar';
+
+const T = TEXTOS.cuentas;
+
+/** Una API de cuentas de mentiras que anota cada llamada y contesta lo que le digan. */
+function api(respuestas: Partial<Record<keyof ApiCuentas, ResultadoCuenta>> = {}, correo = true) {
+  const llamadas: [string, ...unknown[]][] = [];
+  const contesta = (nombre: keyof ApiCuentas) => async (...args: unknown[]) => {
+    llamadas.push([nombre, ...args]);
+    return respuestas[nombre] ?? 'ok';
+  };
+  const falsa = {
+    proveedores: async () => ({ correo, google: false }),
+    registrar: contesta('registrar'),
+    reenviar: contesta('reenviar'),
+    confirmar: contesta('confirmar'),
+    entrar: contesta('entrar'),
+    olvide: contesta('olvide'),
+    restablecer: contesta('restablecer'),
+  } as unknown as ApiCuentas;
+  return { falsa, llamadas };
+}
+
+async function montar<C>(pantalla: Type<C>, falsa: ApiCuentas, correoPrevio = '') {
+  TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: API_CUENTAS, useValue: falsa }] });
+  TestBed.inject(FlujoDeCuenta).correo = correoPrevio;
+  const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+  const f: ComponentFixture<C> = TestBed.createComponent(pantalla);
+  f.detectChanges();
+  await f.whenStable();
+  f.detectChanges();
+  const el = f.nativeElement as HTMLElement;
+  const escribir = (indice: number, texto: string) => {
+    const campo = el.querySelectorAll<HTMLInputElement>('input')[indice];
+    campo.value = texto;
+    campo.dispatchEvent(new Event('input'));
+  };
+  const tocar = async (texto: string | RegExp) => {
+    const boton = [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => (b.textContent ?? '').match(texto));
+    boton!.click();
+    f.detectChanges();
+    await f.whenStable();
+    f.detectChanges();
+  };
+  return { f, el, navegar, escribir, tocar };
+}
+
+describe('Cuentas · entrar (A2 / G1)', () => {
+  it('con el correo y la contraseña entra y sigue a /organizar', async () => {
+    const { falsa, llamadas } = api();
+    const { escribir, tocar, navegar } = await montar(PantallaEntrarCuenta, falsa);
+    escribir(0, '  ana@correo.com ');
+    escribir(1, 'secreto123');
+    await tocar(T.entrar.entrar);
+    expect(llamadas).toContainEqual(['entrar', 'ana@correo.com', 'secreto123']);
+    expect(navegar).toHaveBeenCalledWith(['/organizar'], { replaceUrl: true });
+  });
+
+  it('si no coinciden avisa y no avanza (G1)', async () => {
+    const { falsa } = api({ entrar: 'incorrecto' });
+    const { el, escribir, tocar, navegar } = await montar(PantallaEntrarCuenta, falsa);
+    escribir(0, 'ana@correo.com');
+    escribir(1, 'mala');
+    await tocar(T.entrar.entrar);
+    expect(el.querySelector('[role=alert]')?.textContent).toContain(T.entrar.noCoincide);
+    expect(el.querySelectorAll('input[aria-invalid=true]').length).toBe(2);
+    expect(navegar).not.toHaveBeenCalledWith(['/organizar'], expect.anything());
+  });
+
+  it('con demasiados intentos lo dice', async () => {
+    const { falsa } = api({ entrar: 'bloqueado' });
+    const { el, escribir, tocar } = await montar(PantallaEntrarCuenta, falsa);
+    escribir(0, 'ana@correo.com');
+    escribir(1, 'x');
+    await tocar(T.entrar.entrar);
+    expect(el.querySelector('[role=alert]')?.textContent).toContain(T.bloqueado);
+  });
+
+  it('el botón de Google solo sale si el servidor lo tiene, y trae su icono', async () => {
+    const sin = await montar(PantallaEntrarCuenta, api().falsa);
+    expect(sin.el.querySelector('.con-google')).toBeNull();
+    TestBed.resetTestingModule();
+    const con = api();
+    (con.falsa as { proveedores: ApiCuentas['proveedores'] }).proveedores = async () => ({ correo: true, google: true });
+    const { el } = await montar(PantallaEntrarCuenta, con.falsa);
+    expect(el.querySelector('.con-google')?.textContent).toContain(T.entrar.google);
+    expect(el.querySelector('.con-google img')?.getAttribute('src')).toContain('google.svg');
+  });
+
+  it('sin cuentas en el servidor vuelve a la portada', async () => {
+    const { falsa } = api({}, false);
+    const { navegar } = await montar(PantallaEntrarCuenta, falsa);
+    expect(navegar).toHaveBeenCalledWith(['/'], { replaceUrl: true });
+  });
+
+  it('retoma el correo que se había escrito y no manda nada si faltan datos', async () => {
+    const { falsa, llamadas } = api();
+    const { el, tocar } = await montar(PantallaEntrarCuenta, falsa, 'ana@correo.com');
+    expect(el.querySelector<HTMLInputElement>('input')!.value).toBe('ana@correo.com');
+    await tocar(T.entrar.entrar);
+    expect(llamadas.some(([n]) => n === 'entrar')).toBe(false);
+    expect(el.querySelector('[role=alert]')).not.toBeNull();
+  });
+});
+
+describe('Cuentas · crear (F1)', () => {
+  it('crea la cuenta y pasa a confirmar el correo', async () => {
+    const { falsa, llamadas } = api();
+    const { escribir, tocar, navegar, f } = await montar(PantallaCrearCuenta, falsa);
+    escribir(0, ' Ana ');
+    escribir(1, 'ana@correo.com');
+    escribir(2, 'secreto123');
+    await tocar(T.crear.boton);
+    expect(llamadas).toContainEqual(['registrar', 'Ana', 'ana@correo.com', 'secreto123']);
+    expect(TestBed.inject(FlujoDeCuenta).correo).toBe('ana@correo.com');
+    expect(navegar).toHaveBeenCalledWith(['/cuenta/confirmar']);
+    expect(f.componentInstance).toBeTruthy();
+  });
+
+  it('con una contraseña de menos de 8 no llama al servidor', async () => {
+    const { falsa, llamadas } = api();
+    const { el, escribir, tocar } = await montar(PantallaCrearCuenta, falsa);
+    escribir(0, 'Ana');
+    escribir(1, 'ana@correo.com');
+    escribir(2, 'corta');
+    await tocar(T.crear.boton);
+    expect(llamadas).toEqual([]);
+    expect(el.querySelector('[role=alert]')?.textContent).toContain(T.crear.invalido);
+  });
+
+  it('si el servidor dice que no sirven los datos, lo muestra', async () => {
+    const { falsa } = api({ registrar: 'invalido' });
+    const { el, escribir, tocar, navegar } = await montar(PantallaCrearCuenta, falsa);
+    escribir(0, 'Ana');
+    escribir(1, 'ana@correo.com');
+    escribir(2, 'secreto123');
+    await tocar(T.crear.boton);
+    expect(el.querySelector('[role=alert]')?.textContent).toContain(T.crear.invalido);
+    expect(navegar).not.toHaveBeenCalled();
+  });
+});
+
+describe('Cuentas · confirmar (F2)', () => {
+  it('sin correo en el flujo empieza otra vez por crear la cuenta', async () => {
+    const { falsa } = api();
+    const { navegar } = await montar(PantallaConfirmarCuenta, falsa, '');
+    expect(navegar).toHaveBeenCalledWith(['/cuenta/crear'], { replaceUrl: true });
+  });
+
+  it('muestra el correo, deja solo números y con 6 confirma y entra', async () => {
+    const { falsa, llamadas } = api();
+    const { el, escribir, tocar, navegar } = await montar(PantallaConfirmarCuenta, falsa, 'ana@correo.com');
+    expect(el.textContent).toContain('ana@correo.com');
+    escribir(0, '48a2-01 7999');
+    expect(el.querySelector<HTMLInputElement>('input')!.value).toBe('482017');
+    await tocar(T.confirmar.boton);
+    expect(llamadas).toContainEqual(['confirmar', 'ana@correo.com', '482017']);
+    expect(navegar).toHaveBeenCalledWith(['/organizar'], { replaceUrl: true });
+  });
+
+  it('un código malo avisa', async () => {
+    const { falsa } = api({ confirmar: 'incorrecto' });
+    const { el, escribir, tocar, navegar } = await montar(PantallaConfirmarCuenta, falsa, 'ana@correo.com');
+    escribir(0, '111111');
+    await tocar(T.confirmar.boton);
+    expect(el.querySelector('[role=alert]')?.textContent).toContain(T.confirmar.incorrecto);
+    expect(navegar).not.toHaveBeenCalledWith(['/organizar'], expect.anything());
+  });
+
+  it('«Mandar otro código» lo pide y avisa que salió', async () => {
+    const { falsa, llamadas } = api();
+    const { el, tocar } = await montar(PantallaConfirmarCuenta, falsa, 'ana@correo.com');
+    await tocar(T.confirmar.otro);
+    expect(llamadas).toContainEqual(['reenviar', 'ana@correo.com']);
+    expect(el.textContent).toContain(T.confirmar.otroEnviado);
+  });
+});
+
+describe('Cuentas · recuperar (G2) y nueva contraseña (G3)', () => {
+  it('pide el código y sigue a la contraseña nueva', async () => {
+    const { falsa, llamadas } = api();
+    const { escribir, tocar, navegar } = await montar(PantallaRecuperarCuenta, falsa);
+    escribir(0, 'ana@correo.com');
+    await tocar(T.recuperar.boton);
+    expect(llamadas).toContainEqual(['olvide', 'ana@correo.com']);
+    expect(TestBed.inject(FlujoDeCuenta).correo).toBe('ana@correo.com');
+    expect(navegar).toHaveBeenCalledWith(['/cuenta/nueva']);
+  });
+
+  it('con una contraseña nueva guarda y entra con ella', async () => {
+    const { falsa, llamadas } = api();
+    const { escribir, tocar, navegar } = await montar(PantallaNuevaContrasena, falsa, 'ana@correo.com');
+    escribir(0, '730529');
+    escribir(1, 'nuevaClave1');
+    await tocar(T.nueva.boton);
+    expect(llamadas).toEqual([
+      ['restablecer', 'ana@correo.com', '730529', 'nuevaClave1'],
+      ['entrar', 'ana@correo.com', 'nuevaClave1'],
+    ]);
+    expect(navegar).toHaveBeenCalledWith(['/organizar'], { replaceUrl: true });
+  });
+
+  it('si el código no sirve no cambia nada ni entra', async () => {
+    const { falsa, llamadas } = api({ restablecer: 'incorrecto' });
+    const { el, escribir, tocar } = await montar(PantallaNuevaContrasena, falsa, 'ana@correo.com');
+    escribir(0, '000000');
+    escribir(1, 'nuevaClave1');
+    await tocar(T.nueva.boton);
+    expect(llamadas.map(([n]) => n)).toEqual(['restablecer']);
+    expect(el.querySelector('[role=alert]')?.textContent).toContain(T.nueva.incorrecto);
+  });
+
+  it('si guardó pero no pudo abrir la sesión, manda a entrar', async () => {
+    const { falsa } = api({ entrar: 'error' });
+    const { escribir, tocar, navegar } = await montar(PantallaNuevaContrasena, falsa, 'ana@correo.com');
+    escribir(0, '730529');
+    escribir(1, 'nuevaClave1');
+    await tocar(T.nueva.boton);
+    expect(navegar).toHaveBeenCalledWith(['/entrar'], { replaceUrl: true });
+  });
+
+  it('sin correo en el flujo vuelve a recuperar', async () => {
+    const { falsa } = api();
+    const { navegar } = await montar(PantallaNuevaContrasena, falsa, '');
+    expect(navegar).toHaveBeenCalledWith(['/cuenta/recuperar'], { replaceUrl: true });
+  });
+});

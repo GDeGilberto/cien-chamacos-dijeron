@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { API_CUENTAS } from '../../core/api-cuentas';
 import { Sesion } from '../../core/api-juego';
 import { esModoDemo } from '../../core/proveedores';
 import { TEXTOS } from '../../core/textos';
@@ -22,15 +23,19 @@ export class Inicio implements OnInit {
   readonly codigo = input<string>();
   private readonly sesion = inject(Sesion);
   private readonly router = inject(Router);
+  private readonly cuentas = inject(API_CUENTAS);
 
   protected readonly t = TEXTOS.inicio;
   protected readonly demo = esModoDemo();
+  /** «Organizar un juego» va a entrar con cuenta si el servidor las tiene; si no, al PIN del árbitro como siempre. */
+  protected readonly rutaOrganizar = signal('/staff');
   protected readonly escrito = signal('');
   protected readonly enviando = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly casillas = computed(() => Array.from({ length: LARGO }, (_, i) => this.escrito()[i] ?? ''));
 
   ngOnInit(): void {
+    void this.cuentas.proveedores().then((p) => this.rutaOrganizar.set(p.correo ? '/entrar' : '/staff'));
     const delEnlace = this.codigo();
     if (!delEnlace) return;
     this.escribir(delEnlace);
