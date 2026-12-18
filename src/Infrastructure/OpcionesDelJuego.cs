@@ -24,6 +24,9 @@ public sealed class OpcionesDelJuego
     /// <summary>Respaldos <c>VACUUM INTO</c> que se conservan (docs/06-contratos.md).</summary>
     public int RespaldosAConservar { get; set; } = 10;
 
+    /// <summary>Cada cuántas horas el servidor respalda la base por su cuenta. 0 = solo a pedido.</summary>
+    public int RespaldoCadaHoras { get; set; } = 24;
+
     /// <summary>Copias de <c>preguntas.csv</c> que se conservan en <see cref="CarpetaRespaldos"/> antes de cada edición (D-40).</summary>
     public int RespaldosDePreguntasAConservar { get; set; } = 20;
 

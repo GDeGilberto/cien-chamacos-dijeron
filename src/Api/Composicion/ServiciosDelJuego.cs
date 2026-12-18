@@ -53,6 +53,7 @@ internal static class ServiciosDelJuego
         services.AddSingleton<ConexionesDeSala>();
         services.AddSingleton<TurnoDeCreacion>();
         services.AddSingleton<CaducidadDePartidas>();
+        services.AddSingleton<Metricas>();
         services.AddSingleton<IProtectorDeCodigos, ProtectorDeCodigos>();
         services.AddSingleton<ServicioDeSalas>();
         services.AddIdentityCore<Cuenta>(o =>
@@ -70,6 +71,7 @@ internal static class ServiciosDelJuego
             .AddEntityFrameworkStores<JuegoDbContext>();
         services.AddScoped<ServicioDeCuentas>();
         services.AddHostedService<ArranqueDelJuego>();
+        services.AddHostedService<RespaldoProgramado>();
         services.AddHostedService(sp => sp.GetRequiredService<CaducidadDePartidas>()); // después de recuperar
 
         services.AddSingleton<LimitesDelHub>();
