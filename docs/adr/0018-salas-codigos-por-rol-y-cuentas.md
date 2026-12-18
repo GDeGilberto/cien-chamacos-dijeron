@@ -34,7 +34,7 @@ Opciones 2 y 4.
 ### Cuentas
 
 - ASP.NET Core Identity sobre EF Core, con Google como proveedor externo.
-- Con correo: contraseña de 8 o más, confirmación por código de 6 dígitos (vence en 15 minutos, 5 intentos) y bloqueo temporal tras 5 fallos. Las respuestas no revelan si un correo existe.
+- Con correo: contraseña de 8 o más con una mayúscula y un número (la pantalla lo avisa al escribir; el servidor lo exige igual y lo revisa antes de tocar la cuenta), confirmación por código de 6 dígitos (vence en 15 minutos, 5 intentos) y bloqueo temporal tras 5 fallos. Las respuestas no revelan si un correo existe.
 - Google y correo con la misma dirección son una sola cuenta. Si la cuenta de correo nunca se confirmó, se descarta su contraseña al entrar con Google.
 - El envío de correos va detrás de una interfaz. Sin proveedor configurado, solo se ofrece Google.
 

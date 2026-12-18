@@ -4,14 +4,16 @@ import { API_CUENTAS, FlujoDeCuenta } from '../../core/api-cuentas';
 import { TEXTOS } from '../../core/textos';
 import { Avatar } from '../../shared/ui/avatar/avatar';
 import { BotonStaff } from '../../shared/ui/boton-staff';
+import { contrasenaValida } from '../../core/contrasena';
 import { Campo, SOLO_CODIGO } from '../../shared/ui/campo';
+import { ReglasContrasena } from '../../shared/ui/reglas-contrasena';
 
 const LARGO = 6;
 
 /** `/cuenta/nueva`: el código del correo y la contraseña nueva; después abre la sesión (Figma 17 · G3). */
 @Component({
   selector: 'app-nueva-contrasena',
-  imports: [RouterLink, Avatar, BotonStaff, Campo],
+  imports: [RouterLink, Avatar, BotonStaff, Campo, ReglasContrasena],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { 'data-theme': 'staff' },
   templateUrl: './nueva.html',
@@ -42,7 +44,7 @@ export class PantallaNuevaContrasena implements OnInit {
   protected async enviar() {
     if (this.enviando()) return;
     this.error.set(null);
-    if (this.codigo().length < LARGO || this.contrasena().length < 8) {
+    if (this.codigo().length < LARGO || !contrasenaValida(this.contrasena())) {
       this.error.set(this.t.nueva.incorrecto);
       return;
     }

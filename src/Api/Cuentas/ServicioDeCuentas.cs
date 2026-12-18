@@ -51,6 +51,11 @@ internal sealed partial class ServicioDeCuentas(
         else
         {
             // Nunca se confirmó: quien la pide ahora manda; se queda con la contraseña y el nombre nuevos.
+            if (!await ContrasenaValidaAsync(contrasena))
+            {
+                return false;
+            }
+
             cuenta.Nombre = nombre;
             if (!(await usuarios.RemovePasswordAsync(cuenta)).Succeeded || !(await usuarios.AddPasswordAsync(cuenta, contrasena)).Succeeded)
             {
@@ -117,7 +122,9 @@ internal sealed partial class ServicioDeCuentas(
     /// <summary>Cambia la contraseña con el código; cierra las sesiones abiertas. False si el código o la contraseña no sirven.</summary>
     public async Task<bool> RestablecerAsync(string? direccion, string? codigo, string? contrasena, CancellationToken ct)
     {
-        if (string.IsNullOrEmpty(contrasena) || await RevisarCodigoAsync(direccion, codigo, Recuperar, ct) is not { } cuenta)
+        // Primero la regla: una contraseña que no sirve no gasta el código ni borra la que ya había.
+        if (string.IsNullOrEmpty(contrasena) || !await ContrasenaValidaAsync(contrasena)
+            || await RevisarCodigoAsync(direccion, codigo, Recuperar, ct) is not { } cuenta)
         {
             return false;
         }
@@ -130,6 +137,22 @@ internal sealed partial class ServicioDeCuentas(
         await usuarios.ResetAccessFailedCountAsync(cuenta);
         await usuarios.SetLockoutEndDateAsync(cuenta, null);
         await usuarios.UpdateSecurityStampAsync(cuenta);
+        return true;
+    }
+
+    /// <summary>La regla de contraseñas (8 caracteres, una mayúscula y un número), revisada antes de tocar la cuenta: cambiarla
+    /// quita la anterior y, si la nueva no sirviera, la cuenta se quedaría sin contraseña.</summary>
+    private async Task<bool> ContrasenaValidaAsync(string contrasena)
+    {
+        var ejemplo = new Cuenta();
+        foreach (var validador in usuarios.PasswordValidators)
+        {
+            if (!(await validador.ValidateAsync(usuarios, ejemplo, contrasena)).Succeeded)
+            {
+                return false;
+            }
+        }
+
         return true;
     }
 

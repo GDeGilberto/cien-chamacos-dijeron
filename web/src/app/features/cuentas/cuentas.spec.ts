@@ -61,9 +61,9 @@ describe('Cuentas · entrar (A2 / G1)', () => {
     const { falsa, llamadas } = api();
     const { escribir, tocar, navegar } = await montar(PantallaEntrarCuenta, falsa);
     escribir(0, '  ana@correo.com ');
-    escribir(1, 'secreto123');
+    escribir(1, 'Secreto123');
     await tocar(T.entrar.entrar);
-    expect(llamadas).toContainEqual(['entrar', 'ana@correo.com', 'secreto123']);
+    expect(llamadas).toContainEqual(['entrar', 'ana@correo.com', 'Secreto123']);
     expect(navegar).toHaveBeenCalledWith(['/organizar'], { replaceUrl: true });
   });
 
@@ -120,9 +120,9 @@ describe('Cuentas · crear (F1)', () => {
     const { escribir, tocar, navegar, f } = await montar(PantallaCrearCuenta, falsa);
     escribir(0, ' Ana ');
     escribir(1, 'ana@correo.com');
-    escribir(2, 'secreto123');
+    escribir(2, 'Secreto123');
     await tocar(T.crear.boton);
-    expect(llamadas).toContainEqual(['registrar', 'Ana', 'ana@correo.com', 'secreto123']);
+    expect(llamadas).toContainEqual(['registrar', 'Ana', 'ana@correo.com', 'Secreto123']);
     expect(TestBed.inject(FlujoDeCuenta).correo).toBe('ana@correo.com');
     expect(navegar).toHaveBeenCalledWith(['/cuenta/confirmar']);
     expect(f.componentInstance).toBeTruthy();
@@ -133,10 +133,32 @@ describe('Cuentas · crear (F1)', () => {
     const { el, escribir, tocar } = await montar(PantallaCrearCuenta, falsa);
     escribir(0, 'Ana');
     escribir(1, 'ana@correo.com');
-    escribir(2, 'corta');
+    escribir(2, 'Corta1');
     await tocar(T.crear.boton);
     expect(llamadas).toEqual([]);
     expect(el.querySelector('[role=alert]')?.textContent).toContain(T.crear.invalido);
+  });
+
+  it('muestra qué le falta a la contraseña mientras se escribe y lo marca al cumplirlo', async () => {
+    const { falsa, llamadas } = api();
+    const { el, f, escribir, tocar } = await montar(PantallaCrearCuenta, falsa);
+    const renglones = () => [...el.querySelectorAll('app-reglas-contrasena li')].map((li) => li.classList.contains('cumple'));
+
+    expect(renglones()).toEqual([false, false, false]);
+    escribir(2, 'secreto');
+    f.detectChanges();
+    expect(renglones()).toEqual([false, false, false]);
+    escribir(2, 'Secreto1');
+    f.detectChanges();
+    expect(renglones()).toEqual([true, true, true]);
+
+    escribir(2, 'secreto123');
+    f.detectChanges();
+    expect(renglones()).toEqual([true, false, true]);
+    escribir(0, 'Ana');
+    escribir(1, 'ana@correo.com');
+    await tocar(T.crear.boton);
+    expect(llamadas).toEqual([]);
   });
 
   it('si el servidor dice que no sirven los datos, lo muestra', async () => {
@@ -144,7 +166,7 @@ describe('Cuentas · crear (F1)', () => {
     const { el, escribir, tocar, navegar } = await montar(PantallaCrearCuenta, falsa);
     escribir(0, 'Ana');
     escribir(1, 'ana@correo.com');
-    escribir(2, 'secreto123');
+    escribir(2, 'Secreto123');
     await tocar(T.crear.boton);
     expect(el.querySelector('[role=alert]')?.textContent).toContain(T.crear.invalido);
     expect(navegar).not.toHaveBeenCalled();
@@ -240,11 +262,11 @@ describe('Cuentas · recuperar (G2) y nueva contraseña (G3)', () => {
     const { falsa, llamadas } = api();
     const { escribir, tocar, navegar } = await montar(PantallaNuevaContrasena, falsa, 'ana@correo.com');
     escribir(0, '730529');
-    escribir(1, 'nuevaClave1');
+    escribir(1, 'NuevaClave1');
     await tocar(T.nueva.boton);
     expect(llamadas).toEqual([
-      ['restablecer', 'ana@correo.com', '730529', 'nuevaClave1'],
-      ['entrar', 'ana@correo.com', 'nuevaClave1'],
+      ['restablecer', 'ana@correo.com', '730529', 'NuevaClave1'],
+      ['entrar', 'ana@correo.com', 'NuevaClave1'],
     ]);
     expect(navegar).toHaveBeenCalledWith(['/organizar'], { replaceUrl: true });
   });
@@ -253,7 +275,7 @@ describe('Cuentas · recuperar (G2) y nueva contraseña (G3)', () => {
     const { falsa, llamadas } = api({ restablecer: 'incorrecto' });
     const { el, escribir, tocar } = await montar(PantallaNuevaContrasena, falsa, 'ana@correo.com');
     escribir(0, '000000');
-    escribir(1, 'nuevaClave1');
+    escribir(1, 'NuevaClave1');
     await tocar(T.nueva.boton);
     expect(llamadas.map(([n]) => n)).toEqual(['restablecer']);
     expect(el.querySelector('[role=alert]')?.textContent).toContain(T.nueva.incorrecto);
@@ -263,7 +285,7 @@ describe('Cuentas · recuperar (G2) y nueva contraseña (G3)', () => {
     const { falsa } = api({ entrar: 'error' });
     const { escribir, tocar, navegar } = await montar(PantallaNuevaContrasena, falsa, 'ana@correo.com');
     escribir(0, '730529');
-    escribir(1, 'nuevaClave1');
+    escribir(1, 'NuevaClave1');
     await tocar(T.nueva.boton);
     expect(navegar).toHaveBeenCalledWith(['/entrar'], { replaceUrl: true });
   });

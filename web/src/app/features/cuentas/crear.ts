@@ -4,12 +4,14 @@ import { API_CUENTAS, FlujoDeCuenta } from '../../core/api-cuentas';
 import { TEXTOS } from '../../core/textos';
 import { Avatar } from '../../shared/ui/avatar/avatar';
 import { BotonStaff } from '../../shared/ui/boton-staff';
+import { contrasenaValida } from '../../core/contrasena';
 import { Campo } from '../../shared/ui/campo';
+import { ReglasContrasena } from '../../shared/ui/reglas-contrasena';
 
 /** `/cuenta/crear`: crear una cuenta con correo (Figma 17 · F1). El código para confirmarla llega al correo. */
 @Component({
   selector: 'app-crear-cuenta',
-  imports: [RouterLink, Avatar, BotonStaff, Campo],
+  imports: [RouterLink, Avatar, BotonStaff, Campo, ReglasContrasena],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { 'data-theme': 'staff' },
   templateUrl: './crear.html',
@@ -32,7 +34,7 @@ export class PantallaCrearCuenta {
     if (this.enviando()) return;
     this.error.set(null);
     const correo = this.correo().trim();
-    if (!this.nombre().trim() || !correo.includes('@') || this.contrasena().length < 8) {
+    if (!this.nombre().trim() || !correo.includes('@') || !contrasenaValida(this.contrasena())) {
       this.error.set(this.t.crear.invalido);
       return;
     }
