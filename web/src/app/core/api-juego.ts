@@ -1,6 +1,10 @@
 import { inject, Injectable, InjectionToken } from '@angular/core';
+import { API_CUENTAS, ResultadoCuenta } from './api-cuentas';
 import { PartidaNueva, RolPantalla } from './contratos';
 import { CambioPregunta, ErrorApi, ListaPreguntas, ModoImportacion, PreguntaEditada, ResultadoImportacion, ResultadoOrden } from './preguntas';
+
+/** Marca de este aparato: entró a su propia sala con su cuenta (se guarda en sessionStorage, como las demás). */
+const CLAVE_DUENO = 'cc_sesion_dueno';
 
 export type ResultadoPin = 'ok' | 'incorrecto' | 'bloqueado' | 'error';
 /** Entrar con un código de sala: si sale bien, el rol que abre ese código. */
@@ -140,12 +144,15 @@ export class ApiHttp implements ApiJuego {
     return this.f(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(cuerpo) });
   }
 
+  /** Quien entró a su sala con su cuenta pide los códigos de su sala; con el PIN, los de la casa. */
   async invitaciones(): Promise<Invitaciones> {
-    return (await (await this.pedir('/api/invitaciones', { method: 'POST' })).json()) as Invitaciones;
+    const ruta = sessionStorage.getItem(CLAVE_DUENO) === '1' ? '/api/cuentas/sala' : '/api/invitaciones';
+    return (await (await this.pedir(ruta, { method: 'POST' })).json()) as Invitaciones;
   }
 
   async cambiarCodigo(rol: 'arbitro' | 'presentador'): Promise<Invitaciones> {
-    return (await (await this.enviarJson('/api/invitaciones/cambiar', { rol })).json()) as Invitaciones;
+    const ruta = sessionStorage.getItem(CLAVE_DUENO) === '1' ? '/api/cuentas/sala/cambiar' : '/api/invitaciones/cambiar';
+    return (await (await this.enviarJson(ruta, { rol })).json()) as Invitaciones;
   }
 
   async partidaActual(): Promise<string | null> {
@@ -236,11 +243,33 @@ async function motivoDe(r: Response): Promise<string> {
 @Injectable({ providedIn: 'root' })
 export class Sesion {
   private readonly api = inject(API_JUEGO);
+  private readonly cuentas = inject(API_CUENTAS);
   private readonly clave = (rol: string) => `cc_sesion_${rol}`;
 
   /** La sesión salió de un código: no puede invitar ni editar las preguntas (R-SAL-07). */
   deSala(): boolean {
     return sessionStorage.getItem('cc_sesion_sala') === '1';
+  }
+
+  /** Entró a su propia sala con su cuenta (ADR 0018): puede invitar, pero no edita las preguntas del servidor. */
+  dueno(): boolean {
+    return sessionStorage.getItem(CLAVE_DUENO) === '1';
+  }
+
+  /** Las preguntas son del servidor: solo con el PIN (no con un código de sala ni con una cuenta). */
+  puedeVerPreguntas(): boolean {
+    return !this.deSala() && !this.dueno();
+  }
+
+  /** Abre la sala de la cuenta y deja este aparato como árbitro de ella. */
+  async entrarComoDueno(): Promise<ResultadoCuenta> {
+    const r = await this.cuentas.entrarASala();
+    if (r === 'ok') {
+      this.olvidarTodo();
+      sessionStorage.setItem(CLAVE_DUENO, '1');
+      sessionStorage.setItem(this.clave('Staff'), '1');
+    }
+    return r;
   }
 
   tiene(rol: 'Staff' | 'Presentador'): boolean {
@@ -251,6 +280,7 @@ export class Sesion {
     const r = await this.api.entrar(rol, pin);
     if (r === 'ok') {
       sessionStorage.removeItem('cc_sesion_sala');
+      sessionStorage.removeItem(CLAVE_DUENO);
       sessionStorage.setItem(this.clave(rol), '1');
     }
     return r;
@@ -262,6 +292,7 @@ export class Sesion {
       // El servidor tiene una sola cookie: la sesión nueva reemplaza a la de cualquier otro rol.
       this.olvidar('Staff');
       this.olvidar('Presentador');
+      sessionStorage.removeItem(CLAVE_DUENO);
       sessionStorage.setItem(this.clave(r.rol), '1');
       sessionStorage.setItem('cc_sesion_sala', '1');
     }
@@ -297,6 +328,7 @@ export class Sesion {
     this.olvidar('Staff');
     this.olvidar('Presentador');
     sessionStorage.removeItem('cc_sesion_sala');
+    sessionStorage.removeItem(CLAVE_DUENO);
     sessionStorage.removeItem('cc_sesion_pantalla');
   }
 

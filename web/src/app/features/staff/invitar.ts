@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, output, signal } from '@angular/core';
 import { API_JUEGO, Invitaciones } from '../../core/api-juego';
 import { TEXTOS } from '../../core/textos';
 
@@ -13,6 +13,8 @@ export class Invitar implements OnInit {
   private readonly api = inject(API_JUEGO);
   protected readonly t = TEXTOS.invitar;
   readonly volver = output<void>();
+  /** Ya hay una pantalla grande conectada: en vez de los pasos para conectarla se dice que está lista (A4c). */
+  readonly pantallaViva = input(false);
   protected readonly codigos = signal<Invitaciones | null>(null);
   protected readonly fallo = signal(false);
   /** El rol cuyo código se está por cambiar (pide confirmar). */

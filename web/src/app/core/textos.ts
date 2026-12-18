@@ -60,8 +60,18 @@ export const TEXTOS = {
     whatsapp: 'MANDAR POR WHATSAPP',
     mensaje: (papel: 'PRESENTADOR' | 'ÁRBITRO', enlace: string) =>
       `Te toca ser ${papel} en Cien Chamacos Dijeron 🎄\n\nToca para entrar:\n${enlace}`,
-    proyector: 'Pantalla grande',
-    proyectorDetalle: 'Abre el juego en la tele o laptop, toca «Pantalla grande» y conéctala con su número.',
+    /** Nota de A4 / A4c (Figma 17): cómo conectar la pantalla grande mientras no haya una conectada. */
+    conectar: {
+      titulo: 'Conecta la pantalla',
+      sinConectar: 'SIN CONECTAR',
+      pasos: [
+        'En la tele o laptop, abre el juego y toca «Pantalla grande».',
+        'La tele muestra un número.',
+        'En tu teléfono toca «Más acciones» › «Conectar pantalla» y escríbelo.',
+      ],
+      conectada: 'Pantalla grande conectada',
+      enVivo: 'EN VIVO',
+    },
     cargando: 'Preparando los códigos…',
     error: 'No se pudieron pedir los códigos.',
     reintentar: 'Reintentar',
@@ -500,10 +510,10 @@ export const TEXTOS = {
       /** No está en el Figma. */
       incorrecto: 'Ese código no es correcto o ya venció, o la contraseña es muy corta.',
     },
-    /** Provisional, no está en el Figma: la pantalla A3 (crear el juego con la cuenta) aún no se construye. */
+    /** Pantalla de paso, no está en el Figma: abre la sala de la cuenta y la lleva a las pantallas del árbitro (A3). */
     lista: {
-      titulo: 'TU CUENTA ESTÁ LISTA',
-      apoyo: 'Pronto vas a poder crear tu juego desde aquí.',
+      titulo: 'ABRIENDO TU JUEGO…',
+      reintentar: 'Intentar otra vez',
     },
   },
   /** Chip del staff en la muerte súbita; solo si la partida cambia de pregunta (R-CAC-14). */

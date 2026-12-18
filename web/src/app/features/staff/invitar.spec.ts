@@ -69,4 +69,27 @@ describe('Invitar (R-SAL-08)', () => {
     });
     expect(f.nativeElement.textContent).toContain('Reintentar');
   });
+
+  describe('nota de «Conectar pantalla» (A4 / A4c)', () => {
+    it('sin pantalla conectada explica los pasos y no tiene nada que tocar', () => {
+      const f = montar(async () => ({ arbitro: 'B9HW2C', presentador: 'M3XT8R' }));
+      const nota = (f.nativeElement as HTMLElement).querySelector('.nota')!;
+
+      expect(nota.textContent).toContain('SIN CONECTAR');
+      expect(nota.querySelectorAll('li').length).toBe(3);
+      expect(nota.textContent).toContain('«Más acciones» › «Conectar pantalla»');
+      expect(nota.querySelectorAll('button, a, input').length).toBe(0);
+    });
+
+    it('con la pantalla conectada lo dice en vez de los pasos', () => {
+      const f = montar(async () => ({ arbitro: 'B9HW2C', presentador: 'M3XT8R' }));
+      f.componentRef.setInput('pantallaViva', true);
+      f.detectChanges();
+      const nota = (f.nativeElement as HTMLElement).querySelector('.nota')!;
+
+      expect(nota.textContent).toContain('Pantalla grande conectada');
+      expect(nota.textContent).toContain('EN VIVO');
+      expect(nota.querySelectorAll('li').length).toBe(0);
+    });
+  });
 });

@@ -2,10 +2,12 @@ import { Type } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { API_CUENTAS, ApiCuentas, FlujoDeCuenta, ResultadoCuenta } from '../../core/api-cuentas';
+import { Sesion } from '../../core/api-juego';
 import { TEXTOS } from '../../core/textos';
 import { PantallaConfirmarCuenta } from './confirmar';
 import { PantallaCrearCuenta } from './crear';
 import { PantallaEntrarCuenta } from './entrar';
+import { PantallaCuentaLista } from './lista';
 import { PantallaNuevaContrasena } from './nueva';
 import { PantallaRecuperarCuenta } from './recuperar';
 
@@ -232,5 +234,39 @@ describe('Cuentas · recuperar (G2) y nueva contraseña (G3)', () => {
     const { falsa } = api();
     const { navegar } = await montar(PantallaNuevaContrasena, falsa, '');
     expect(navegar).toHaveBeenCalledWith(['/cuenta/recuperar'], { replaceUrl: true });
+  });
+});
+
+describe('Cuentas · /organizar (abre la sala y sigue al árbitro)', () => {
+  async function abrir(resultado: ResultadoCuenta) {
+    const entrarComoDueno = vi.fn(async () => resultado);
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: Sesion, useValue: { entrarComoDueno } }] });
+    const navegarUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const f = TestBed.createComponent(PantallaCuentaLista);
+    f.detectChanges();
+    await f.whenStable();
+    f.detectChanges();
+    return { f, el: f.nativeElement as HTMLElement, navegarUrl, navegar, entrarComoDueno };
+  }
+
+  it('con la cuenta vigente abre la sala y lleva a las pantallas del árbitro', async () => {
+    const { navegarUrl } = await abrir('ok');
+    expect(navegarUrl).toHaveBeenCalledWith('/staff', { replaceUrl: true, onSameUrlNavigation: 'reload' });
+  });
+
+  it('si la sesión de la cuenta ya no vale, vuelve a entrar', async () => {
+    const { navegar, navegarUrl } = await abrir('incorrecto');
+    expect(navegar).toHaveBeenCalledWith(['/entrar'], { replaceUrl: true });
+    expect(navegarUrl).not.toHaveBeenCalled();
+  });
+
+  it('si no hay respuesta avisa y deja intentar otra vez', async () => {
+    const { el, tocarReintento } = await abrir('error').then((r) => ({
+      ...r,
+      tocarReintento: () => [...r.el.querySelectorAll('button')].find((b) => b.textContent?.includes(T.lista.reintentar)),
+    }));
+    expect(el.querySelector('[role=alert]')?.textContent).toContain(T.sinRespuesta);
+    expect(tocarReintento()).toBeTruthy();
   });
 });
