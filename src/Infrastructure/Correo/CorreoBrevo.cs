@@ -20,7 +20,7 @@ internal sealed class CorreoBrevo(IHttpClientFactory clientes, IOptions<Opciones
 
         var o = opciones.Value;
         using var cliente = clientes.CreateClient(NombreCliente);
-        using var peticion = new HttpRequestMessage(HttpMethod.Post, "https://api.brevo.com/v3/smtp/email")
+        using var peticion = new HttpRequestMessage(HttpMethod.Post, o.BrevoUrl)
         {
             Content = JsonContent.Create(new
             {
