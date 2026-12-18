@@ -13,7 +13,7 @@ internal static class EndpointsDePreguntas
 {
     public static void MapPreguntas(this IEndpointRouteBuilder app)
     {
-        var grupo = app.MapGroup("/api/preguntas").RequireAuthorization(EndpointsDePartidas.PoliticaStaff);
+        var grupo = app.MapGroup("/api/preguntas").RequireAuthorization(EndpointsDePartidas.PoliticaServidor);
 
         grupo.MapGet("", async (BancoDePreguntas banco, HttpResponse respuesta, CancellationToken ct) =>
         {

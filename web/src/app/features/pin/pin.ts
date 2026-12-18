@@ -1,5 +1,5 @@
 import { AfterViewInit, ChangeDetectionStrategy, Component, computed, ElementRef, inject, input, signal, viewChild } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Sesion } from '../../core/api-juego';
 import { AvisoPantalla } from '../../core/conexion-juego';
 import { TEXTOS } from '../../core/textos';
@@ -8,7 +8,7 @@ import { Aviso } from '../../shared/ui/aviso';
 /** P-STF-01 / P-PRE-01: PIN de 4 dígitos con teclado propio. */
 @Component({
   selector: 'app-pin',
-  imports: [Aviso],
+  imports: [Aviso, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[attr.data-theme]': 'tema()' },
   templateUrl: './pin.html',
@@ -21,6 +21,7 @@ export class PantallaPin implements AfterViewInit {
   private readonly router = inject(Router);
 
   protected readonly t = TEXTOS.pin;
+  protected readonly volver = TEXTOS.salir.volver;
   protected readonly sinConectar = TEXTOS.conexion.sinConectar;
   protected readonly digitos = signal('');
   protected readonly enviando = signal(false);

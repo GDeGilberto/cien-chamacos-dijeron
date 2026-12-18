@@ -193,6 +193,25 @@ Las ❓ del plan quedaron cerradas por D18 (preguntas 8 a 15) y R-CAC-01/02 camb
 | R-FIN-03 | "Qué sigue" y ranking del evento | No (F3) |
 | R-FIN-04 | Una partida sin ningún comando durante 12 horas (configurable) queda "Abandonada" | Sí |
 
+### Salas (R-SAL)
+
+Se construyen en `develop` después de la posada ([ADR 0018](adr/0018-salas-codigos-por-rol-y-cuentas.md)). En pantalla la sala se llama «juego».
+
+| ID | Regla | Navidad |
+|---|---|---|
+| R-SAL-01 | Cada cuenta tiene como máximo una sala abierta; pedir otra devuelve la abierta | No |
+| R-SAL-02 | Cada sala tiene un código de árbitro y uno de presentador, de 6 caracteres sin `0 O 1 I L`, distintos entre las salas abiertas | No |
+| R-SAL-03 | Un código solo sirve con la sala abierta; generar otro anula el anterior y sus sesiones | No |
+| R-SAL-04 | El código se puede escribir en minúsculas, con espacios o guiones | No |
+| R-SAL-05 | Escribir un código abre la sesión de esa sala con su rol; 10 fallos en 1 minuto desde la misma IP bloquean | No |
+| R-SAL-06 | Cada partida es de su sala: otra sala, el PIN de casa o alguien sin sesión no la ven ni la tocan | No |
+| R-SAL-07 | El banco de preguntas y la música solo los cambia el árbitro del servidor (PIN), no el de una sala | No |
+| R-SAL-08 | Quien entra con el PIN del árbitro puede repartir códigos: abren las partidas de casa, sin permiso para invitar ni para editar preguntas | No |
+| R-SAL-09 | Desde cualquier pantalla se puede volver a la portada. Árbitro y presentador confirman, cierran la sesión de ese aparato y la partida sigue; el PIN tiene «Volver»; en el proyector el botón solo aparece al haber movimiento y se oculta solo | No |
+| R-SAL-10 | La pantalla grande pide un número de 4 dígitos (y un token para el QR): vence en 5 minutos, sirve una vez y solo lo confirma un árbitro. La pantalla queda viendo el juego de ese árbitro, sin mandar nada; 10 números fallidos en 1 minuto bloquean | No |
+| R-SAL-11 | El árbitro ve el estado de la pantalla grande: «en vivo» si está conectada y, ya en juego, un icono rojo que lleva a conectarla si se perdió. Con ella conectada no se ofrece conectar; antes de la primera partida vale lo que ese celular conectó | No |
+| R-SAL-12 | La pantalla vinculada sigue a su árbitro: si se queda sin ninguno 10 s muestra «Esperando al árbitro…», conserva el juego y ofrece un número para conectar otro celular; si el árbitro que la conectó toca «Salir», se desvincula y pide otro número | No |
+
 ## 3. Partida de ejemplo
 
 Todos los escenarios parten de esto, salvo que digan otra cosa.

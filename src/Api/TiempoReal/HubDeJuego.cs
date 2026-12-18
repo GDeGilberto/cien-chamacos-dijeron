@@ -1,6 +1,10 @@
+using CienChamacos.Api.Salas;
+using CienChamacos.Api.Sesion;
 using CienChamacos.Application;
 using CienChamacos.Domain;
+using CienChamacos.Infrastructure;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Options;
 
 namespace CienChamacos.Api.TiempoReal;
 
@@ -15,6 +19,8 @@ internal sealed partial class HubDeJuego(
     PublicadorSignalR publicador,
     CatalogoDeComandos catalogo,
     VigilanteDeConexiones vigilante,
+    IOptions<OpcionesDelJuego> opciones,
+    ConexionesDeSala conexionesDeSala,
     ILogger<HubDeJuego> logger) : Hub
 {
     public const string Ruta = "/hub/juego";
@@ -34,6 +40,18 @@ internal sealed partial class HubDeJuego(
             throw new HubException($"NoPermitido: inicia sesión como {rol} con tu PIN");
         }
 
+        if (rol == Rol.Tablero && !opciones.Value.TableroSinVinculo && !TieneSesion())
+        {
+            throw new HubException("NoPermitido: vincula esta pantalla con un árbitro");
+        }
+
+        // Cada sala ve solo lo suyo; sin sala (PIN o sin sesión) solo las partidas sin sala (R-SAL-06).
+        var salaId = Context.User.SalaDeJuego();
+        if (await log.SalaDeAsync(partidaId, Context.ConnectionAborted) != salaId)
+        {
+            throw new HubException("NoPermitido: esa partida es de otro juego");
+        }
+
         if (!TieneSesion() && !await EsPartidaActualAsync(partidaId))
         {
             // M6: sin cookie solo se puede abrir la partida actual; así nadie obliga al servidor a
@@ -45,6 +63,13 @@ internal sealed partial class HubDeJuego(
             ?? throw new HubException($"NoEncontrada: no existe la partida {partidaId}");
 
         await SalirAsync();
+        if (Context.User.SalaId() is { } deSala && Context.User?.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value is { } rolDeSesion
+            && Enum.TryParse<Rol>(rolDeSesion, out var rolCookie))
+        {
+            // La pantalla vinculada vale lo que valga el árbitro: se corta junto con él.
+            conexionesDeSala.Registrar(Context, deSala, rolCookie == Rol.Tablero ? Rol.Staff : rolCookie);
+        }
+
         await Groups.AddToGroupAsync(Context.ConnectionId, PublicadorSignalR.Grupo(partidaId, rol), Context.ConnectionAborted);
         Context.Items[ClavePartida] = partidaId;
         Context.Items[ClaveRol] = rol;
@@ -136,6 +161,7 @@ internal sealed partial class HubDeJuego(
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
         vigilante.ConexionCerrada(Context.ConnectionId);
+        conexionesDeSala.Quitar(Context.ConnectionId);
         await QuitarTableroAsync();
         await base.OnDisconnectedAsync(exception);
     }
@@ -181,7 +207,8 @@ internal sealed partial class HubDeJuego(
     private object? Leer(string clave) => Context.Items.TryGetValue(clave, out var valor) ? valor : null;
 
     private bool TieneSesion() =>
-        Context.User?.IsInRole(nameof(Rol.Staff)) == true || Context.User?.IsInRole(nameof(Rol.Presentador)) == true;
+        Context.User?.IsInRole(nameof(Rol.Staff)) == true || Context.User?.IsInRole(nameof(Rol.Presentador)) == true
+        || Context.User?.IsInRole(nameof(Rol.Tablero)) == true;
 
     /// <summary>La última partida creada o cualquiera que siga activa.</summary>
     private async Task<bool> EsPartidaActualAsync(string partidaId)
@@ -191,7 +218,7 @@ internal sealed partial class HubDeJuego(
             return true;
         }
 
-        return (await log.PartidasActivasAsync(Context.ConnectionAborted)).Contains(partidaId);
+        return (await log.PartidasActivasDeAsync(null, Context.ConnectionAborted)).Contains(partidaId);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "No se pudo avisar al staff el estado del tablero de la partida {PartidaId}")]

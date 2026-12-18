@@ -80,7 +80,7 @@ test('E2E_NAV_15_reinicio_con_la_partida_sin_empezar_no_la_pausa', async ({ jueg
   const { staff, tablero } = juego;
   await juego.servidor.reiniciar();
   await expect.poll(() => staff.vigia.conexionesAbiertas, { timeout: 10_000 }).toBeGreaterThan(1);
-  await expect(staff.page.getByText('STAFF · EN LÍNEA')).toBeVisible({ timeout: 10_000 });
+  await expect(staff.page.getByText('ÁRBITRO · EN LÍNEA')).toBeVisible({ timeout: 10_000 });
   expect(staff.comun.fase).toBe('Preparando');
   await expect(staff.boton('EMPEZAR PARTIDA')).toBeEnabled();
   await expect(tablero.page.getByText('¡BIENVENIDOS!')).toBeVisible();

@@ -6,7 +6,7 @@ test.describe('E2E-NAV-01 preparación (R-PRE-03, R-PRG-01, R-PRG-02)', () => {
   test('E2E_NAV_01_el_staff_entra_con_su_pin_crea_la_partida_y_el_tablero_la_presenta', async ({ juego }) => {
     // El tablero abre sin PIN y, sin partida, da la bienvenida.
     const tablero = await juego.abrirTablero();
-    await expect(tablero.page.getByText('ESPERANDO AL STAFF')).toBeVisible();
+    await expect(tablero.page.getByText('ESPERANDO AL ÁRBITRO')).toBeVisible();
 
     // Un PIN incorrecto se rechaza y el teclado se limpia; el correcto entra.
     const staff = await juego.abrirStaff(false);
@@ -18,7 +18,7 @@ test.describe('E2E-NAV-01 preparación (R-PRE-03, R-PRG-01, R-PRG-02)', () => {
     await expect(staff.page.getByRole('heading', { name: 'NUEVA PARTIDA' })).toBeVisible();
 
     // El tablero sigue esperando hasta que haya partida.
-    await expect(tablero.page.getByText('ESPERANDO AL STAFF')).toBeVisible();
+    await expect(tablero.page.getByText('ESPERANDO AL ÁRBITRO')).toBeVisible();
 
     // Crear la partida: el tablero la presenta sin que nadie recargue.
     await staff.crearPartida();
@@ -46,7 +46,7 @@ test.describe('E2E-NAV-01 preparación (R-PRE-03, R-PRG-01, R-PRG-02)', () => {
 
   test('E2E_NAV_01_el_presentador_entra_con_su_pin_y_ve_la_partida', async ({ juego }) => {
     const pre = await juego.abrirPresentador();
-    await expect(pre.page.getByText('ESPERANDO AL STAFF…')).toBeVisible();
+    await expect(pre.page.getByText('ESPERANDO AL ÁRBITRO…')).toBeVisible();
     await juego.abrirStaff();
     await juego.staff.crearPartida();
     await expect.poll(() => pre.vigia.comun?.fase).toBe('Preparando');

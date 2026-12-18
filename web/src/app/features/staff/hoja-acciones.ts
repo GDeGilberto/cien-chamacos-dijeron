@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Equipo } from '../../core/contratos';
+import { Sesion } from '../../core/api-juego';
 import { TEXTOS } from '../../core/textos';
 import { BotonMantener } from '../../shared/ui/boton-mantener';
 import { BotonStaff } from '../../shared/ui/boton-staff';
@@ -12,7 +14,7 @@ type Vista = 'menu' | 'ajustar' | 'terminar';
 /** P-STF-20 Más acciones (hoja inferior), ajuste de marcador y P-STF-21 Terminar partida. */
 @Component({
   selector: 'app-hoja-acciones',
-  imports: [FormsModule, BotonStaff, BotonMantener, Dialogo],
+  imports: [FormsModule, BotonStaff, BotonMantener, Dialogo, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './hoja-acciones.html',
   styleUrl: './hoja-acciones.scss',
@@ -20,6 +22,9 @@ type Vista = 'menu' | 'ajustar' | 'terminar';
 export class HojaAcciones {
   protected readonly a = inject(AccionesStaff);
   protected readonly t = TEXTOS.staff;
+  protected readonly tco = TEXTOS.conectar;
+  protected readonly ti = TEXTOS.invitar;
+  protected readonly puedeInvitar = !inject(Sesion).deSala();
   protected readonly vista = signal<Vista>('menu');
   protected readonly equipoAjuste = signal<Equipo>('A');
   protected readonly puntosAjuste = signal<number | null>(null);
@@ -31,6 +36,11 @@ export class HojaAcciones {
   protected cerrar() {
     this.vista.set('menu');
     this.a.masAbierto.set(false);
+  }
+
+  protected invitar() {
+    this.cerrar();
+    this.a.invitando.set(true);
   }
 
   protected async enviarYcerrar(p: Promise<unknown> | null) {

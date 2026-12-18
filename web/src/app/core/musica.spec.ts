@@ -46,7 +46,7 @@ describe('MusicaHttp', () => {
     await expect(con(502, { error: 'La fuente respondió 503' }).descargar('x')).rejects.toMatchObject({ estado: 502, message: 'La fuente respondió 503' });
     await expect(con(409).descargar('x')).rejects.toThrow('Esa canción ya se está descargando');
     await expect(con(404).descargar('x')).rejects.toThrow('ya no está en el catálogo');
-    await expect(con(401).descargar('x')).rejects.toThrow('entrar como staff');
+    await expect(con(401).descargar('x')).rejects.toThrow('entrar como árbitro');
     const sinRed = new MusicaHttp((async () => {
       throw new TypeError('Failed to fetch');
     }) as unknown as typeof fetch);

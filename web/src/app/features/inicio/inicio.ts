@@ -1,45 +1,62 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { Sesion } from '../../core/api-juego';
 import { esModoDemo } from '../../core/proveedores';
 import { TEXTOS } from '../../core/textos';
+import { Avatar } from '../../shared/ui/avatar/avatar';
 import { Logo } from '../../shared/ui/logo';
 
-/** `/`: elegir qué pantalla es este dispositivo. */
+const LARGO = 6;
+
+/** `/` y `/c/<código>`: la portada (Figma, sección 17). Se entra con el código, sin elegir qué pantalla es. */
 @Component({
   selector: 'app-inicio',
-  imports: [RouterLink, Logo],
+  imports: [RouterLink, Logo, Avatar],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { 'data-theme': 'staff' },
-  template: `
-    <main>
-      <app-logo class="logo" />
-      <h1 class="c-titulo">{{ t.titulo }}</h1>
-      <nav>
-        <a routerLink="/tablero" queryParamsHandling="preserve"><span class="c-subtitulo">{{ t.tablero }}</span><span class="c-cuerpo">{{ t.tableroDetalle }}</span></a>
-        <a routerLink="/staff" queryParamsHandling="preserve"><span class="c-subtitulo">{{ t.staff }}</span><span class="c-cuerpo">{{ t.staffDetalle }}</span></a>
-        <a routerLink="/presentador" queryParamsHandling="preserve"><span class="c-subtitulo">{{ t.presentador }}</span><span class="c-cuerpo">{{ t.presentadorDetalle }}</span></a>
-      </nav>
-      @if (demo) {
-        <p class="c-nota demo">{{ t.demo }}</p>
-      }
-    </main>
-  `,
-  styles: `
-    :host { display: block; min-height: 100dvh; background: var(--bg-base); color: var(--text-primary); }
-    main { display: flex; flex-direction: column; align-items: center; gap: 24px; max-width: 480px; margin: 0 auto; padding: 32px 16px; }
-    .logo { transform: scale(0.75); margin: -30px 0; }
-    h1 { color: var(--text-accent); text-align: center; }
-    nav { display: flex; flex-direction: column; gap: 12px; width: 100%; }
-    a {
-      display: flex; flex-direction: column; gap: 4px; min-height: 72px; padding: 14px 18px; border: 2px solid var(--border-default);
-      border-radius: var(--radius-xl); background: var(--bg-surface); color: var(--text-primary); text-decoration: none;
-    }
-    a:hover { border-color: var(--color-gold-500); }
-    a .c-cuerpo { color: var(--text-secondary); }
-    .demo { color: var(--text-secondary); text-align: center; }
-  `,
+  templateUrl: './inicio.html',
+  styleUrl: './inicio.scss',
 })
-export class Inicio {
+export class Inicio implements OnInit {
+  /** Viene en la ruta del enlace de invitación. */
+  readonly codigo = input<string>();
+  private readonly sesion = inject(Sesion);
+  private readonly router = inject(Router);
+
   protected readonly t = TEXTOS.inicio;
   protected readonly demo = esModoDemo();
+  protected readonly escrito = signal('');
+  protected readonly enviando = signal(false);
+  protected readonly error = signal<string | null>(null);
+  protected readonly casillas = computed(() => Array.from({ length: LARGO }, (_, i) => this.escrito()[i] ?? ''));
+
+  ngOnInit(): void {
+    const delEnlace = this.codigo();
+    if (!delEnlace) return;
+    this.escribir(delEnlace);
+    void this.entrar();
+  }
+
+  protected escribir(texto: string) {
+    this.error.set(null);
+    this.escrito.set(texto.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, LARGO));
+  }
+
+  protected async entrar(evento?: Event) {
+    evento?.preventDefault();
+    if (this.enviando()) return;
+    if (this.escrito().length < LARGO) {
+      this.error.set(this.t.incompleto);
+      return;
+    }
+    this.enviando.set(true);
+    const r = await this.sesion.entrarConCodigo(this.escrito());
+    this.enviando.set(false);
+    if (typeof r === 'object') {
+      // replaceUrl: el código del enlace no se queda en el historial.
+      await this.router.navigate([r.rol === 'Staff' ? '/staff' : '/presentador'], { replaceUrl: true, queryParamsHandling: 'preserve' });
+      return;
+    }
+    this.error.set(r === 'bloqueado' ? this.t.bloqueado : r === 'incorrecto' ? this.t.incorrecto : this.t.sinRespuesta);
+  }
 }

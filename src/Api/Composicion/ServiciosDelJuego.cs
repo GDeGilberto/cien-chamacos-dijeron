@@ -3,6 +3,7 @@ using CienChamacos.Api.Musica;
 using CienChamacos.Api.Operacion;
 using CienChamacos.Api.Partidas;
 using CienChamacos.Api.Preguntas;
+using CienChamacos.Api.Salas;
 using CienChamacos.Api.Seguridad;
 using CienChamacos.Api.Sesion;
 using CienChamacos.Api.TiempoReal;
@@ -45,9 +46,14 @@ internal static class ServiciosDelJuego
         services.AddSingleton<IPublicadorDeVistas>(sp => sp.GetRequiredService<PublicadorSignalR>());
         services.AddSingleton<CatalogoDeComandos>();
         services.AddSingleton<LimitesDePin>();
+        services.AddSingleton<VinculosDeProyector>();
+        services.AddSingleton<SesionesCerradas>();
+        services.AddSingleton<ConexionesDeSala>();
         services.AddSingleton<TurnoDeCreacion>();
         services.AddSingleton<CaducidadDePartidas>();
         services.AddSingleton<Metricas>();
+        services.AddSingleton<IProtectorDeCodigos, ProtectorDeCodigos>();
+        services.AddSingleton<ServicioDeSalas>();
         services.AddHostedService<ArranqueDelJuego>();
         services.AddHostedService<RespaldoProgramado>();
         services.AddHostedService(sp => sp.GetRequiredService<CaducidadDePartidas>()); // después de recuperar
@@ -80,7 +86,9 @@ internal static class ServiciosDelJuego
                 o.Events.OnRedirectToAccessDenied = c => Estado(c.Response, StatusCodes.Status403Forbidden);
             });
         services.AddAuthorizationBuilder()
-            .AddPolicy(EndpointsDePartidas.PoliticaStaff, p => p.RequireRole(nameof(Rol.Staff)));
+            .AddPolicy(EndpointsDePartidas.PoliticaStaff, p => p.RequireRole(nameof(Rol.Staff)))
+            .AddPolicy(EndpointsDePartidas.PoliticaServidor, p => p.RequireRole(nameof(Rol.Staff))
+                .RequireAssertion(c => c.User.SalaId() is null));
 
         // Las llaves firman la cookie: en el volumen, para que la sesión del staff sobreviva a un reinicio.
         var llaves = juego[nameof(OpcionesDelJuego.CarpetaLlaves)];
@@ -134,6 +142,8 @@ internal static class ServiciosDelJuego
 
         app.MapOperacion();
         app.MapSesion();
+        app.MapInvitaciones();
+        app.MapVinculos();
         app.MapPartidas();
         app.MapPreguntas();
         app.MapMusica();

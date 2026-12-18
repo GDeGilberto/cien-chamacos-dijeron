@@ -35,7 +35,7 @@ internal static class EndpointsDeMusica
                 EstadoDeMusica.EnCurso => Results.Conflict(new { error = r.Motivo }),
                 _ => Results.Json(new { error = r.Motivo }, statusCode: StatusCodes.Status502BadGateway),
             };
-        }).RequireAuthorization(EndpointsDePartidas.PoliticaStaff);
+        }).RequireAuthorization(EndpointsDePartidas.PoliticaServidor);
 
         grupo.MapDelete("/{id}", async (string id, ServicioDeMusica musica, CancellationToken ct) =>
         {
@@ -47,7 +47,7 @@ internal static class EndpointsDeMusica
                 EstadoDeMusica.EnCurso => Results.Conflict(new { error = r.Motivo }),
                 _ => Results.BadRequest(new { error = r.Motivo }),
             };
-        }).RequireAuthorization(EndpointsDePartidas.PoliticaStaff);
+        }).RequireAuthorization(EndpointsDePartidas.PoliticaServidor);
 
         // Público: el tablero no tiene sesión. El id se busca en el catálogo; la ruta nunca sale de texto del cliente.
         grupo.MapGet("/{id}/archivo", (string id, ServicioDeMusica musica, HttpResponse respuesta) =>

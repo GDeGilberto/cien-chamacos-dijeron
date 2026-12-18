@@ -79,10 +79,20 @@ internal sealed class LimitadorDePin(TimeProvider tiempo, int fallosPermitidos =
 internal sealed class LimitesDePin(TimeProvider tiempo)
 {
     public const int FallosPorRol = 30;
+    public const int FallosPorCodigo = 10;
     public static readonly TimeSpan VentanaPorRol = TimeSpan.FromMinutes(10);
 
     public LimitadorDePin PorIp { get; } = new(tiempo);
 
     public LimitadorDePin PorRol { get; } = new(tiempo, FallosPorRol, VentanaPorRol);
+
+    /// <summary>Códigos de sala: 10 fallos/minuto por IP. Sin tope global, para que un atacante no deje fuera a las demás salas (ADR 0018).</summary>
+    public LimitadorDePin PorCodigo { get; } = new(tiempo, FallosPorCodigo);
+
+    /// <summary>Pantallas que piden vincularse: 10 por minuto por IP.</summary>
+    public LimitadorDePin PorVinculoPedido { get; } = new(tiempo, FallosPorCodigo);
+
+    /// <summary>Números de pantalla mal escritos: 10 por minuto por IP (R-SAL-10).</summary>
+    public LimitadorDePin PorVinculoFallido { get; } = new(tiempo, FallosPorCodigo);
 }
 

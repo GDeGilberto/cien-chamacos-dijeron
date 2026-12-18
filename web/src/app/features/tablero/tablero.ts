@@ -36,6 +36,8 @@ import { PresentacionTablero } from './pantallas/presentacion';
 import { ReglasTablero } from './pantallas/reglas';
 import { RoboTablero } from './pantallas/robo';
 import { RondaTablero } from './pantallas/ronda';
+import { SalirProyector } from './salir-proyector';
+import { VigiaDelArbitro } from './vigia-del-arbitro';
 
 export type PantallaDeTablero =
   | 'preparando'
@@ -130,6 +132,8 @@ export function pantallaPara(vista: VistaTablero | null, sinPartida: boolean): P
     FalloTablero,
     GanadorTablero,
     PausaTablero,
+    SalirProyector,
+    VigiaDelArbitro,
   ],
   providers: [PROVEEDORES_CONEXION, SeguidorDePartida],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -160,7 +164,7 @@ export function pantallaPara(vista: VistaTablero | null, sinPartida: boolean): P
 })
 export class PantallaTablero implements OnInit {
   protected readonly conexion = inject(ConexionJuego);
-  private readonly seguidor = inject(SeguidorDePartida);
+  protected readonly seguidor = inject(SeguidorDePartida);
   private readonly sonido = inject(ServicioSonido);
   private readonly musica = inject(MusicaTablero);
   private readonly emocion = inject(EmocionTablero);

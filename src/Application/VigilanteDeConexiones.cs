@@ -22,6 +22,15 @@ public sealed partial class VigilanteDeConexiones(
 
     public TimeSpan Gracia { get; init; } = GraciaPorDefecto;
 
+    /// <summary>¿Queda alguna conexión de staff en la partida? (R-SAL-12)</summary>
+    public bool HayStaff(string partidaId)
+    {
+        lock (_candado)
+        {
+            return _staffPorPartida.ContainsKey(partidaId);
+        }
+    }
+
     public void StaffConectado(string partidaId, string conexionId)
     {
         lock (_candado)

@@ -1,3 +1,4 @@
+using CienChamacos.Api.Sesion;
 using CienChamacos.Application;
 using CienChamacos.Domain;
 using CienChamacos.Infrastructure;
@@ -11,11 +12,20 @@ internal static class EndpointsDePartidas
 {
     public const string PoliticaStaff = "Staff";
 
+    /// <summary>Árbitro del servidor (PIN), no de una sala: el banco de preguntas y la música son de todos.</summary>
+    public const string PoliticaServidor = "StaffDelServidor";
+
     public static void MapPartidas(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/partida/actual", async (ILogDeEventos log, CancellationToken ct) =>
+        app.MapGet("/api/partida/actual", async (ILogDeEventos log, HttpContext http, IOptions<OpcionesDelJuego> opciones, CancellationToken ct) =>
         {
-            var activas = await log.PartidasActivasAsync(ct);
+            // Sin vínculo permitido, quien no tiene sesión no se entera de la partida de la casa.
+            if (!opciones.Value.TableroSinVinculo && http.User.Identity?.IsAuthenticated != true)
+            {
+                return Results.NotFound();
+            }
+
+            var activas = await log.PartidasActivasDeAsync(http.User.SalaDeJuego(), ct);
             return activas.Count == 0 ? Results.NotFound() : Results.Ok(new { partidaId = activas[0] });
         });
 
@@ -24,6 +34,7 @@ internal static class EndpointsDePartidas
 
     private static async Task<IResult> CrearAsync(
         SolicitudPartida solicitud,
+        HttpContext http,
         IServicioDePartidas servicio,
         ServicioDeMusica musica,
         TurnoDeCreacion turnos,
@@ -83,7 +94,7 @@ internal static class EndpointsDePartidas
             }
         }
 
-        var partidaId = await servicio.CrearAsync(config, solicitud.OrdenAleatorio ?? true, ct);
+        var partidaId = await servicio.CrearAsync(config, solicitud.OrdenAleatorio ?? true, ct, http.User.SalaDeJuego());
         return Results.Created($"/api/partidas/{partidaId}", new { partidaId });
     }
 

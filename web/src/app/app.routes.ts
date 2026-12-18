@@ -10,8 +10,22 @@ export const conSesion =
 
 const pin = () => import('./features/pin/pin').then((m) => m.PantallaPin);
 
+const inicio = () => import('./features/inicio/inicio').then((m) => m.Inicio);
+
 export const routes: Routes = [
-  { path: '', loadComponent: () => import('./features/inicio/inicio').then((m) => m.Inicio), title: 'Cien Chamacos Dijeron' },
+  { path: '', loadComponent: inicio, title: 'Cien Chamacos Dijeron' },
+  // Enlace de invitación (ADR 0018): la portada canjea el código y manda a la pantalla del rol.
+  { path: 'c/:codigo', loadComponent: inicio, title: 'Cien Chamacos Dijeron' },
+  {
+    path: 'pantalla',
+    loadComponent: () => import('./features/pantalla/pantalla').then((m) => m.PantallaVincular),
+    title: 'Pantalla grande · Cien Chamacos',
+  },
+  {
+    path: 'conectar',
+    loadComponent: () => import('./features/conectar/conectar').then((m) => m.PantallaConectar),
+    title: 'Conectar pantalla · Cien Chamacos',
+  },
   {
     path: 'tablero',
     loadComponent: () => import('./features/tablero/tablero').then((m) => m.PantallaTablero),
@@ -21,16 +35,16 @@ export const routes: Routes = [
     path: 'staff',
     canMatch: [conSesion('Staff')],
     loadComponent: () => import('./features/staff/staff').then((m) => m.PantallaStaff),
-    title: 'Staff · Cien Chamacos',
+    title: 'Árbitro · Cien Chamacos',
   },
-  { path: 'staff', loadComponent: pin, data: { rol: 'Staff' }, title: 'PIN · Staff' },
+  { path: 'staff', loadComponent: pin, data: { rol: 'Staff' }, title: 'PIN · Árbitro' },
   {
     path: 'staff/preguntas',
     canMatch: [conSesion('Staff')],
     loadComponent: () => import('./features/preguntas/preguntas').then((m) => m.PantallaPreguntas),
     title: 'Preguntas · Cien Chamacos',
   },
-  { path: 'staff/preguntas', loadComponent: pin, data: { rol: 'Staff' }, title: 'PIN · Staff' },
+  { path: 'staff/preguntas', loadComponent: pin, data: { rol: 'Staff' }, title: 'PIN · Árbitro' },
   {
     path: 'presentador',
     canMatch: [conSesion('Presentador')],

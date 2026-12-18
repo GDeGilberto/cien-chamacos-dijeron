@@ -1,4 +1,4 @@
-import { ApiJuego, ResultadoPin } from '../api-juego';
+import { ApiJuego, Invitaciones, EstadoDeVinculo, ResultadoCanje, ResultadoCodigo, ResultadoPin, ResultadoVinculo, VinculoNuevo } from '../api-juego';
 import { PartidaNueva } from '../contratos';
 import { CambioPregunta, ListaPreguntas, ModoImportacion, PreguntaEditada, ResultadoImportacion, ResultadoOrden } from '../preguntas';
 import { SimuladorJuego } from './simulador';
@@ -11,6 +11,40 @@ export class ApiSimulada implements ApiJuego {
 
   async entrar(_rol: 'Staff' | 'Presentador', pin: string): Promise<ResultadoPin> {
     return pin === PIN_DEMO ? 'ok' : 'incorrecto';
+  }
+
+  async entrarConCodigo(codigo: string): Promise<ResultadoCodigo> {
+    if (codigo === 'DEMA22') return { rol: 'Staff' };
+    return codigo === 'DEMP22' ? { rol: 'Presentador' } : 'incorrecto';
+  }
+
+  private consultas = 0;
+
+  async pedirVinculo(): Promise<VinculoNuevo> {
+    this.consultas = 0;
+    return { numero: '4821', secreto: 'demo', venceEnSegundos: 300 };
+  }
+
+  /** En la demo no hay otro aparato que confirme: se conecta sola a la tercera consulta. */
+  async canjearVinculo(): Promise<ResultadoCanje> {
+    return ++this.consultas >= 3 ? 'listo' : 'pendiente';
+  }
+
+  /** En la demo la pantalla nunca pierde a su árbitro. */
+  async estadoDeVinculo(): Promise<EstadoDeVinculo> {
+    return { vinculada: true, arbitro: true };
+  }
+
+  async confirmarVinculo(numero: string): Promise<ResultadoVinculo> {
+    return numero === '4821' ? 'ok' : 'noExiste';
+  }
+
+  async invitaciones(): Promise<Invitaciones> {
+    return { arbitro: 'DEMA22', presentador: 'DEMP22' };
+  }
+
+  async cambiarCodigo(rol: 'arbitro' | 'presentador'): Promise<Invitaciones> {
+    return rol === 'arbitro' ? { arbitro: 'DEMA23', presentador: 'DEMP22' } : { arbitro: 'DEMA22', presentador: 'DEMP23' };
   }
 
   async salir(): Promise<void> {

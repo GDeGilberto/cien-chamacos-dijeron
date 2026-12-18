@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Sesion } from '../../core/api-juego';
 import { ConexionJuego, DURACION_AVISO_MS } from '../../core/conexion-juego';
 import { PROVEEDORES_CONEXION } from '../../core/proveedores';
 import { SeguidorDePartida } from '../../core/seguidor-de-partida';
@@ -10,12 +11,15 @@ import { Aviso } from '../../shared/ui/aviso';
 import { BotonStaff } from '../../shared/ui/boton-staff';
 import { Dialogo } from '../../shared/ui/dialogo';
 import { PildoraRonda } from '../../shared/ui/pildora-ronda';
+import { Salir } from '../../shared/ui/salir';
 import { AccionesStaff } from './acciones-staff';
 import { CaraStaff } from './cara-staff';
 import { CrearPartida } from './crear-partida';
+import { EstadoPantalla } from './estado-pantalla';
 import { FinRondaStaff } from './fin-ronda-staff';
 import { FinalStaff } from './final-staff';
 import { HojaAcciones } from './hoja-acciones';
+import { Invitar } from './invitar';
 import { PieStaff } from './pie-staff';
 import { RondaStaff } from './ronda-staff';
 
@@ -37,6 +41,10 @@ export type PantallaStaffId = 'cargando' | 'crear' | 'lista' | 'cara' | 'ronda' 
     FinalStaff,
     HojaAcciones,
     PieStaff,
+    Invitar,
+    Salir,
+    RouterLink,
+    EstadoPantalla,
   ],
   providers: [PROVEEDORES_CONEXION, SeguidorDePartida, AccionesStaff],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -52,6 +60,12 @@ export class PantallaStaff implements OnInit {
   private readonly destruccion = inject(DestroyRef);
   protected readonly t = TEXTOS.staff;
   protected readonly tc = TEXTOS.conexion;
+  protected readonly ti = TEXTOS.invitar;
+  protected readonly tco = TEXTOS.conectar;
+  private readonly sesion = inject(Sesion);
+  /** Solo quien entró con el PIN reparte códigos. */
+  protected readonly puedeInvitar = !this.sesion.deSala();
+  protected readonly antesDeEmpezar = computed(() => this.pantalla() === 'crear' || this.pantalla() === 'lista');
 
   /** El staff pidió otra partida desde el final (P-STF-15 → P-STF-02). */
   protected readonly creandoOtra = signal(false);
@@ -81,6 +95,25 @@ export class PantallaStaff implements OnInit {
       case 'Abandonada':
         return 'final';
     }
+  });
+
+  /** R-SAL-11: antes de empezar solo se avisa si hay pantalla (si no, está el botón); en juego también si se perdió. */
+  protected readonly estadoPantalla = computed<'viva' | 'perdida' | null>(() => {
+    const tablero = this.a.tablero();
+    // Antes de la primera partida no hay vista: vale lo que este celular conectó.
+    if (this.pantalla() === 'crear') return tablero?.conectado || this.sesion.conectoPantalla() ? 'viva' : null;
+    if (!tablero) return null;
+    if (tablero.conectado) return 'viva';
+    return this.pantalla() === 'lista' ? null : 'perdida';
+  });
+
+  /** «· EN LÍNEA» queda solo para el lector de pantalla cuando no cabe junto a la ronda o al indicador. */
+  protected readonly sinSufijo = computed(() => {
+    const c = this.a.comun();
+    // Sin partida todavía no hay conexión abierta: «sin conectar» junto a «EN VIVO» confundiría.
+    if (this.pantalla() === 'crear' && this.estadoPantalla()) return true;
+    if (this.conexion.transporte() !== 'conectado') return false;
+    return !!c?.ronda || (!!c?.modoManual && !!this.estadoPantalla());
   });
 
   /** Aviso de tiempo pendiente: el reloj llega sin fecha límite y con `restanteMs: 0`. */
@@ -117,6 +150,9 @@ export class PantallaStaff implements OnInit {
     return c ? (c.a.enControl ? c.a.nombre : c.b.nombre) : '';
   }
 
+  /** Toast al regresar de `/conectar` con la pantalla ya vinculada (R-SAL-10). */
+  protected readonly avisoPantalla = signal(false);
+  private temporizadorPantalla: ReturnType<typeof setTimeout> | undefined;
   /** Aviso temporal al encender el modo manual durante la sesión (no al cargar con él ya activo). */
   protected readonly avisoManual = signal(false);
   private manualAnterior: boolean | null = null;
@@ -162,11 +198,18 @@ export class PantallaStaff implements OnInit {
     this.destruccion.onDestroy(() => {
       clearTimeout(this.temporizadorAviso);
       clearTimeout(this.temporizadorControl);
+      clearTimeout(this.temporizadorPantalla);
     });
   }
 
   ngOnInit(): void {
     this.seguidor.iniciar('Staff', this.ruta.snapshot.queryParamMap.get('partida'));
+    if (history.state?.pantallaConectada) {
+      // Se borra del historial para que recargar no repita el aviso.
+      history.replaceState({ ...history.state, pantallaConectada: false }, '');
+      this.avisoPantalla.set(true);
+      this.temporizadorPantalla = setTimeout(() => this.avisoPantalla.set(false), DURACION_AVISO_MS);
+    }
   }
 
   protected ocultarModal() {

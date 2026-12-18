@@ -78,11 +78,92 @@ namespace CienChamacos.Infrastructure.Persistencia.Migraciones
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("SalaId")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Fase");
 
+                    b.HasIndex("SalaId");
+
                     b.ToTable("Partidas", (string)null);
+                });
+
+            modelBuilder.Entity("CienChamacos.Infrastructure.Persistencia.SalaFila", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AnfitrionId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ArbitroCifrado")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ArbitroHuella")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ArbitroVersion")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("CerradaEpochMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("CreadaEpochMs")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PresentadorCifrado")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PresentadorHuella")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PresentadorVersion")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AnfitrionId")
+                        .IsUnique()
+                        .HasFilter("\"CerradaEpochMs\" IS NULL");
+
+                    b.HasIndex("ArbitroHuella")
+                        .IsUnique()
+                        .HasFilter("\"CerradaEpochMs\" IS NULL");
+
+                    b.HasIndex("PresentadorHuella")
+                        .IsUnique()
+                        .HasFilter("\"CerradaEpochMs\" IS NULL");
+
+                    b.ToTable("Salas", (string)null);
+                });
+
+            modelBuilder.Entity("CienChamacos.Infrastructure.Persistencia.SecretoFila", b =>
+                {
+                    b.Property<string>("Nombre")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Cifrado")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Nombre");
+
+                    b.ToTable("Secretos", (string)null);
                 });
 
             modelBuilder.Entity("CienChamacos.Infrastructure.Persistencia.EventoFila", b =>

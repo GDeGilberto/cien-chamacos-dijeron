@@ -5,7 +5,14 @@ namespace CienChamacos.Application;
 /// <summary>Log append-only de eventos por partida (ADR 0003, 0006). Se guarda ANTES de publicar.</summary>
 public interface ILogDeEventos
 {
-    Task CrearPartidaAsync(string partidaId, ConfigPartida config, IReadOnlyList<Pregunta> preguntas, CancellationToken ct);
+    /// <param name="salaId">La sala dueña de la partida (ADR 0018), o null en el modo de evento en casa.</param>
+    Task CrearPartidaAsync(string partidaId, ConfigPartida config, IReadOnlyList<Pregunta> preguntas, CancellationToken ct, string? salaId = null);
+
+    /// <summary>La sala de la partida; null si no tiene sala o no existe.</summary>
+    Task<string?> SalaDeAsync(string partidaId, CancellationToken ct);
+
+    /// <summary>Como <see cref="PartidasActivasAsync"/>, solo las de esa sala (null: las que no tienen sala).</summary>
+    Task<IReadOnlyList<string>> PartidasActivasDeAsync(string? salaId, CancellationToken ct);
 
     /// <summary>Agrega eventos en una transacción. <paramref name="versionEsperada"/> (eventos ya guardados) protege contra escrituras dobles.
     /// En la misma transacción guarda la <paramref name="fase"/> resultante, para saber qué partidas siguen activas.</summary>
@@ -21,7 +28,7 @@ public interface ILogDeEventos
     /// Los eventos sin commandId (la pausa recuperada de cada reinicio) no cuentan como actividad.</summary>
     Task<IReadOnlyList<string>> PartidasSinActividadAsync(DateTimeOffset limite, CancellationToken ct);
 
-    /// <summary>La partida creada más recientemente, en cualquier fase (la "partida actual" del tablero).</summary>
+    /// <summary>La partida sin sala creada más recientemente, en cualquier fase (la "partida actual" del tablero en casa).</summary>
     Task<string?> UltimaPartidaAsync(CancellationToken ct);
 
     /// <summary>Si este commandId ya se procesó en la partida (idempotencia, ADR 0010).</summary>
@@ -85,7 +92,7 @@ public interface IServicioDePartidas
 {
     /// <param name="ordenAleatorio">Si es true (D-43) la copia de preguntas de la partida se baraja al crearla; si es false queda
     /// en el orden del CSV (la lista de Preguntas). Decide el servidor de la API: sin el campo en la petición es true.</param>
-    Task<string> CrearAsync(ConfigPartida config, bool ordenAleatorio, CancellationToken ct);
+    Task<string> CrearAsync(ConfigPartida config, bool ordenAleatorio, CancellationToken ct, string? salaId = null);
 
     Task<ResultadoComando> EnviarAsync(string partidaId, Comando comando, CancellationToken ct);
 

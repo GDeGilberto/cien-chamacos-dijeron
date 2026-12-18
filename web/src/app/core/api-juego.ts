@@ -3,11 +3,47 @@ import { PartidaNueva, RolPantalla } from './contratos';
 import { CambioPregunta, ErrorApi, ListaPreguntas, ModoImportacion, PreguntaEditada, ResultadoImportacion, ResultadoOrden } from './preguntas';
 
 export type ResultadoPin = 'ok' | 'incorrecto' | 'bloqueado' | 'error';
+/** Entrar con un código de sala: si sale bien, el rol que abre ese código. */
+export type ResultadoCodigo = { rol: 'Staff' | 'Presentador' } | Exclude<ResultadoPin, 'ok'>;
+
+export interface VinculoNuevo {
+  numero: string;
+  secreto: string;
+  venceEnSegundos: number;
+}
+export interface EstadoDeVinculo {
+  vinculada: boolean;
+  arbitro: boolean;
+  /** El servidor deja abrir el tablero sin vincular (la posada). Si no viene, se asume que sí. */
+  tableroLibre?: boolean;
+}
+
+export type ResultadoCanje = 'pendiente' | 'listo' | 'vencido';
+export type ResultadoVinculo = 'ok' | 'noExiste' | 'sinPermiso' | 'bloqueado' | 'error';
+
+export interface Invitaciones {
+  arbitro: string;
+  presentador: string;
+}
 
 /** REST del servidor (docs/06-contratos.md, "Sesión"). */
 export interface ApiJuego {
   entrar(rol: Exclude<RolPantalla, 'Tablero'>, pin: string): Promise<ResultadoPin>;
+  /** `POST /api/sesion/codigo` (ADR 0018). */
+  entrarConCodigo(codigo: string): Promise<ResultadoCodigo>;
   salir(): Promise<void>;
+  /** `POST /api/vinculos`: la pantalla grande pide su número (R-SAL-10). */
+  pedirVinculo(): Promise<VinculoNuevo>;
+  /** `POST /api/vinculos/canjear`: con 'listo' el navegador ya tiene la cookie de tablero. */
+  canjearVinculo(secreto: string): Promise<ResultadoCanje>;
+  /** `POST /api/vinculos/confirmar` (árbitro). */
+  confirmarVinculo(numero: string): Promise<ResultadoVinculo>;
+  /** `GET /api/vinculos/estado` (R-SAL-12): la tele pregunta si sigue vinculada y si hay árbitro. */
+  estadoDeVinculo(partidaId: string | null): Promise<EstadoDeVinculo>;
+  /** `POST /api/invitaciones` (solo el árbitro con PIN): los códigos para invitar. */
+  invitaciones(): Promise<Invitaciones>;
+  /** `POST /api/invitaciones/cambiar` (R-SAL-03): otro código para ese rol; el anterior y sus conexiones dejan de valer. */
+  cambiarCodigo(rol: 'arbitro' | 'presentador'): Promise<Invitaciones>;
   /** `GET /api/partida/actual`: null si no hay (404). */
   partidaActual(): Promise<string | null>;
   /** `POST /api/partidas` (solo staff). */
@@ -50,8 +86,66 @@ export class ApiHttp implements ApiJuego {
     }
   }
 
+  async entrarConCodigo(codigo: string): Promise<ResultadoCodigo> {
+    try {
+      const r = await this.f('/api/sesion/codigo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ codigo }),
+      });
+      if (r.ok) return { rol: ((await r.json()) as { rol: 'Staff' | 'Presentador' }).rol };
+      if (r.status === 401) return 'incorrecto';
+      if (r.status === 429) return 'bloqueado';
+      return 'error';
+    } catch {
+      return 'error';
+    }
+  }
+
   async salir(): Promise<void> {
     await this.f('/api/sesion', { method: 'DELETE', credentials: 'same-origin' }).catch(() => undefined);
+  }
+
+  async pedirVinculo(): Promise<VinculoNuevo> {
+    return (await (await this.pedir('/api/vinculos', { method: 'POST' })).json()) as VinculoNuevo;
+  }
+
+  async canjearVinculo(secreto: string): Promise<ResultadoCanje> {
+    const r = await this.enviarJson('/api/vinculos/canjear', { secreto });
+    if (r.status === 202) return 'pendiente';
+    if (r.status === 410) return 'vencido';
+    if (r.ok) return 'listo';
+    throw new ErrorApi(r.status, '');
+  }
+
+  async estadoDeVinculo(partidaId: string | null): Promise<EstadoDeVinculo> {
+    const consulta = partidaId ? `?partida=${encodeURIComponent(partidaId)}` : '';
+    return (await (await this.pedir(`/api/vinculos/estado${consulta}`)).json()) as EstadoDeVinculo;
+  }
+
+  async confirmarVinculo(numero: string): Promise<ResultadoVinculo> {
+    try {
+      const r = await this.enviarJson('/api/vinculos/confirmar', { numero });
+      if (r.ok) return 'ok';
+      if (r.status === 404) return 'noExiste';
+      if (r.status === 401 || r.status === 403) return 'sinPermiso';
+      return r.status === 429 ? 'bloqueado' : 'error';
+    } catch {
+      return 'error';
+    }
+  }
+
+  private enviarJson(url: string, cuerpo: unknown): Promise<Response> {
+    return this.f(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(cuerpo) });
+  }
+
+  async invitaciones(): Promise<Invitaciones> {
+    return (await (await this.pedir('/api/invitaciones', { method: 'POST' })).json()) as Invitaciones;
+  }
+
+  async cambiarCodigo(rol: 'arbitro' | 'presentador'): Promise<Invitaciones> {
+    return (await (await this.enviarJson('/api/invitaciones/cambiar', { rol })).json()) as Invitaciones;
   }
 
   async partidaActual(): Promise<string | null> {
@@ -144,14 +238,66 @@ export class Sesion {
   private readonly api = inject(API_JUEGO);
   private readonly clave = (rol: string) => `cc_sesion_${rol}`;
 
+  /** La sesión salió de un código: no puede invitar ni editar las preguntas (R-SAL-07). */
+  deSala(): boolean {
+    return sessionStorage.getItem('cc_sesion_sala') === '1';
+  }
+
   tiene(rol: 'Staff' | 'Presentador'): boolean {
     return sessionStorage.getItem(this.clave(rol)) === '1';
   }
 
   async entrar(rol: 'Staff' | 'Presentador', pin: string): Promise<ResultadoPin> {
     const r = await this.api.entrar(rol, pin);
-    if (r === 'ok') sessionStorage.setItem(this.clave(rol), '1');
+    if (r === 'ok') {
+      sessionStorage.removeItem('cc_sesion_sala');
+      sessionStorage.setItem(this.clave(rol), '1');
+    }
     return r;
+  }
+
+  async entrarConCodigo(codigo: string): Promise<ResultadoCodigo> {
+    const r = await this.api.entrarConCodigo(codigo);
+    if (typeof r === 'object') {
+      // El servidor tiene una sola cookie: la sesión nueva reemplaza a la de cualquier otro rol.
+      this.olvidar('Staff');
+      this.olvidar('Presentador');
+      sessionStorage.setItem(this.clave(r.rol), '1');
+      sessionStorage.setItem('cc_sesion_sala', '1');
+    }
+    return r;
+  }
+
+  /** Cierra la sesión de este aparato; la partida sigue (R-SAL-09). */
+  async salir(): Promise<void> {
+    await this.api.salir();
+    this.olvidarTodo();
+  }
+
+  /** Este celular ya conectó una pantalla: sirve mientras no haya partida que diga si sigue ahí (R-SAL-11). */
+  conectoPantalla(): boolean {
+    return sessionStorage.getItem('cc_sesion_pantalla') === '1';
+  }
+
+  recordarPantalla() {
+    sessionStorage.setItem('cc_sesion_pantalla', '1');
+  }
+
+  /** Esta pestaña es una pantalla vinculada: si deja de estarlo, vuelve a pedir número (R-SAL-12). */
+  esPantalla(): boolean {
+    return sessionStorage.getItem('cc_tablero') === '1';
+  }
+
+  recordarQueEsPantalla() {
+    sessionStorage.setItem('cc_tablero', '1');
+  }
+
+  olvidarTodo() {
+    sessionStorage.removeItem('cc_tablero');
+    this.olvidar('Staff');
+    this.olvidar('Presentador');
+    sessionStorage.removeItem('cc_sesion_sala');
+    sessionStorage.removeItem('cc_sesion_pantalla');
   }
 
   olvidar(rol: 'Staff' | 'Presentador') {

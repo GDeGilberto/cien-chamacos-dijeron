@@ -13,7 +13,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px 8px;
+  gap: 4px 6px;
   min-height: 40px;
 }
 .estado .c-rotulo {
@@ -22,6 +22,14 @@
 }
 .gris {
   filter: grayscale(1);
+}
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .espacio {
   flex: 1;
@@ -144,4 +152,26 @@ main {
   border-radius: var(--radius-pill);
   color: var(--text-accent);
   font-size: 11px;
+}
+
+.atajos {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.atajos button,
+.atajos a {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 2px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: 400 17px/1 var(--fuente-titulo);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
 }

@@ -9,6 +9,10 @@ public sealed class JuegoDbContext(DbContextOptions<JuegoDbContext> options) : D
 
     public DbSet<EventoFila> Eventos => Set<EventoFila>();
 
+    public DbSet<SalaFila> Salas => Set<SalaFila>();
+
+    public DbSet<SecretoFila> Secretos => Set<SecretoFila>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<PartidaFila>(e =>
@@ -18,6 +22,8 @@ public sealed class JuegoDbContext(DbContextOptions<JuegoDbContext> options) : D
             e.Property(p => p.Id).HasMaxLength(32);
             e.Property(p => p.Fase).HasMaxLength(32);
             e.HasIndex(p => p.Fase);
+            e.Property(p => p.SalaId).HasMaxLength(32);
+            e.HasIndex(p => p.SalaId);
         });
 
         modelBuilder.Entity<EventoFila>(e =>
@@ -31,6 +37,26 @@ public sealed class JuegoDbContext(DbContextOptions<JuegoDbContext> options) : D
             e.HasIndex(x => new { x.PartidaId, x.CommandId });
             e.HasOne<PartidaFila>().WithMany().HasForeignKey(x => x.PartidaId).OnDelete(DeleteBehavior.Restrict);
         });
+
+        modelBuilder.Entity<SalaFila>(e =>
+        {
+            e.ToTable("Salas");
+            e.HasKey(s => s.Id);
+            e.Property(s => s.Id).HasMaxLength(32);
+            e.Property(s => s.AnfitrionId).HasMaxLength(450);
+            e.Property(s => s.Nombre).HasMaxLength(60);
+            // Solo cuentan las abiertas: una por cuenta y ningún código repetido (R-SAL-01, R-SAL-02).
+            const string abierta = "\"CerradaEpochMs\" IS NULL";
+            e.HasIndex(s => s.AnfitrionId).IsUnique().HasFilter(abierta);
+            e.HasIndex(s => s.ArbitroHuella).IsUnique().HasFilter(abierta);
+            e.HasIndex(s => s.PresentadorHuella).IsUnique().HasFilter(abierta);
+        });
+
+        modelBuilder.Entity<SecretoFila>(e =>
+        {
+            e.ToTable("Secretos");
+            e.HasKey(s => s.Nombre);
+        });
     }
 }
 
@@ -38,6 +64,9 @@ public sealed class JuegoDbContext(DbContextOptions<JuegoDbContext> options) : D
 public sealed class PartidaFila
 {
     public required string Id { get; set; }
+
+    /// <summary>Sala dueña (ADR 0018); null en las partidas del modo de evento en casa.</summary>
+    public string? SalaId { get; set; }
 
     public required string ConfigJson { get; set; }
 
@@ -66,4 +95,38 @@ public sealed class EventoFila
     public Guid? CommandId { get; set; }
 
     public long EnEpochMs { get; set; }
+}
+
+/// <summary>Una sala (ADR 0018). Los códigos se guardan como huella y cifrados, nunca en claro.</summary>
+public sealed class SalaFila
+{
+    public required string Id { get; set; }
+
+    public required string AnfitrionId { get; set; }
+
+    public required string Nombre { get; set; }
+
+    public required string ArbitroHuella { get; set; }
+
+    public required string ArbitroCifrado { get; set; }
+
+    public int ArbitroVersion { get; set; }
+
+    public required string PresentadorHuella { get; set; }
+
+    public required string PresentadorCifrado { get; set; }
+
+    public int PresentadorVersion { get; set; }
+
+    public long CreadaEpochMs { get; set; }
+
+    public long? CerradaEpochMs { get; set; }
+}
+
+/// <summary>Un secreto del servidor, cifrado con Data Protection.</summary>
+public sealed class SecretoFila
+{
+    public required string Nombre { get; set; }
+
+    public required string Cifrado { get; set; }
 }

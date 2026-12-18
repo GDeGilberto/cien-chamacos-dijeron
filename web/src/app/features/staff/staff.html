@@ -1,7 +1,8 @@
 @let c = a.comun();
 <header class="estado" [class.apagado]="conexion.reconectando()">
   <img src="/assets/punto-en-linea.svg" alt="" width="12" height="12" [class.gris]="conexion.transporte() !== 'conectado'" />
-  <span class="c-rotulo">{{ t.rol }} · {{ conexion.transporte() === 'conectado' ? tc.enLinea : tc.sinConectar }}</span>
+  <!-- Con la ronda a la vista no cabe todo: «· EN LÍNEA» queda solo para el lector de pantalla (el punto ya lo dice). -->
+  <span class="c-rotulo" [class.solo-lector]="!!c?.ronda && c.modoManual && conexion.transporte() === 'conectado'">{{ t.rol }}<span [class.solo-lector]="sinSufijo()"> · {{ conexion.transporte() === 'conectado' ? tc.enLinea : tc.sinConectar }}</span></span>
   @if (c?.modoManual) {
     <span class="etiqueta-manual c-rotulo">{{ t.manualEtiqueta }}</span>
   }
@@ -9,12 +10,18 @@
   @if (c?.ronda; as r) {
     <app-pildora-ronda [ronda]="r" variante="celular" />
   }
+  @if (estadoPantalla(); as estado) {
+    <app-estado-pantalla [estado]="estado" [compacto]="!!c?.ronda" />
+  }
+  <app-salir [compacto]="!!estadoPantalla()" />
 </header>
 
 @if (conexion.reconectando()) {
   <app-aviso class="flotante" [aviso]="{ tipo: 'Reconectando', titulo: tc.reconectando, detalle: tc.reconectandoDetalle }" />
 } @else if (conexion.aviso(); as aviso) {
   <app-aviso variante="toast" [aviso]="aviso" />
+} @else if (avisoPantalla()) {
+  <app-aviso variante="toast" [aviso]="{ tipo: 'Control', titulo: tco.listo, detalle: null }" />
 } @else if (avisoControl(); as texto) {
   <app-aviso variante="toast" [aviso]="{ tipo: 'Control', titulo: texto, detalle: null }" />
 }
@@ -28,7 +35,19 @@
 }
 
 <main [class.apagado]="conexion.reconectando()" [attr.inert]="conexion.reconectando() ? '' : null">
-  @switch (pantalla()) {
+  @if (a.invitando()) {
+    <app-invitar (volver)="a.invitando.set(false)" />
+  } @else if (antesDeEmpezar() && (estadoPantalla() !== 'viva' || puedeInvitar)) {
+    <div class="atajos">
+      @if (estadoPantalla() !== 'viva') {
+        <a routerLink="/conectar" queryParamsHandling="preserve">{{ tco.boton }}</a>
+      }
+      @if (puedeInvitar) {
+        <button type="button" (click)="a.invitando.set(true)">{{ ti.boton }}</button>
+      }
+    </div>
+  }
+  @switch (a.invitando() ? 'invitar' : pantalla()) {
     @case ('cargando') {
       <p class="cargando c-cuerpo-grande" role="status">{{ tc.sinConectar }}…</p>
     }

@@ -30,6 +30,7 @@ public static class ServiciosDeInfraestructura
         services.TryAddSingleton(SerializadorDeEventos.DelDominio());
         services.TryAddSingleton<IAzar>(AzarCriptografico.Instancia);
         services.AddSingleton<ILogDeEventos, LogDeEventosSqlite>();
+        services.AddSingleton<IRepositorioDeSalas, SalasSqlite>();
         services.AddSingleton<IFuenteDePreguntas, FuenteDePreguntasCsv>();
         services.AddSingleton<BancoDePreguntas>();
         services.AddSingleton<ServicioDeRespaldos>();

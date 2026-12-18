@@ -59,7 +59,7 @@ function mensajeDe(estado: number, motivo: string, accion: 'descargar' | 'borrar
   if (estado === 0) return SIN_RESPUESTA;
   if (estado === 404) return 'La canción ya no está en el catálogo';
   if (estado === 409) return 'Esa canción ya se está descargando';
-  if (estado === 401 || estado === 403) return 'Hace falta entrar como staff';
+  if (estado === 401 || estado === 403) return 'Hace falta entrar como árbitro';
   if (estado === 502) return 'La fuente original no respondió';
   return accion === 'listar' ? 'No se pudo leer el catálogo' : 'Error del servidor';
 }
