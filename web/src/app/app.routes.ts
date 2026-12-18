@@ -52,6 +52,37 @@ export const routes: Routes = [
     title: 'Presentador · Cien Chamacos',
   },
   { path: 'presentador', loadComponent: pin, data: { rol: 'Presentador' }, title: 'PIN · Presentador' },
+  // Cuentas con correo (ADR 0018; Figma 17). Solo existen si el servidor tiene Brevo: sin él, /entrar vuelve a la portada.
+  {
+    path: 'entrar',
+    loadComponent: () => import('./features/cuentas/entrar').then((m) => m.PantallaEntrarCuenta),
+    title: 'Entrar · Cien Chamacos Dijeron',
+  },
+  {
+    path: 'cuenta/crear',
+    loadComponent: () => import('./features/cuentas/crear').then((m) => m.PantallaCrearCuenta),
+    title: 'Crear cuenta · Cien Chamacos Dijeron',
+  },
+  {
+    path: 'cuenta/confirmar',
+    loadComponent: () => import('./features/cuentas/confirmar').then((m) => m.PantallaConfirmarCuenta),
+    title: 'Confirma tu correo · Cien Chamacos Dijeron',
+  },
+  {
+    path: 'cuenta/recuperar',
+    loadComponent: () => import('./features/cuentas/recuperar').then((m) => m.PantallaRecuperarCuenta),
+    title: 'Recupera tu cuenta · Cien Chamacos Dijeron',
+  },
+  {
+    path: 'cuenta/nueva',
+    loadComponent: () => import('./features/cuentas/nueva').then((m) => m.PantallaNuevaContrasena),
+    title: 'Nueva contraseña · Cien Chamacos Dijeron',
+  },
+  {
+    path: 'organizar',
+    loadComponent: () => import('./features/cuentas/lista').then((m) => m.PantallaCuentaLista),
+    title: 'Tu cuenta · Cien Chamacos Dijeron',
+  },
   {
     path: 'creditos',
     loadComponent: () => import('./features/creditos/creditos').then((m) => m.PantallaCreditos),

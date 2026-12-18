@@ -1,0 +1,36 @@
+<main>
+  <a class="c-cuerpo volver" routerLink="/cuenta/recuperar" queryParamsHandling="preserve">{{ volver }}</a>
+  <app-avatar [estado]="error() ? 'ay' : 'feliz'" [tamano]="110" />
+  <h1 class="c-titulo">{{ t.nueva.titulo }}</h1>
+
+  <form (submit)="$event.preventDefault()" novalidate>
+    <app-campo
+      [etiqueta]="t.nueva.codigo"
+      autocompletar="one-time-code"
+      modo="numeric"
+      [largoMaximo]="6"
+      [normalizar]="soloCodigo"
+      [malo]="!!error()"
+      [valor]="codigo()"
+      (valorChange)="escribir($event)"
+      (enter)="enviar()"
+    />
+    <app-campo
+      [etiqueta]="t.nueva.contrasena"
+      tipo="password"
+      autocompletar="new-password"
+      [malo]="!!error()"
+      descripcion="error-nueva"
+      [(valor)]="contrasena"
+      (enter)="enviar()"
+    />
+    @if (error(); as e) {
+      <p id="error-nueva" class="c-cuerpo error" role="alert">{{ e }}</p>
+    }
+  </form>
+
+  <div class="aire"></div>
+  <div class="pie">
+    <app-boton-staff tipo="siguiente" [esperando]="enviando()" (pulsar)="enviar()">{{ t.nueva.boton }}</app-boton-staff>
+  </div>
+</main>

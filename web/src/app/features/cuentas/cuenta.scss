@@ -1,0 +1,110 @@
+// Estilo común de las pantallas de cuentas (Figma 17 · A2, F1, F2, G1 a G3).
+:host {
+  display: block;
+  min-height: 100dvh;
+  background: var(--bg-base);
+  color: var(--text-primary);
+}
+main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  box-sizing: border-box;
+  // Alto completo: así el espacio sobrante (.aire) deja el botón y las notas abajo, como en el Figma.
+  min-height: 100dvh;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 16px 18px 24px;
+  outline: none;
+}
+.volver {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: -4px 0 -8px;
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+h1 {
+  margin: 0;
+  color: var(--text-accent);
+  text-align: center;
+}
+.apoyo,
+.nota {
+  margin: 0;
+  color: var(--text-secondary);
+  text-align: center;
+}
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+.error {
+  margin: 0;
+  color: var(--color-red-500);
+  text-align: center;
+}
+.aviso {
+  margin: 0;
+  color: var(--color-green-500);
+  text-align: center;
+}
+// «¿No tienes cuenta?  Crear cuenta» va en una sola línea: texto y negritas como elementos en fila.
+.enlace {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 8px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.enlace b {
+  color: var(--text-accent);
+}
+// Rellena el espacio para dejar el botón (y las notas) hacia abajo, como en el Figma.
+.aire {
+  flex: 1 1 auto;
+  min-height: 24px;
+}
+.pie {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin-top: auto;
+}
+// «Continuar con Google»: la G a color sobre una pastilla blanca, a la izquierda del botón.
+.con-google {
+  position: relative;
+  width: 100%;
+}
+.con-google .g {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #fff;
+  pointer-events: none;
+}
+.separador {
+  margin: 0;
+  color: var(--text-secondary);
+  text-align: center;
+}
