@@ -64,7 +64,7 @@ internal static class EndpointsDeSesionesActivas
 
     private static async Task<IResult> ListarAsync(
         string? buscar, HttpContext http, ServicioDeSalas salas, ConexionesDeSala conexiones, ServicioDeCuentas cuentas,
-        ILogDeEventos log, HttpResponse respuesta, CancellationToken ct)
+        ILogDeEventos log, IServicioDePartidas partidas, IProyector proyector, TimeProvider tiempo, HttpResponse respuesta, CancellationToken ct)
     {
         respuesta.Headers.CacheControl = "no-store";
         var yo = CuentaDe(http);
@@ -97,7 +97,7 @@ internal static class EndpointsDeSesionesActivas
                 arbitro = activas.Any(c => c.Pantalla == Rol.Staff),
                 presentador = activas.Any(c => c.Pantalla == Rol.Presentador),
                 pantalla = activas.Any(c => c.Pantalla == Rol.Tablero),
-                enPartida = (await log.PartidasActivasDeAsync(sala.Id, ct)).Count > 0,
+                partida = await ResumenAsync(PrimeraOrNull(await log.PartidasActivasDeAsync(sala.Id, ct)), partidas, proyector, tiempo, ct),
                 desde = activas[0].Desde,
             }));
         }
@@ -106,13 +106,32 @@ internal static class EndpointsDeSesionesActivas
         return Results.Ok(new { salas = resultado });
     }
 
+    /// <summary>Lo que cabe en una tarjeta: la fase, la ronda y el marcador. null si la sala no tiene partida en curso.</summary>
+    private static async Task<object?> ResumenAsync(string? partidaId, IServicioDePartidas partidas, IProyector proyector, TimeProvider tiempo, CancellationToken ct)
+    {
+        if (partidaId is null || await partidas.EstadoAsync(partidaId, ct) is not { } estado)
+        {
+            return null;
+        }
+
+        var c = proyector.Tablero(estado, tiempo.GetUtcNow()).Comun;
+        return new
+        {
+            id = partidaId,
+            fase = c.Fase.ToString(),
+            ronda = c.Ronda is { } r ? new { numero = r.Numero, total = r.Total } : null,
+            a = new { nombre = c.A.Nombre, puntos = c.A.Puntos },
+            b = new { nombre = c.B.Nombre, puntos = c.B.Puntos },
+        };
+    }
+
     private static string? PrimeraOrNull(IReadOnlyList<string> ids) => ids.Count > 0 ? ids[0] : null;
 
     private static bool Contiene(string? texto, string buscado) => texto?.Contains(buscado, StringComparison.CurrentCultureIgnoreCase) == true;
 
     private static async Task<IResult> DetalleAsync(
         string salaId, HttpContext http, ServicioDeSalas salas, ConexionesDeSala conexiones, ServicioDeCuentas cuentas,
-        ILogDeEventos log, HttpResponse respuesta, CancellationToken ct)
+        ILogDeEventos log, IServicioDePartidas partidas, IProyector proyector, TimeProvider tiempo, HttpResponse respuesta, CancellationToken ct)
     {
         respuesta.Headers.CacheControl = "no-store";
         if (await salas.AbiertaAsync(salaId, ct) is not { } sala)
@@ -138,6 +157,7 @@ internal static class EndpointsDeSesionesActivas
             conexiones = lista,
             espectadores = conexiones.EspectadoresDe(sala.Id),
             partidaActiva = PrimeraOrNull(await log.PartidasActivasDeAsync(sala.Id, ct)),
+            partida = await ResumenAsync(PrimeraOrNull(await log.PartidasActivasDeAsync(sala.Id, ct)), partidas, proyector, tiempo, ct),
         });
     }
 

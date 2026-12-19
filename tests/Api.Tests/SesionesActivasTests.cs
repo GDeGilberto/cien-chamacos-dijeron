@@ -227,6 +227,8 @@ public sealed class SesionesActivasTests : IAsyncLifetime, IDisposable
         Assert.True(salas[0].GetProperty("arbitro").GetBoolean());
         Assert.False(salas[0].GetProperty("presentador").GetBoolean());
         Assert.False(salas[0].GetProperty("tuya").GetBoolean());
+        Assert.Equal(_partida, salas[0].GetProperty("partida").GetProperty("id").GetString());
+        Assert.Equal("Los Tamaleros", salas[0].GetProperty("partida").GetProperty("a").GetProperty("nombre").GetString());
         Assert.DoesNotContain(_codigoArbitro, texto, StringComparison.Ordinal);
         Assert.DoesNotContain(_codigoPresentador, texto, StringComparison.Ordinal);
         Assert.Single(await ListarAsync("?buscar=ANA@"));
@@ -270,6 +272,7 @@ public sealed class SesionesActivasTests : IAsyncLifetime, IDisposable
 
         Assert.Equal(HttpStatusCode.OK, r.StatusCode);
         Assert.Equal(_partida, d.GetProperty("partidaActiva").GetString());
+        Assert.Equal("Preparando", d.GetProperty("partida").GetProperty("fase").GetString());
         var conexiones = d.GetProperty("conexiones").EnumerateArray().ToList();
         Assert.Equal(["arbitro", "presentador"], conexiones.Select(x => x.GetProperty("rol").GetString()));
         Assert.Equal("Admin", conexiones[0].GetProperty("cuenta").GetString());
