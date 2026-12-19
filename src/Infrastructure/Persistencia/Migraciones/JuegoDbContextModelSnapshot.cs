@@ -106,6 +106,9 @@ namespace CienChamacos.Infrastructure.Persistencia.Migraciones
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("TEXT");
 
+                    b.Property<long?>("TemporalVenceEpochMs")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("INTEGER");
 

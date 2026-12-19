@@ -25,6 +25,7 @@ internal static class EndpointsDeCuentas
         g.MapPost("/reenviar", ReenviarAsync);
         g.MapPost("/confirmar", ConfirmarAsync);
         g.MapPost("/entrar", EntrarAsync);
+        g.MapPost("/contrasena-temporal", CambiarTemporalAsync);
         g.MapPost("/olvide", OlvideAsync);
         g.MapPost("/restablecer", RestablecerAsync);
         g.MapGet("/yo", YoAsync).RequireAuthorization(PoliticaDeCuenta);
@@ -90,6 +91,28 @@ internal static class EndpointsDeCuentas
         if (await cuentas.EntrarAsync(s.Correo, s.Contrasena) is not { } cuenta)
         {
             return Results.Unauthorized();
+        }
+
+        if (cuenta.TemporalVenceEpochMs is not null)
+        {
+            // Acertó la temporal: no hay sesión hasta que elija una propia (R-ADM-02).
+            return Results.Json(new { debeCambiar = true }, statusCode: StatusCodes.Status409Conflict);
+        }
+
+        await IniciarSesionAsync(http, cuenta);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> CambiarTemporalAsync(SolicitudTemporal s, HttpContext http, ServicioDeCuentas cuentas, LimitesDePin limites)
+    {
+        if (Limitar(http, limites, s.Correo) is { } limitado)
+        {
+            return limitado;
+        }
+
+        if (await cuentas.CambiarTemporalAsync(s.Correo, s.Temporal, s.Nueva) is not { } cuenta)
+        {
+            return Results.BadRequest(new { error = "Revisa la contraseña temporal (vence a las 24 horas) y que la nueva cumpla las reglas." });
         }
 
         await IniciarSesionAsync(http, cuenta);
@@ -166,5 +189,7 @@ internal sealed record SolicitudCorreo(string? Correo);
 internal sealed record SolicitudConfirmar(string? Correo, string? Codigo);
 
 internal sealed record SolicitudEntrar(string? Correo, string? Contrasena);
+
+internal sealed record SolicitudTemporal(string? Correo, string? Temporal, string? Nueva);
 
 internal sealed record SolicitudRestablecer(string? Correo, string? Codigo, string? Contrasena);

@@ -16,6 +16,10 @@ public sealed class Cuenta : IdentityUser
     public string Nombre { get; set; } = "";
 
     public RolDeCuenta Rol { get; set; } = RolDeCuenta.Ninguno;
+
+    /// <summary>Si la contraseña actual es temporal (la del superadmin recién creado): cuándo vence, en ms desde 1970.
+    /// Mientras tenga valor, la cuenta no abre sesión: solo puede cambiarla (R-ADM-02).</summary>
+    public long? TemporalVenceEpochMs { get; set; }
 }
 
 /// <summary>Código de 6 dígitos para confirmar el correo o recuperar la contraseña. Se guarda solo su huella.</summary>
