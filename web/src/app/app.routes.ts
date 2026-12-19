@@ -54,6 +54,20 @@ export const routes: Routes = [
   },
   // Sin sesión de staff tampoco hay nada que ver aquí (R-ADM-03): a la portada, no al PIN.
   { path: 'staff/preguntas', redirectTo: '' },
+  // Usuarios y Mi cuenta (R-ADM-10 a R-ADM-13): el servidor vuelve a comprobar el rol en cada llamada.
+  {
+    path: 'admin/usuarios',
+    canMatch: [conAdmin],
+    loadComponent: () => import('./features/usuarios/usuarios').then((m) => m.PantallaUsuarios),
+    title: 'Usuarios · Cien Chamacos',
+  },
+  {
+    path: 'admin/cuenta',
+    canMatch: [conAdmin],
+    data: { miCuenta: true },
+    loadComponent: () => import('./features/usuarios/usuarios').then((m) => m.PantallaUsuarios),
+    title: 'Mi cuenta · Cien Chamacos',
+  },
   {
     path: 'presentador',
     canMatch: [conSesion('Presentador')],
