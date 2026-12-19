@@ -97,6 +97,8 @@ export class ConexionJuego implements OnDestroy {
   readonly sinPermiso = signal(false);
   /** R-SAL-13: este celular quiere entrar a un rol ocupado, o ya lo sacaron. */
   readonly entrada = signal<EstadoDeEntrada>({ fase: 'normal' });
+  /** R-SAL-15: esta pantalla grande fue reemplazada por otra de la misma sala. */
+  readonly pantallaReemplazada = signal(false);
   /** R-SAL-13: otro celular quiere el rol de este (aviso «¿Dejar entrar?»). */
   readonly solicitud = signal<SolicitudPendiente | null>(null);
   /** R-SAL-14: quien espera entrar es el dueño de la cuenta y puede tomar el control. */
@@ -351,6 +353,9 @@ export class ConexionJuego implements OnDestroy {
 
   private fueDesplazado(motivo: MotivoDeDesplazo) {
     this.solicitud.set(null);
+    // R-SAL-15: otra pantalla grande ocupó la sala. Esta se queda quieta (fase «desplazado» impide volver a entrar sola
+    // y pelearse el lugar) y la tele avisa; un toque la vuelve a poner.
+    this.pantallaReemplazada.set(motivo === 'Pantalla');
     this.entrada.set({ fase: motivo === 'Organizador' ? 'organizador' : 'desplazado' });
   }
 
@@ -414,6 +419,7 @@ export class ConexionJuego implements OnDestroy {
   /** «Pedir otra vez» / «Pedir de vuelta»: vuelve a intentar entrar (el servidor vuelve a preguntar al que está). */
   pedirOtraVez(): void {
     this.libresSeguidos = 0;
+    this.pantallaReemplazada.set(false);
     this.entrada.set({ fase: 'normal' });
     void this.unirse();
   }

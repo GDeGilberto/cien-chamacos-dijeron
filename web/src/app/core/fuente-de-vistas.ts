@@ -7,7 +7,8 @@ export type EstadoTransporte = 'desconectado' | 'conectando' | 'conectado' | 're
 export type ResultadoDeEntrada = 'Permitida' | 'Rechazada' | 'Vencida' | 'Cancelada' | 'Desplazada';
 
 /** R-SAL-14: por qué dejó de ser titular este celular. `Cedio`: dijo «dejar entrar». `Organizador`: lo tomó el dueño de la cuenta. */
-export type MotivoDeDesplazo = 'Cedio' | 'Organizador';
+/** `Pantalla`: otra pantalla grande se abrió en la misma sala y reemplazó a esta (R-SAL-15). */
+export type MotivoDeDesplazo = 'Cedio' | 'Organizador' | 'Pantalla';
 
 /** R-SAL-13: otro celular quiere entrar al rol de este; `vence` es la hora del servidor (ISO) en que entra solo. */
 export interface SolicitudDeEntrada {

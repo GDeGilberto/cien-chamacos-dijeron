@@ -72,7 +72,12 @@
   <app-control-sonido />
   <app-activar-sonido />
 
-  @if (conexion.reconectando()) {
+  @if (conexion.pantallaReemplazada()) {
+    <div class="banner-conexion banner-reemplazada" role="alertdialog" aria-labelledby="reemplazada-texto">
+      <p id="reemplazada-texto">{{ t.reemplazada }}</p>
+      <button type="button" (click)="conexion.pedirOtraVez()">{{ t.usarEsta }}</button>
+    </div>
+  } @else if (conexion.reconectando()) {
     @if (sinConexionLarga()) {
       <app-letrero-reconectando />
     } @else {

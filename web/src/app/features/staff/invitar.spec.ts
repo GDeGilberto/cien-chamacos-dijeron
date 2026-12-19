@@ -10,7 +10,7 @@ describe('Invitar (R-SAL-08)', () => {
     return f;
   }
 
-  it('muestra los dos códigos y manda por WhatsApp el enlace de cada uno', async () => {
+  it('muestra solo el código del presentador (sin «otro árbitro») y lo manda por WhatsApp', async () => {
     const f = montar(async () => ({ arbitro: 'B9HW2C', presentador: 'M3XT8R' }));
     await vi.waitFor(() => {
       f.detectChanges();
@@ -19,10 +19,11 @@ describe('Invitar (R-SAL-08)', () => {
 
     const enlaces = [...(f.nativeElement as HTMLElement).querySelectorAll('a')].map((a) => decodeURIComponent(a.href));
 
-    expect(f.nativeElement.textContent).toContain('B9HW2C');
+    expect(f.nativeElement.textContent).not.toContain('B9HW2C');
+    expect(f.nativeElement.textContent).not.toContain('Otro árbitro');
+    expect(enlaces).toHaveLength(1);
     expect(enlaces[0]).toContain('PRESENTADOR');
     expect(enlaces[0]).toContain('/c/M3XT8R');
-    expect(enlaces[1]).toContain('/c/B9HW2C');
   });
 
   it('cambiar un código pide confirmar y muestra el nuevo', async () => {

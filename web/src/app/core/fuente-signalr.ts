@@ -41,7 +41,7 @@ export class FuenteSignalR implements FuenteDeVistas {
     conexion.on('SolicitudDeEntrada', (s: SolicitudDeEntrada) => this.oyente?.solicitud?.(s));
     conexion.on('SolicitudCancelada', () => this.oyente?.solicitudCancelada?.());
     conexion.on('EntradaResuelta', (r: { resultado: ResultadoDeEntrada }) => this.oyente?.entradaResuelta?.(r.resultado));
-    conexion.on('Desplazado', (d?: { motivo?: MotivoDeDesplazo }) => this.oyente?.desplazado?.(d?.motivo === 'Organizador' ? 'Organizador' : 'Cedio'));
+    conexion.on('Desplazado', (d?: { motivo?: MotivoDeDesplazo }) => this.oyente?.desplazado?.(d?.motivo === 'Organizador' || d?.motivo === 'Pantalla' ? d.motivo : 'Cedio'));
     conexion.onreconnecting(() => this.oyente?.estado('reconectando'));
     conexion.onreconnected(() => this.oyente?.estado('conectado'));
     conexion.onclose(() => {
