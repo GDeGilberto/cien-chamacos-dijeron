@@ -88,7 +88,9 @@ test.describe('E2E-NAV-31 Usuarios', () => {
     await eliminar.getByLabel('TU CONTRASEÑA', { exact: true }).fill(CONTRASENA_PROPIA);
     await eliminar.getByRole('button', { name: 'ELIMINAR', exact: true }).click();
     await expect(eliminar).toHaveCount(0);
+    await page.getByRole('searchbox').fill('');
     await expect(page.locator('.fila')).toHaveCount(1);
+    await expect(page.locator('.fila', { hasText: 'Ana' })).toHaveCount(0);
     expect((await ctxAna.request.post('/api/cuentas/entrar', { data: { correo: 'ana.nueva@correo.com', contrasena: CLAVE } })).status()).toBe(401);
   });
 
