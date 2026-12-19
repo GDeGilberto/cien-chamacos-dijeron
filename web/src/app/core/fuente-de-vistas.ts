@@ -4,7 +4,10 @@ import { AvisoServidor, ResultadoComando, RolPantalla, SobreComando, SobreVista 
 export type EstadoTransporte = 'desconectado' | 'conectando' | 'conectado' | 'reconectando';
 
 /** R-SAL-13: cómo terminó la petición de entrar a un rol ocupado. */
-export type ResultadoDeEntrada = 'Permitida' | 'Rechazada' | 'Vencida' | 'Cancelada';
+export type ResultadoDeEntrada = 'Permitida' | 'Rechazada' | 'Vencida' | 'Cancelada' | 'Desplazada';
+
+/** R-SAL-14: por qué dejó de ser titular este celular. `Cedio`: dijo «dejar entrar». `Organizador`: lo tomó el dueño de la cuenta. */
+export type MotivoDeDesplazo = 'Cedio' | 'Organizador';
 
 /** R-SAL-13: otro celular quiere entrar al rol de este; `vence` es la hora del servidor (ISO) en que entra solo. */
 export interface SolicitudDeEntrada {
@@ -14,8 +17,15 @@ export interface SolicitudDeEntrada {
 
 /** R-SAL-13: lo que contesta `PedirEntrada`. */
 export interface RespuestaDePedirEntrada {
-  estado: 'Esperando' | 'Libre' | 'Ocupado';
+  estado: 'Esperando' | 'Libre' | 'Ocupado' | 'Desalojado';
   vence: string | null;
+  /** R-SAL-14: quien pregunta es el dueño de la cuenta y puede tomar el control. Ausente en servidores anteriores. */
+  puedeTomar?: boolean;
+}
+
+/** R-SAL-14: lo que contesta `TomarControl`. */
+export interface RespuestaDeTomarControl {
+  estado: 'Tomado' | 'NoEsDueno';
 }
 
 /** Lo que el transporte le avisa a quien lo usa. */
@@ -29,8 +39,8 @@ export interface OyenteDeVistas {
   solicitudCancelada?(): void;
   /** Cómo terminó mi petición de entrar. */
   entradaResuelta?(resultado: ResultadoDeEntrada): void;
-  /** Otro celular tomó mi lugar. */
-  desplazado?(): void;
+  /** Otro celular tomó mi lugar (o lo tomó el organizador, R-SAL-14). */
+  desplazado?(motivo: MotivoDeDesplazo): void;
 }
 
 /**
@@ -52,6 +62,8 @@ export interface FuenteDeVistas {
   responderEntrada(permitir: boolean): Promise<void>;
   /** R-SAL-13: el que esperaba se arrepintió. */
   cancelarEntrada(): Promise<void>;
+  /** R-SAL-14: el dueño de la cuenta toma el rol sin pedir permiso. Si contesta `Tomado`, sigue `unirse`. */
+  tomarControl(rol: 'Staff' | 'Presentador'): Promise<RespuestaDeTomarControl>;
   desconectar(): Promise<void>;
 }
 

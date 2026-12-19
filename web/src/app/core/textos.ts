@@ -117,6 +117,28 @@ export const TEXTOS = {
       pedir: 'PEDIR DE VUELTA',
       salir: 'SALIR',
     },
+    /** R-SAL-14 (Figma 21 · I5, I5d, I5e): el dueño de la cuenta toma el control sin pedir permiso. */
+    tomar: {
+      boton: 'TOMAR EL CONTROL',
+      titulo: '¿TOMAR EL CONTROL?',
+      cuerpo: (rol: string) => `Esto desconecta al ${rol} actual. No hace falta su permiso.`,
+      confirmar: 'TOMAR EL CONTROL',
+      cancelar: 'CANCELAR',
+      tomando: 'TOMANDO…',
+      error: 'No se pudo tomar el control. Revisa tu conexión e inténtalo de nuevo.',
+      reintentar: 'REINTENTAR',
+    },
+    /** R-SAL-14 (Figma 21 · I6): al que sacó el organizador. Solo puede salir. */
+    organizador: {
+      titulo: 'EL ORGANIZADOR TOMÓ EL CONTROL',
+      cuerpo: (rol: string) => `Ya no eres el ${rol} en este celular.`,
+      salir: 'SALIR',
+    },
+    /** R-SAL-14: al que esperaba entrar cuando el organizador tomó el control. */
+    tomado: {
+      titulo: 'EL ORGANIZADOR TOMÓ EL CONTROL',
+      cuerpo: 'Intenta de nuevo si hace falta.',
+    },
     rol: { Staff: 'árbitro', Presentador: 'presentador' },
   },
   conexion: {

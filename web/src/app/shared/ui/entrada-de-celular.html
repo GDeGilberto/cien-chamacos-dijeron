@@ -11,6 +11,27 @@
   </section>
 }
 
+@if (c.toma() !== 'ninguno') {
+  <div class="velo"></div>
+  <section class="dialogo" role="alertdialog" aria-modal="true" aria-labelledby="tomar-titulo" aria-describedby="tomar-cuerpo">
+    <svg class="icono" viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+      <path d="M12 9v4" />
+      <path d="M12 17h.01" />
+    </svg>
+    <h2 id="tomar-titulo" class="c-titulo">{{ t.tomar.titulo }}</h2>
+    <p id="tomar-cuerpo" class="c-cuerpo">{{ c.toma() === 'error' ? t.tomar.error : t.tomar.cuerpo(rol()) }}</p>
+    @if (c.toma() === 'tomando') {
+      <app-boton-staff tipo="accion" [deshabilitado]="true">{{ t.tomar.tomando }}</app-boton-staff>
+    } @else {
+      <app-boton-staff tipo="accion" (pulsar)="c.tomarControl()">
+        {{ c.toma() === 'error' ? t.tomar.reintentar : t.tomar.confirmar }}
+      </app-boton-staff>
+      <app-boton-staff tipo="secundario" (pulsar)="c.cancelarTomarControl()">{{ t.tomar.cancelar }}</app-boton-staff>
+    }
+  </section>
+}
+
 @switch (c.entrada().fase) {
   @case ('esperando') {
     <main class="pantalla" data-theme="staff" role="status">
@@ -19,6 +40,9 @@
       <p class="c-cuerpo">{{ t.espera.cuerpo }}</p>
       <p class="numero" aria-hidden="true">{{ segundosDeEspera() }}</p>
       <p class="c-nota">{{ t.espera.segundos }}</p>
+      @if (c.puedeTomar()) {
+        <app-boton-staff tipo="accion" (pulsar)="c.pedirTomarControl()">{{ t.tomar.boton }}</app-boton-staff>
+      }
       <app-boton-staff tipo="secundario" (pulsar)="cancelar()">{{ t.espera.cancelar }}</app-boton-staff>
     </main>
   }
@@ -27,6 +51,9 @@
       <app-avatar estado="ay" [tamano]="110" />
       <h1 class="c-titulo">{{ t.ocupado.titulo }}</h1>
       <p class="c-cuerpo">{{ t.ocupado.cuerpo }}</p>
+      @if (c.puedeTomar()) {
+        <app-boton-staff tipo="accion" (pulsar)="c.pedirTomarControl()">{{ t.tomar.boton }}</app-boton-staff>
+      }
       <app-boton-staff tipo="accion" (pulsar)="c.pedirOtraVez()">{{ t.rechazado.otraVez }}</app-boton-staff>
       <app-boton-staff tipo="secundario" (pulsar)="salir()">{{ t.rechazado.salir }}</app-boton-staff>
     </main>
@@ -50,6 +77,27 @@
       <h1 class="c-titulo">{{ t.cerrado.titulo }}</h1>
       <p class="c-cuerpo">{{ t.cerrado.cuerpo }}</p>
       <app-boton-staff tipo="accion" (pulsar)="salir()">{{ t.rechazado.salir }}</app-boton-staff>
+    </main>
+  }
+  @case ('organizador') {
+    <main class="pantalla" data-theme="staff" role="alert">
+      <app-avatar estado="ay" [tamano]="110" />
+      <svg class="icono" viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M10.268 21a2 2 0 0 0 3.464 0" />
+        <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" />
+      </svg>
+      <h1 class="c-titulo">{{ t.organizador.titulo }}</h1>
+      <p class="c-cuerpo">{{ t.organizador.cuerpo(rol()) }}</p>
+      <app-boton-staff tipo="accion" (pulsar)="salir()">{{ t.organizador.salir }}</app-boton-staff>
+    </main>
+  }
+  @case ('tomado') {
+    <main class="pantalla" data-theme="staff" role="alert">
+      <app-avatar estado="ay" [tamano]="110" />
+      <h1 class="c-titulo">{{ t.tomado.titulo }}</h1>
+      <p class="c-cuerpo">{{ t.tomado.cuerpo }}</p>
+      <app-boton-staff tipo="accion" (pulsar)="c.pedirOtraVez()">{{ t.rechazado.otraVez }}</app-boton-staff>
+      <app-boton-staff tipo="secundario" (pulsar)="salir()">{{ t.rechazado.salir }}</app-boton-staff>
     </main>
   }
   @case ('desplazado') {

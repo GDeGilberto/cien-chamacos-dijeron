@@ -319,6 +319,11 @@ export class FuenteSimulada implements FuenteDeVistas {
     return Promise.resolve();
   }
 
+  // Sin cuentas ni otro celular: nadie a quien quitarle el control.
+  async tomarControl(): Promise<{ estado: 'NoEsDueno' }> {
+    return { estado: 'NoEsDueno' };
+  }
+
   cancelarEntrada(): Promise<void> {
     return Promise.resolve();
   }
