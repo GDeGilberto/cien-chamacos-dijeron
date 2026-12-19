@@ -55,13 +55,13 @@ test.describe('E2E-NAV-31 Usuarios', () => {
     await expect(page.locator('.fila', { hasText: 'Ana' })).toContainText('ADMIN');
     expect((await ana.page.request.get('/api/admin/acceso')).status()).toBe(204);
 
-    // Quitarle el rol vale en su siguiente petición, aunque su cookie siga viva.
+    // Quitarle el rol vale en su siguiente petición y le cierra la sesión.
     await page.locator('.fila', { hasText: 'Ana' }).click();
     await modal.getByRole('radio', { name: 'CUENTA' }).click();
     await modal.getByLabel('TU CONTRASEÑA', { exact: true }).fill(CONTRASENA_PROPIA);
     await modal.getByRole('button', { name: 'GUARDAR' }).click();
     await expect(modal).toHaveCount(0);
-    expect((await ana.page.request.get('/api/admin/acceso')).status()).toBe(403);
+    expect((await ana.page.request.get('/api/admin/acceso')).status()).toBe(401); // sin rol, su sesión también se cerró (R-ADM-14)
 
     // J5 + J5d: cambiar el correo manda el código al correo NUEVO y vale al confirmarlo.
     await page.locator('.fila', { hasText: 'Ana' }).click();

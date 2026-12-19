@@ -106,7 +106,9 @@ internal static class EndpointsDeCuentas
 
     private static async Task<IResult> CambiarTemporalAsync(SolicitudTemporal s, HttpContext http, ServicioDeCuentas cuentas, LimitesDePin limites)
     {
-        if (Limitar(http, limites, s.Correo) is { } limitado)
+        // Solo por IP: este endpoint no manda correos, y gastar el cupo por dirección (3 cada 10 min, compartido con «olvidé mi contraseña»)
+        // dejaría a cualquiera bloquear al superadmin hasta que su temporal venza. Adivinar la temporal lo frena el bloqueo de Identity.
+        if (Limitar(http, limites) is { } limitado)
         {
             return limitado;
         }

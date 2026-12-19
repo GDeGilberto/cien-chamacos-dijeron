@@ -456,6 +456,12 @@ internal sealed partial class ServicioDeCuentas(
             return (ResultadoDelCorreo.EnUso, null);
         }
 
+        // Los códigos que ya habían salido (p. ej. uno de recuperar contraseña mandado al correo anterior) no valen para la cuenta con su correo nuevo.
+        await using (var db = await fabrica.CreateDbContextAsync(ct))
+        {
+            await db.CodigosDeCuenta.Where(c => c.CuentaId == cuenta.Id).ExecuteDeleteAsync(ct);
+        }
+
         return (ResultadoDelCorreo.Ok, mail);
     }
 

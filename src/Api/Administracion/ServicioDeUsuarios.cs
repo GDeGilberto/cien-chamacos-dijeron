@@ -16,7 +16,9 @@ internal sealed class ServicioDeUsuarios(
     UserManager<Cuenta> usuarios,
     IRepositorioDeSalas salas,
     ServicioDeSalas servicioDeSalas,
-    ConexionesDeSala conexiones)
+    ConexionesDeSala conexiones,
+    ILogDeEventos log,
+    IServicioDePartidas partidas)
 {
     public const int TamanoMaximo = 50;
     public const int TamanoPorDefecto = 20;
@@ -57,43 +59,66 @@ internal sealed class ServicioDeUsuarios(
             .ToHashSet(StringComparer.Ordinal);
     }
 
-    /// <summary>Dar o quitar el rol de admin. Solo Ninguno y Admin: el superadmin no se crea desde aquí. Devuelve si cambió algo.</summary>
-    public async Task<bool> PonerRolAsync(Cuenta cuenta, RolDeCuenta rol)
+    public enum ResultadoDelRol
+    {
+        /// <summary>Ya tenía ese rol: no se tocó nada.</summary>
+        SinCambio,
+        Cambiado,
+
+        /// <summary>No se pudo guardar (otro cambio a la vez, o Identity lo rechazó): el rol sigue como estaba.</summary>
+        Fallo,
+    }
+
+    /// <summary>Dar o quitar el rol de admin. Solo Ninguno y Admin: el superadmin no se crea desde aquí.</summary>
+    public async Task<ResultadoDelRol> PonerRolAsync(Cuenta cuenta, RolDeCuenta rol)
     {
         if (cuenta.Rol == rol)
         {
-            return false;
+            return ResultadoDelRol.SinCambio;
         }
 
+        var anterior = cuenta.Rol;
         cuenta.Rol = rol;
-        return (await usuarios.UpdateAsync(cuenta)).Succeeded;
+        if ((await usuarios.UpdateAsync(cuenta)).Succeeded)
+        {
+            return ResultadoDelRol.Cambiado;
+        }
+
+        cuenta.Rol = anterior;
+        return ResultadoDelRol.Fallo;
     }
 
-    /// <summary>Elimina la cuenta: cierra su sala abierta, corta sus conexiones y la borra (su cookie deja de valer porque la cuenta ya no
-    /// existe). Las partidas que jugó quedan en el historial. Devuelve si tenía una partida en curso.</summary>
+    /// <summary>Elimina la cuenta y, solo si se borró, limpia lo suyo: termina sus partidas en curso, cierra su sala abierta y corta sus
+    /// conexiones (su cookie ya no vale porque la cuenta no existe). Si el borrado falla no se toca nada. Las partidas que jugó quedan en el
+    /// historial. Devuelve si tenía una partida en curso, o null si no se pudo borrar.</summary>
     public async Task<bool?> EliminarAsync(Cuenta cuenta, CancellationToken ct)
     {
+        var id = cuenta.Id;
         bool teniaPartida;
         await using (var consulta = await fabrica.CreateDbContextAsync(ct))
         {
-            teniaPartida = (await ConPartidaEnCursoAsync(consulta, [cuenta.Id], ct)).Contains(cuenta.Id);
+            teniaPartida = (await ConPartidaEnCursoAsync(consulta, [id], ct)).Contains(id);
         }
 
-        if (await salas.AbiertaDeAsync(cuenta.Id, ct) is { } sala)
+        var sala = await salas.AbiertaDeAsync(id, ct);
+        if (!(await usuarios.DeleteAsync(cuenta)).Succeeded)
         {
-            await servicioDeSalas.CerrarAsync(sala.Id, ct);
-            foreach (var c in conexiones.DeSala(sala.Id))
-            {
-                conexiones.CortarConexion(c.ConexionId);
-            }
+            return null;
         }
 
-        conexiones.CortarDeCuenta(cuenta.Id);
+        if (sala is not null)
+        {
+            await PartidasDeSala.TerminarActivasAsync(sala.Id, log, partidas, ct);
+            await servicioDeSalas.CerrarAsync(sala.Id, ct);
+            conexiones.CortarSala(sala.Id);
+        }
+
+        conexiones.CortarDeCuenta(id);
         await using (var db = await fabrica.CreateDbContextAsync(ct))
         {
-            await db.CodigosDeCuenta.Where(c => c.CuentaId == cuenta.Id).ExecuteDeleteAsync(ct);
+            await db.CodigosDeCuenta.Where(c => c.CuentaId == id).ExecuteDeleteAsync(ct);
         }
 
-        return (await usuarios.DeleteAsync(cuenta)).Succeeded ? teniaPartida : null;
+        return teniaPartida;
     }
 }

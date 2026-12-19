@@ -160,7 +160,6 @@ public sealed class SalaFila
     public long? CerradaEpochMs { get; set; }
 }
 
-/// <summary>Un secreto del servidor, cifrado con Data Protection.</summary>
 /// <summary>Una acción de administración que quedó anotada (R-ADM-06). Solo se agregan filas: ningún código las edita ni las borra.</summary>
 public sealed class AuditoriaFila
 {
@@ -183,6 +182,7 @@ public sealed class AuditoriaFila
     public string? Detalle { get; set; }
 }
 
+/// <summary>Un secreto del servidor, cifrado con Data Protection.</summary>
 public sealed class SecretoFila
 {
     public required string Nombre { get; set; }

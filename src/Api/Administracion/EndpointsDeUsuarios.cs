@@ -86,14 +86,21 @@ internal static class EndpointsDeUsuarios
             return rechazo;
         }
 
-        if (await usuarios.PonerRolAsync(objetivo.Cuenta!, rol.Value))
+        switch (await usuarios.PonerRolAsync(objetivo.Cuenta!, rol.Value))
         {
-            if (rol == RolDeCuenta.Ninguno)
-            {
-                conexiones.CortarEspectadoresDeCuenta(objetivo.Cuenta!.Id); // R-ADM-25: sin rol ya no puede seguir mirando
-            }
+            case ServicioDeUsuarios.ResultadoDelRol.Fallo:
+                return Results.Conflict(new { error = "no-se-guardo" });
+            case ServicioDeUsuarios.ResultadoDelRol.Cambiado:
+                if (rol == RolDeCuenta.Ninguno)
+                {
+                    // R-ADM-14: sin rol no conserva nada de lo que tomó como admin: sus sesiones dejan de valer (la cookie de «tomar el
+                    // control» incluida) y se cortan todas sus conexiones, la de espectador y la de árbitro o presentador en salas ajenas.
+                    await cuentas.CerrarSesionesAsync(objetivo.Cuenta!);
+                    conexiones.CortarDeCuenta(objetivo.Cuenta!.Id);
+                }
 
-            await auditoria.RegistrarAsync(http.User, rol == RolDeCuenta.Admin ? "dar-rol" : "quitar-rol", objetivo.Cuenta!.Email, "admin", ct);
+                await auditoria.RegistrarAsync(http.User, rol == RolDeCuenta.Admin ? "dar-rol" : "quitar-rol", objetivo.Cuenta!.Email, "admin", ct);
+                break;
         }
 
         return Results.NoContent();
@@ -130,6 +137,11 @@ internal static class EndpointsDeUsuarios
             return objetivo.Rechazo;
         }
 
+        if (CorreoDeAdminReservado(objetivo) is { } reservado)
+        {
+            return reservado;
+        }
+
         if (await ConfirmarConContrasena.ExigirAsync(http, objetivo.Actor!, s.ContrasenaActual, cuentas, limites) is { } rechazo)
         {
             return rechazo;
@@ -150,12 +162,17 @@ internal static class EndpointsDeUsuarios
         };
     }
 
-    private static async Task<IResult> ConfirmarCorreoAsync(string id, SolicitudConfirmarCorreo s, HttpContext http, ServicioDeCuentas cuentas, ServicioDeAuditoria auditoria, LimitesDePin limites, CancellationToken ct)
+    private static async Task<IResult> ConfirmarCorreoAsync(string id, SolicitudConfirmarCorreo s, HttpContext http, ServicioDeCuentas cuentas, ServicioDeAuditoria auditoria, ConexionesDeSala conexiones, LimitesDePin limites, CancellationToken ct)
     {
         var objetivo = await ElegirAsync(http, id, cuentas);
         if (objetivo.Rechazo is not null)
         {
             return objetivo.Rechazo;
+        }
+
+        if (CorreoDeAdminReservado(objetivo) is { } reservado)
+        {
+            return reservado;
         }
 
         if (await ConfirmarConContrasena.ExigirAsync(http, objetivo.Actor!, s.ContrasenaActual, cuentas, limites) is { } rechazo)
@@ -177,9 +194,17 @@ internal static class EndpointsDeUsuarios
 
         // Cambió la llave con que entra: sus sesiones abiertas dejan de valer.
         await cuentas.CerrarSesionesAsync(objetivo.Cuenta);
+        conexiones.CortarDeCuenta(objetivo.Cuenta.Id);
         await auditoria.RegistrarAsync(http.User, "cambiar-correo", anterior, $"nuevo: {correo}", ct);
         return Results.Ok(new { correo });
     }
+
+    /// <summary>R-ADM-13: el correo de un admin lo cambia él mismo (en «Mi cuenta») o el superadmin; otro admin no, porque con el correo se
+    /// recupera la contraseña y sería quedarse con su cuenta. <c>403 { error: "solo-superadmin" }</c>.</summary>
+    private static IResult? CorreoDeAdminReservado(Objetivo o) =>
+        o.Cuenta!.Rol != RolDeCuenta.Ninguno && o.Actor!.Rol != RolDeCuenta.Superadmin
+            ? Results.Json(new { error = "solo-superadmin" }, statusCode: StatusCodes.Status403Forbidden)
+            : null;
 
     /// <summary>Quién actúa y sobre quién, con las reglas comunes: la cuenta existe (404), no es el superadmin (403) y no es quien actúa (409).</summary>
     private static async Task<Objetivo> ElegirAsync(HttpContext http, string id, ServicioDeCuentas cuentas)
