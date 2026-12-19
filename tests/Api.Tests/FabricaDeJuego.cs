@@ -146,6 +146,26 @@ public sealed class FabricaDeJuego : WebApplicationFactory<Program>
         return cookie.Split(';')[0];
     }
 
+    /// <summary>Crea una cuenta confirmada con ese rol de administración y devuelve la cookie de su sesión.</summary>
+    public async Task<string> IniciarSesionDeAdminAsync(RolDeCuenta rol = RolDeCuenta.Admin, string correo = "admin@correo.com")
+    {
+        await using (var alcance = Services.CreateAsyncScope())
+        {
+            var usuarios = alcance.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<Cuenta>>();
+            var cuenta = new Cuenta { UserName = correo, Email = correo, Nombre = "Admin", EmailConfirmed = true, Rol = rol };
+            var creada = await usuarios.CreateAsync(cuenta, "Clave12345");
+            if (!creada.Succeeded)
+            {
+                throw new InvalidOperationException(string.Join(", ", creada.Errors.Select(e => e.Description)));
+            }
+        }
+
+        using var cliente = ClienteSinCookies();
+        using var respuesta = await cliente.PostAsJsonAsync("/api/cuentas/entrar", new { correo, contrasena = "Clave12345" });
+        respuesta.EnsureSuccessStatusCode();
+        return respuesta.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("cc_sesion=", StringComparison.Ordinal)).Split(';')[0];
+    }
+
     /// <summary>Las pruebas que dependen del orden del CSV piden <c>ordenAleatorio: false</c>; sin el campo el servidor baraja (D-43).</summary>
     /// <remarks>Las que dependen de relojes lo piden aquí: sin el campo el servidor arranca en modo manual (D-44). Por eso
     /// el valor por defecto de este asistente es <c>modoManual: false</c>, como las partidas de antes.</remarks>

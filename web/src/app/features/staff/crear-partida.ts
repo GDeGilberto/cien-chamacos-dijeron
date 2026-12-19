@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { API_JUEGO, Sesion } from '../../core/api-juego';
+import { API_JUEGO } from '../../core/api-juego';
 import { AVATAR_POR_DEFECTO, AvatarId, COLOR_POR_DEFECTO, ColorId, hexDeColor } from '../../core/apariencia';
 import { PartidaNueva } from '../../core/contratos';
 import { MUSICA_POR_DEFECTO } from '../../core/musica';
@@ -33,8 +33,6 @@ export class CrearPartida {
   private readonly api = inject(API_JUEGO);
   protected readonly t = TEXTOS.staff;
   protected readonly tm = TEXTOS.musica;
-  /** Con un código de sala no se editan las preguntas de todos. */
-  protected readonly verPreguntas = inject(Sesion).puedeVerPreguntas();
   readonly creada = output<string>();
 
   protected readonly nombreA = signal('');

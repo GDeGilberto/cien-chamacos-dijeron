@@ -52,6 +52,18 @@ export class CorreoFalso {
     }
   }
 
+  /** La contraseña temporal que se mandó al superadmin (espera a que llegue). */
+  async temporalPara(correo: string, esperaMs = 15_000): Promise<string> {
+    const limite = Date.now() + esperaMs;
+    for (;;) {
+      const ultimo = [...this.recibidos].reverse().find((r) => r.para === correo.toLowerCase());
+      const temporal = ultimo && /Contraseña temporal: (\S+)/.exec(ultimo.texto)?.[1];
+      if (temporal) return temporal;
+      if (Date.now() > limite) throw new Error(`No llegó ninguna contraseña temporal a ${correo}`);
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
+
   cerrar(): Promise<void> {
     return new Promise((ok) => this.servidor.close(() => ok()));
   }

@@ -42,6 +42,7 @@ Editan `preguntas.csv` (D-40). Piden la cookie de sesión del **Staff**: sin ses
 
 | Método | Ruta | Cuerpo | Respuesta |
 |---|---|---|---|
+| — | `/api/preguntas/*` | — | **Todas las rutas de preguntas piden cuenta admin o superadmin (R-ADM-03).** El PIN de staff y los árbitros de sala reciben `403`, una cuenta sin rol `403` y sin sesión `401`; ninguna respuesta de error trae preguntas |
 | `GET` | `/api/preguntas` | — | `{ preguntas: [{ id, categoria, pregunta, respuestas: [{ numero, texto, puntos }] }], descartadas: [{ linea, mensaje }], total, minimoParaEmpezar: 8, advertencia }`. `descartadas` son las líneas inválidas del archivo (el juego las ignora) |
 | `POST` | `/api/preguntas` | `{ categoria, pregunta, respuestas: [{ texto, puntos }] }` | `201 { pregunta, total, advertencia }`. El id lo genera el servidor (siguiente número libre con el prefijo de los existentes). `409` si el banco ya tiene 500 |
 | `PUT` | `/api/preguntas/{id}` | igual que `POST` | `200 { pregunta, total, advertencia }`; `404` si no existe. El id no cambia |

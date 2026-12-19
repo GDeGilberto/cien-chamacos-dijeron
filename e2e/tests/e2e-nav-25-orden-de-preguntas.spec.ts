@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test, type Juego } from '../support/fixtures';
-import { PIN_STAFF } from '../support/rutas';
+import { abrirPreguntasComoAdmin, CON_SUPERADMIN } from '../support/admin';
 
 /**
  * Orden de las preguntas (D-42, D-43): /staff/preguntas las ordena (asa y flechas del teclado sobre el asa) o las revuelve y reescribe
@@ -20,17 +20,15 @@ const idsEnPantalla = (page: Page) => page.locator('.item').evaluateAll((els) =>
 
 async function abrirPreguntas(juego: Juego, viewport = { width: 390, height: 844 }): Promise<Page> {
   const ctx = await juego.contexto(viewport);
-  const r = await ctx.request.post('/api/sesion', { data: { rol: 'Staff', pin: PIN_STAFF } });
-  expect(r.status()).toBe(204);
-  const page = await ctx.newPage();
-  await page.addInitScript(() => sessionStorage.setItem('cc_sesion_Staff', '1'));
-  await page.goto('/staff/preguntas');
+  const page = await abrirPreguntasComoAdmin(juego, ctx);
   await expect(page.getByRole('heading', { name: 'PREGUNTAS', exact: true })).toBeVisible();
   await expect(page.locator('.item')).toHaveCount(12);
   return page;
 }
 
 test.describe('E2E-NAV-25 Orden de las preguntas (D-42, D-43)', () => {
+  test.use({ opcionesServidor: CON_SUPERADMIN });
+
   test('E2E_NAV_25_las_flechas_del_asa_reordenan_y_el_csv_exportado_lo_refleja', async ({ juego }) => {
     const page = await abrirPreguntas(juego);
     const original = idsDelCsv(juego);
@@ -149,7 +147,7 @@ test.describe('E2E-NAV-25 Orden de las preguntas (D-42, D-43)', () => {
     expect(juego.pregunta.id).toBe(orden[0]);
   });
 
-  test('E2E_NAV_25_solo_el_staff_puede_ordenar_o_revolver', async ({ juego }) => {
+  test('E2E_NAV_25_solo_un_admin_puede_ordenar_o_revolver', async ({ juego }) => {
     await juego.abrirStaff();
     await juego.abrirTablero();
     await juego.abrirPresentador();
@@ -158,11 +156,14 @@ test.describe('E2E-NAV-25 Orden de las preguntas (D-42, D-43)', () => {
       expect((await pantalla.request.post('/api/preguntas/revolver')).status()).toBe(estado);
     }
 
+    // El PIN de staff tampoco (403).
+    expect((await juego.staff.page.request.put('/api/preguntas/orden', { data: { ids: ['P01'] } })).status()).toBe(403);
+
     // Una lista que no son los mismos ids no toca el archivo (400 repetidos, 409 si falta alguno).
     const antes = idsDelCsv(juego);
-    const staff = juego.staff.page.request;
-    expect((await staff.put('/api/preguntas/orden', { data: { ids: ['P01', 'P01'] } })).status()).toBe(400);
-    expect((await staff.put('/api/preguntas/orden', { data: { ids: antes.slice(1) } })).status()).toBe(409);
+    const admin = (await abrirPreguntas(juego)).request;
+    expect((await admin.put('/api/preguntas/orden', { data: { ids: ['P01', 'P01'] } })).status()).toBe(400);
+    expect((await admin.put('/api/preguntas/orden', { data: { ids: antes.slice(1) } })).status()).toBe(409);
     expect(idsDelCsv(juego)).toEqual(antes);
   });
 });

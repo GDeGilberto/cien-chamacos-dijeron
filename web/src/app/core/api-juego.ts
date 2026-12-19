@@ -251,14 +251,9 @@ export class Sesion {
     return sessionStorage.getItem('cc_sesion_sala') === '1';
   }
 
-  /** Entró a su propia sala con su cuenta (ADR 0018): puede invitar, pero no edita las preguntas del servidor. */
+  /** Entró a su propia sala con su cuenta (ADR 0018): puede invitar. */
   dueno(): boolean {
     return sessionStorage.getItem(CLAVE_DUENO) === '1';
-  }
-
-  /** Las preguntas son del servidor: solo con el PIN (no con un código de sala ni con una cuenta). */
-  puedeVerPreguntas(): boolean {
-    return !this.deSala() && !this.dueno();
   }
 
   /** Abre la sala de la cuenta y deja este aparato como árbitro de ella. */

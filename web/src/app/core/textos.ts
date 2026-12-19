@@ -260,7 +260,6 @@ export const TEXTOS = {
     rondas: 'RONDAS',
     multiplicador: 'MULTIPLICADOR POR RONDA',
     crearPartida: 'CREAR PARTIDA',
-    preguntasEnlace: 'Preguntas',
     creando: 'CREANDO…',
     errorCrear: 'No se pudo crear la partida. Revisa los nombres e inténtalo otra vez.',
     ordenAleatorio: 'Preguntas en orden aleatorio',
