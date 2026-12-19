@@ -46,6 +46,8 @@ internal static class EndpointsDeAdministracion
         // La usa el cliente para saber si puede abrir las pantallas de administración.
         g.MapGet("/acceso", () => Results.NoContent());
 
+        g.MapUsuarios();
+
         // Solo el superadmin lee la auditoría (R-ADM-06). Lo más nuevo primero; `antes` es el id de la última fila vista.
         g.MapGet("/auditoria", async (long? antes, int? cuantas, ServicioDeAuditoria auditoria, CancellationToken ct) =>
         {

@@ -60,6 +60,10 @@ namespace CienChamacos.Infrastructure.Persistencia.Migraciones
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("CorreoNuevo")
+                        .HasMaxLength(254)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("CuentaId")
                         .IsRequired()
                         .HasMaxLength(450)

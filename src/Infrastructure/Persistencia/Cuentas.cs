@@ -22,14 +22,14 @@ public sealed class Cuenta : IdentityUser
     public long? TemporalVenceEpochMs { get; set; }
 }
 
-/// <summary>Código de 6 dígitos para confirmar el correo o recuperar la contraseña. Se guarda solo su huella.</summary>
+/// <summary>Código de 6 dígitos para confirmar el correo, recuperar la contraseña o cambiar el correo. Se guarda solo su huella.</summary>
 public sealed class CodigoDeCuentaFila
 {
     public long Id { get; set; }
 
     public string CuentaId { get; set; } = "";
 
-    /// <summary><c>confirmar</c> o <c>recuperar</c>.</summary>
+    /// <summary><c>confirmar</c>, <c>recuperar</c> o <c>correo</c> (cambio de correo, R-ADM-13).</summary>
     public string Proposito { get; set; } = "";
 
     public string Huella { get; set; } = "";
@@ -37,4 +37,7 @@ public sealed class CodigoDeCuentaFila
     public long VenceEpochMs { get; set; }
 
     public int Intentos { get; set; }
+
+    /// <summary>Solo en el propósito <c>correo</c>: la dirección nueva que el código confirma (ya normalizada). El cambio vale hasta confirmarlo.</summary>
+    public string? CorreoNuevo { get; set; }
 }
