@@ -1,0 +1,158 @@
+<header class="cinta" [class.termino]="cinta() === 'termino'" [class.desconectado]="cinta() === 'desconectado'">
+  <div class="cinta-fila">
+    <svg class="ojo" width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+      <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2" />
+    </svg>
+    <div class="cinta-texto" role="status" aria-live="polite">
+      @switch (cinta()) {
+        @case ('termino') {
+          <h1 class="c-titulo">{{ t.terminoTitulo }}</h1>
+          <p class="c-cuerpo">{{ t.terminoMarcador(ganador()) }}</p>
+        }
+        @case ('desconectado') {
+          <h1 class="c-titulo">{{ t.desconectoTitulo(quienSeFue()) }}</h1>
+          <p class="c-cuerpo">{{ puedeTomarSuLugar() ? t.desconectoLibre : t.desconectoEspera(segundosParaTomar()) }}</p>
+        }
+        @default {
+          <h1 class="c-titulo">{{ t.espectadorTitulo }}</h1>
+          <p class="c-cuerpo">{{ t.espectadorSubtitulo(nombreSala() || t.titulo) }}</p>
+        }
+      }
+    </div>
+    <svg class="candado" width="26" height="26" viewBox="0 0 24 24" fill="none" role="img" [attr.aria-label]="t.candado">
+      <rect x="4" y="11" width="16" height="10" rx="2" stroke="currentColor" stroke-width="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+    </svg>
+  </div>
+  <div class="pestanas" role="tablist" [attr.aria-label]="t.pestanasEtiqueta">
+    @for (p of [['tablero', t.pestanas.tablero], ['arbitro', t.pestanas.arbitro], ['presentador', t.pestanas.presentador]]; track p[0]) {
+      <button type="button" role="tab" class="pestana c-rotulo" [attr.aria-selected]="pestana() === p[0]" [class.activa]="pestana() === p[0]" (click)="elegir($any(p[0]))">
+        {{ p[1] }}
+      </button>
+    }
+  </div>
+</header>
+
+<main class="cuerpo">
+  @switch (estado()) {
+    @case ('conectando') {
+      <p class="c-cuerpo-grande vacio" role="status">{{ t.conectandoEspectador }}</p>
+    }
+    @case ('error') {
+      <div class="vacio" role="alert">
+        <p class="c-cuerpo-grande">{{ t.errorEspectador }}</p>
+        <button type="button" class="hoja-boton" (click)="espiar()">{{ t.reintentar }}</button>
+      </div>
+    }
+    @case ('cerrada') {
+      <p class="c-cuerpo-grande vacio" role="status">{{ t.salaCerrada }}</p>
+    }
+    @case ('sinAcceso') {
+      <p class="c-cuerpo-grande vacio" role="alert">{{ t.errorEspectador }}</p>
+    }
+    @default {
+      @if (transporte() === 'reconectando') {
+        <p class="reconectando c-nota" role="status">{{ t.reconectando }}</p>
+      }
+      @if (!comun()) {
+        <div class="vacio centro">
+          <h2 class="c-titulo">{{ t.sinPartidaTitulo }}</h2>
+          <p class="c-cuerpo-grande">{{ t.sinPartidaDetalle }}</p>
+        </div>
+      } @else {
+        @switch (pestana()) {
+          @case ('tablero') {
+            @if (tablero(); as v) {
+              <section class="tarjeta" aria-label="{{ t.pestanas.tablero }}">
+                <p class="ronda c-titulo">{{ encabezadoTablero(v.comun) }}</p>
+                <p class="pregunta c-cuerpo-grande">{{ v.pregunta?.texto ?? t.sinPregunta }}</p>
+                <ol class="casillas">
+                  @for (c of v.casillas; track c.numero) {
+                    <li class="casilla" [class.oculta]="!c.revelada">
+                      <span>{{ c.numero }}.{{ c.revelada ? ' ' + c.texto : '' }}</span>
+                      <b>{{ c.revelada ? c.puntos : '–' }}</b>
+                    </li>
+                  }
+                </ol>
+                <div class="equipos">
+                  <p class="equipo"><small>{{ v.comun.a.nombre }}</small><b>{{ v.comun.a.puntos }}</b></p>
+                  <p class="equipo"><small>{{ v.comun.b.nombre }}</small><b>{{ v.comun.b.puntos }}</b></p>
+                </div>
+              </section>
+            }
+          }
+          @case ('arbitro') {
+            @if (staff(); as v) {
+              <section class="tarjeta" aria-label="{{ t.pestanas.arbitro }}">
+                <dl class="datos c-cuerpo-grande">
+                  <div><dt>{{ t.arbitroVe.fase }}</dt><dd>{{ fase(v.comun) }}</dd></div>
+                  <div><dt>{{ t.arbitroVe.enControl }}</dt><dd>{{ enControl(v.comun) }}</dd></div>
+                  <div><dt>{{ t.arbitroVe.banco }}</dt><dd>{{ v.comun.banco }}</dd></div>
+                  <div><dt>{{ t.arbitroVe.ultima }}</dt><dd>{{ v.ultimaAccion ?? t.arbitroVe.ninguna }}</dd></div>
+                  <div><dt>{{ t.arbitroVe.tablero }}</dt><dd>{{ v.tablero.conectado ? t.arbitroVe.tableroConectado : t.arbitroVe.tableroSin }}</dd></div>
+                </dl>
+                @if (v.pregunta) {
+                  <p class="pregunta c-cuerpo-grande">{{ v.pregunta.texto }}</p>
+                }
+                <ol class="casillas">
+                  @for (c of v.casillas; track c.numero) {
+                    <li class="casilla" [class.oculta]="!c.revelada">
+                      <span>{{ c.numero }}. {{ c.texto }}</span>
+                      <b>{{ c.puntos ?? '–' }}</b>
+                    </li>
+                  }
+                </ol>
+              </section>
+            }
+          }
+          @case ('presentador') {
+            @if (presentador(); as v) {
+              <section class="tarjeta" aria-label="{{ t.pestanas.presentador }}">
+                <p class="rotulo c-rotulo">{{ t.presentadorVe.guion }}</p>
+                <p class="guion c-cuerpo-grande">{{ v.guion || t.presentadorVe.nada }}</p>
+                @if (v.siguiente) {
+                  <p class="rotulo c-rotulo">{{ t.presentadorVe.siguiente }}</p>
+                  <p class="c-cuerpo">{{ v.siguiente }}</p>
+                }
+              </section>
+            }
+          }
+        }
+        <p class="nota c-nota">{{ t.nota(nombreArbitro(), nombrePresentador()) }}</p>
+      }
+    }
+  }
+</main>
+
+<footer class="pie">
+  @if (puedeTomarSuLugar()) {
+    <button type="button" class="hoja-boton primario" (click)="pedirTomar()">{{ t.tomarSuLugar }}</button>
+  } @else if (puedeTomar()) {
+    <button type="button" class="hoja-boton primario" (click)="pedirTomar()">{{ t.tomarControl }}</button>
+  }
+  <button type="button" class="hoja-boton" [class.oro]="terminada()" (click)="volver()">{{ t.volverASesiones }}</button>
+</footer>
+
+@if (confirmando()) {
+  <div class="hoja-velo">
+    <div class="hoja" appDialogo (cerrar)="cancelarToma()" role="alertdialog" aria-modal="true" aria-labelledby="toma-titulo" aria-describedby="toma-detalle">
+      <svg class="hoja-icono" width="36" height="36" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+        <path d="M12 9v4M12 17h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      </svg>
+      <h2 id="toma-titulo" class="hoja-titulo">{{ t.tomarTitulo('ÁRBITRO', dueno()) }}</h2>
+      <div id="toma-detalle">
+        <p class="c-cuerpo-grande">{{ arbitroConectado() ? t.tomarDetalle(nombreArbitro()) : t.tomarLibre }}</p>
+        @if (jugandoEnLaPropia()) {
+          <p class="hoja-alerta c-rotulo">{{ t.jugandoEnTuSala }}</p>
+        }
+      </div>
+      @if (errorDeToma(); as e) {
+        <p class="hoja-error c-cuerpo" role="alert">{{ e }}</p>
+      }
+      <button type="button" class="hoja-boton oro" [disabled]="tomando()" (click)="tomar()">{{ tomando() ? t.tomando : t.tomarBoton }}</button>
+      <button type="button" class="hoja-boton" [disabled]="tomando()" (click)="cancelarToma()">{{ t.cancelar }}</button>
+    </div>
+  </div>
+}
