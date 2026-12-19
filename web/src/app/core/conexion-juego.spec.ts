@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { ConexionJuego } from './conexion-juego';
 import { ResultadoComando, SobreComando, SobreVista, VistaStaff } from './contratos';
-import { ErrorDelServidor, EstadoTransporte, FUENTE_DE_VISTAS, FuenteDeVistas, OyenteDeVistas, RespuestaDePedirEntrada } from './fuente-de-vistas';
+import { ErrorDelServidor, EstadoTransporte, FUENTE_DE_VISTAS, FuenteDeVistas, OyenteDeVistas, RespuestaDePedirEntrada, RespuestaDeTomarControl } from './fuente-de-vistas';
 import { esperaEntreIntentos } from './conexion-juego';
 import { RelojServidor } from './reloj-servidor';
 
@@ -61,6 +61,12 @@ class FuenteFalsa implements FuenteDeVistas {
   }
   async cancelarEntrada() {
     this.canceladas++;
+  }
+  tomas: ('Staff' | 'Presentador')[] = [];
+  tomaDevuelve: () => Promise<RespuestaDeTomarControl> = () => Promise.resolve({ estado: 'Tomado' });
+  tomarControl(rol: 'Staff' | 'Presentador') {
+    this.tomas.push(rol);
+    return this.tomaDevuelve();
   }
   async desconectar() {
     return;
@@ -358,9 +364,129 @@ describe('ConexionJuego · un solo titular por rol (R-SAL-13)', () => {
     expect(fuente.pedidos).toHaveLength(2);
   });
 
+  describe('R-SAL-14 · tomar el control', () => {
+    const ocupadoComoDueno = async () => {
+      fuente.pedirDevuelve = { estado: 'Esperando', vence: new Date(Date.now() + 15000).toISOString(), puedeTomar: true };
+      conexion.pedirOtraVez();
+      await pasar();
+    };
+
+    it('el servidor dice que es el dueño: puede tomar; si no lo dice, no', async () => {
+      await ocupadoComoDueno();
+      expect(conexion.puedeTomar()).toBe(true);
+
+      fuente.pedirDevuelve = { estado: 'Esperando', vence: new Date(Date.now() + 15000).toISOString() };
+      conexion.pedirOtraVez();
+      await pasar();
+      expect(conexion.puedeTomar()).toBe(false);
+    });
+
+    it('la ventana solo abre si puede tomar, y cancelar no manda nada', async () => {
+      conexion.pedirTomarControl();
+      expect(conexion.toma()).toBe('ninguno');
+
+      conexion.puedeTomar.set(true);
+      conexion.pedirTomarControl();
+      expect(conexion.toma()).toBe('confirmando');
+      conexion.cancelarTomarControl();
+      expect(conexion.toma()).toBe('ninguno');
+      expect(fuente.tomas).toHaveLength(0);
+    });
+
+    it('tomar: un toque manda una sola toma (el doble toque no repite) y luego se une', async () => {
+      await ocupadoComoDueno();
+      fuente.unirseFalla = null;
+      let terminar!: (r: RespuestaDeTomarControl) => void;
+      fuente.tomaDevuelve = () => new Promise((r) => (terminar = r));
+      conexion.pedirTomarControl();
+
+      const primera = conexion.tomarControl();
+      void conexion.tomarControl();
+      expect(conexion.toma()).toBe('tomando');
+      expect(fuente.tomas).toEqual(['Staff']);
+
+      terminar({ estado: 'Tomado' });
+      await primera;
+      expect(conexion.toma()).toBe('ninguno');
+      expect(conexion.entrada().fase).toBe('normal');
+      expect(conexion.puedeTomar()).toBe(false);
+      expect(conexion.vista()).not.toBeNull();
+    });
+
+    it('si falla la red queda en error y reintentar vuelve a mandar la toma', async () => {
+      await ocupadoComoDueno();
+      fuente.tomaDevuelve = () => Promise.reject(new Error('Sin conexión'));
+      await conexion.tomarControl();
+      expect(conexion.toma()).toBe('error');
+      expect(conexion.entrada().fase).toBe('esperando');
+
+      fuente.unirseFalla = null;
+      fuente.tomaDevuelve = () => Promise.resolve({ estado: 'Tomado' });
+      await conexion.tomarControl();
+      expect(fuente.tomas).toHaveLength(2);
+      expect(conexion.entrada().fase).toBe('normal');
+    });
+
+    it('«NoEsDueno» o «NoPermitido» cierran la ventana y quitan el botón, sin error de red', async () => {
+      await ocupadoComoDueno();
+      fuente.tomaDevuelve = () => Promise.resolve({ estado: 'NoEsDueno' });
+      await conexion.tomarControl();
+      expect(conexion.toma()).toBe('ninguno');
+      expect(conexion.puedeTomar()).toBe(false);
+
+      conexion.puedeTomar.set(true);
+      fuente.tomaDevuelve = () => Promise.reject(new ErrorDelServidor('NoPermitido: no es el dueño', 'NoPermitido', false));
+      await conexion.tomarControl();
+      expect(conexion.toma()).toBe('ninguno');
+    });
+
+    it('«Desplazado» por el organizador: pantalla I6, sin pedir de vuelta ni unirse solo al reconectar', async () => {
+      fuente.oyente.desplazado!('Organizador');
+      expect(conexion.entrada().fase).toBe('organizador');
+
+      const antes = fuente.unidos;
+      fuente.estado('reconectando');
+      fuente.estado('conectado');
+      await pasar();
+      expect(fuente.unidos).toBe(antes);
+    });
+
+    it('«Desplazado» por ceder el lugar sigue siendo I4 (puede pedir de vuelta)', async () => {
+      fuente.oyente.desplazado!('Cedio');
+      expect(conexion.entrada().fase).toBe('desplazado');
+    });
+
+    it('al recargar, si el servidor dice «Desplazado» o «Desalojado», vuelve a I6 sin pedir entrada', async () => {
+      const pedidosAntes = fuente.pedidos.length;
+      fuente.unirseFalla = new ErrorDelServidor('Desplazado: el organizador tomó el control', 'Desplazado', false);
+      conexion.pedirOtraVez();
+      await pasar();
+      expect(conexion.entrada().fase).toBe('organizador');
+      expect(fuente.pedidos).toHaveLength(pedidosAntes);
+
+      conexion.pedirOtraVez();
+      fuente.unirseFalla = new ErrorDelServidor('Ocupado', 'Ocupado', false);
+      fuente.pedirDevuelve = { estado: 'Desalojado', vence: null };
+      await pasar();
+      expect(conexion.entrada().fase).toBe('organizador');
+    });
+
+    it('al que esperaba entrar y le ganó el organizador le sale «Desplazada», sin sumar al contador de «no»', async () => {
+      await ocupadoComoDueno();
+      conexion.puedeTomar.set(false);
+      fuente.oyente.entradaResuelta!('Desplazada');
+      expect(conexion.entrada().fase).toBe('tomado');
+
+      conexion.pedirOtraVez();
+      await pasar();
+      fuente.oyente.entradaResuelta!('Rechazada');
+      expect(conexion.entrada().fase).toBe('rechazado');
+    });
+  });
+
   it('desplazado: se queda quieto hasta que la persona pide de vuelta', async () => {
     fuente.unirseFalla = null;
-    fuente.oyente.desplazado!();
+    fuente.oyente.desplazado!('Cedio');
     expect(conexion.entrada().fase).toBe('desplazado');
     const antes = fuente.unidos;
     fuente.estado('reconectando');

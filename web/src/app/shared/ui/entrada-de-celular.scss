@@ -69,6 +69,42 @@
   margin: 0;
   color: var(--text-secondary);
 }
+// «¿Tomar el control?» (I5): ventana centrada con ícono de aviso.
+.dialogo {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 71;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: min(360px, calc(100% - 32px));
+  padding: 20px 18px 18px;
+  border: 2px solid var(--border-default);
+  border-radius: 24px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+.dialogo h2 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 26px;
+}
+.dialogo p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+.dialogo app-boton-staff {
+  width: 100%;
+}
+.icono {
+  flex: none;
+  color: var(--text-accent);
+}
 .hoja .cuenta {
   color: var(--text-accent);
   font-size: 28px;

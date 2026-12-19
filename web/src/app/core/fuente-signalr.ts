@@ -1,6 +1,6 @@
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr';
 import { AvisoServidor, ResultadoComando, RolPantalla, SobreComando, SobreVista } from './contratos';
-import { ErrorDelServidor, FuenteDeVistas, OyenteDeVistas, RespuestaDePedirEntrada, ResultadoDeEntrada, SolicitudDeEntrada } from './fuente-de-vistas';
+import { ErrorDelServidor, FuenteDeVistas, OyenteDeVistas, MotivoDeDesplazo, RespuestaDePedirEntrada, RespuestaDeTomarControl, ResultadoDeEntrada, SolicitudDeEntrada } from './fuente-de-vistas';
 import { instanciaDeEsteCelular } from './instancia';
 
 const RUTA_HUB = '/hub/juego';
@@ -41,7 +41,7 @@ export class FuenteSignalR implements FuenteDeVistas {
     conexion.on('SolicitudDeEntrada', (s: SolicitudDeEntrada) => this.oyente?.solicitud?.(s));
     conexion.on('SolicitudCancelada', () => this.oyente?.solicitudCancelada?.());
     conexion.on('EntradaResuelta', (r: { resultado: ResultadoDeEntrada }) => this.oyente?.entradaResuelta?.(r.resultado));
-    conexion.on('Desplazado', () => this.oyente?.desplazado?.());
+    conexion.on('Desplazado', (d?: { motivo?: MotivoDeDesplazo }) => this.oyente?.desplazado?.(d?.motivo === 'Organizador' ? 'Organizador' : 'Cedio'));
     conexion.onreconnecting(() => this.oyente?.estado('reconectando'));
     conexion.onreconnected(() => this.oyente?.estado('conectado'));
     conexion.onclose(() => {
@@ -77,6 +77,12 @@ export class FuenteSignalR implements FuenteDeVistas {
   pedirEntrada(rol: 'Staff' | 'Presentador'): Promise<RespuestaDePedirEntrada> {
     return this.hub()
       .invoke<RespuestaDePedirEntrada>('PedirEntrada', rol)
+      .catch((e: unknown) => Promise.reject(traducirError(e)));
+  }
+
+  tomarControl(rol: 'Staff' | 'Presentador'): Promise<RespuestaDeTomarControl> {
+    return this.hub()
+      .invoke<RespuestaDeTomarControl>('TomarControl', rol)
       .catch((e: unknown) => Promise.reject(traducirError(e)));
   }
 

@@ -9,7 +9,7 @@ import {
   TipoComando,
   VistasPorRol,
 } from './contratos';
-import { ErrorDelServidor, EstadoTransporte, FUENTE_DE_VISTAS, ResultadoDeEntrada, SolicitudDeEntrada } from './fuente-de-vistas';
+import { ErrorDelServidor, EstadoTransporte, FUENTE_DE_VISTAS, MotivoDeDesplazo, ResultadoDeEntrada, SolicitudDeEntrada } from './fuente-de-vistas';
 import { RelojServidor } from './reloj-servidor';
 import { TEXTOS, textoRechazo } from './textos';
 import { nuevoCommandId } from './uuid';
@@ -25,6 +25,8 @@ export interface AvisoPantalla {
  * `normal`: nada pasa. `esperando`: pidió entrar y corre el plazo. `ocupado`: otro celular ya está esperando antes.
  * `rechazado`: el que está dijo que no (puede pedir otra vez cuando pase `hastaMs`). `cerrado`: dos «no» seguidos.
  * `desplazado`: otro celular tomó su lugar. Fuera de `normal` no se vuelve a unir solo: lo decide la persona.
+ * R-SAL-14: `organizador`: el dueño de la cuenta lo sacó (solo puede salir; no pide de vuelta). `tomado`: esperaba entrar y
+ * el organizador tomó el control antes.
  */
 export type EstadoDeEntrada =
   | { fase: 'normal' }
@@ -32,7 +34,12 @@ export type EstadoDeEntrada =
   | { fase: 'ocupado' }
   | { fase: 'rechazado'; hastaMs: number }
   | { fase: 'cerrado' }
-  | { fase: 'desplazado' };
+  | { fase: 'desplazado' }
+  | { fase: 'organizador' }
+  | { fase: 'tomado' };
+
+/** R-SAL-14: cómo va «Tomar el control»: `ninguno` (ventana cerrada), `confirmando`, `tomando` (esperando al servidor) o `error`. */
+export type TomaDeControl = 'ninguno' | 'confirmando' | 'tomando' | 'error';
 
 /** Cuánto espera quien fue rechazado para pedir otra vez, y cuántos «no» seguidos cierran la puerta. */
 export const ESPERA_TRAS_RECHAZO_MS = 60_000;
@@ -91,6 +98,9 @@ export class ConexionJuego implements OnDestroy {
   readonly entrada = signal<EstadoDeEntrada>({ fase: 'normal' });
   /** R-SAL-13: otro celular quiere el rol de este (aviso «¿Dejar entrar?»). */
   readonly solicitud = signal<SolicitudPendiente | null>(null);
+  /** R-SAL-14: quien espera entrar es el dueño de la cuenta y puede tomar el control. */
+  readonly puedeTomar = signal(false);
+  readonly toma = signal<TomaDeControl>('ninguno');
   private rechazos = 0;
   private libresSeguidos = 0;
 
@@ -122,7 +132,7 @@ export class ConexionJuego implements OnDestroy {
         solicitud: (s) => this.recibirSolicitud(s),
         solicitudCancelada: () => this.solicitud.set(null),
         entradaResuelta: (r) => this.entradaResuelta(r),
-        desplazado: () => this.fueDesplazado(),
+        desplazado: (m) => this.fueDesplazado(m),
       });
     }
     await this.unirse();
@@ -243,7 +253,11 @@ export class ConexionJuego implements OnDestroy {
       this.liberarEsperas();
       // Al reconectar la petición anterior ya no existe en el servidor: se vuelve a intentar desde cero.
       const fase = this.entrada().fase;
-      if (previo === 'reconectando' && (fase === 'esperando' || fase === 'ocupado')) this.entrada.set({ fase: 'normal' });
+      if (previo === 'reconectando' && (fase === 'esperando' || fase === 'ocupado')) {
+        this.puedeTomar.set(false);
+        this.toma.set('ninguno');
+        this.entrada.set({ fase: 'normal' });
+      }
       if (previo === 'reconectando' && this.partidaId) void this.unirse();
     }
   }
@@ -269,6 +283,10 @@ export class ConexionJuego implements OnDestroy {
         this.sinPermiso.set(true);
         return;
       }
+      if (e instanceof ErrorDelServidor && e.codigo === 'Desplazado') {
+        this.entrada.set({ fase: 'organizador' });
+        return;
+      }
       if (e instanceof ErrorDelServidor && e.codigo === 'Ocupado') {
         await this.pedirEntrada();
         return;
@@ -290,7 +308,13 @@ export class ConexionJuego implements OnDestroy {
         if (++this.libresSeguidos <= 3) void this.unirse();
         return;
       }
+      if (r.estado === 'Desalojado') {
+        this.puedeTomar.set(false);
+        this.entrada.set({ fase: 'organizador' });
+        return;
+      }
       this.libresSeguidos = 0;
+      this.puedeTomar.set(r.puedeTomar === true);
       this.entrada.set(r.estado === 'Ocupado' ? { fase: 'ocupado' } : { fase: 'esperando', venceMs: Date.parse(r.vence ?? '') });
     } catch {
       if (!this.destruido) this.temporizadorUnirse = setTimeout(() => void this.unirse(), REINTENTO_UNIRSE_MS);
@@ -303,7 +327,10 @@ export class ConexionJuego implements OnDestroy {
 
   private entradaResuelta(r: ResultadoDeEntrada) {
     if (this.entrada().fase !== 'esperando') return;
-    if (r === 'Permitida' || r === 'Vencida') {
+    this.toma.set('ninguno');
+    if (r === 'Desplazada') {
+      this.entrada.set({ fase: 'tomado' });
+    } else if (r === 'Permitida' || r === 'Vencida') {
       this.rechazos = 0;
       this.entrada.set({ fase: 'normal' });
       void this.unirse();
@@ -317,9 +344,47 @@ export class ConexionJuego implements OnDestroy {
     }
   }
 
-  private fueDesplazado() {
+  private fueDesplazado(motivo: MotivoDeDesplazo) {
     this.solicitud.set(null);
-    this.entrada.set({ fase: 'desplazado' });
+    this.entrada.set({ fase: motivo === 'Organizador' ? 'organizador' : 'desplazado' });
+  }
+
+  /** R-SAL-14: abre la ventana «¿Tomar el control?» (solo si el servidor dijo que quien pregunta es el dueño). */
+  pedirTomarControl(): void {
+    if (this.puedeTomar() && this.toma() !== 'tomando') this.toma.set('confirmando');
+  }
+
+  cancelarTomarControl(): void {
+    if (this.toma() !== 'tomando') this.toma.set('ninguno');
+  }
+
+  /**
+   * R-SAL-14: el dueño toma el rol sin esperar. Un solo toque cuenta (mientras está «tomando» no se repite).
+   * Con `Tomado` ya es el titular: se une. Si falla la red queda en `error` para reintentar.
+   */
+  async tomarControl(): Promise<void> {
+    const rol = this.rolDeEntrada();
+    if (!rol || this.toma() === 'tomando' || this.destruido) return;
+    this.toma.set('tomando');
+    try {
+      const r = await this.fuente.tomarControl(rol);
+      if (this.destruido) return;
+      if (r.estado !== 'Tomado') {
+        this.puedeTomar.set(false);
+        this.toma.set('ninguno');
+        return;
+      }
+      this.toma.set('ninguno');
+      this.puedeTomar.set(false);
+      this.rechazos = 0;
+      this.libresSeguidos = 0;
+      // Si esperaba, el servidor también manda «Permitida»: la que llegue primero se une y la otra ya no encuentra la fase.
+      this.entrada.set({ fase: 'normal' });
+      await this.unirse();
+    } catch (e) {
+      if (this.destruido) return;
+      this.toma.set(e instanceof ErrorDelServidor && e.codigo === 'NoPermitido' ? 'ninguno' : 'error');
+    }
   }
 
   /** El que ya está contesta el aviso de otro celular. */

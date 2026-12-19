@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
-import { ConexionJuego, EstadoDeEntrada, SolicitudPendiente } from '../../core/conexion-juego';
+import { ConexionJuego, EstadoDeEntrada, SolicitudPendiente, TomaDeControl } from '../../core/conexion-juego';
 import { TEXTOS } from '../../core/textos';
 import { ANTI_TOQUE_MS, EntradaDeCelular } from './entrada-de-celular';
 
@@ -10,9 +10,16 @@ const T = TEXTOS.entrada;
 function montar() {
   const entrada = signal<EstadoDeEntrada>({ fase: 'normal' });
   const solicitud = signal<SolicitudPendiente | null>(null);
+  const puedeTomar = signal(false);
+  const toma = signal<TomaDeControl>('ninguno');
   const conexion = {
     entrada,
     solicitud,
+    puedeTomar,
+    toma,
+    pedirTomarControl: vi.fn(() => toma.set('confirmando')),
+    cancelarTomarControl: vi.fn(() => toma.set('ninguno')),
+    tomarControl: vi.fn(() => Promise.resolve()),
     rolDeEntrada: () => 'Staff' as const,
     responderSolicitud: vi.fn(() => Promise.resolve()),
     cancelarEspera: vi.fn(() => Promise.resolve()),
@@ -29,7 +36,7 @@ function montar() {
     await f.whenStable();
     f.detectChanges();
   };
-  return { f, el, conexion, entrada, solicitud, navegar, boton, ver };
+  return { f, el, conexion, entrada, solicitud, puedeTomar, toma, navegar, boton, ver };
 }
 
 describe('EntradaDeCelular (R-SAL-13)', () => {
@@ -110,5 +117,80 @@ describe('EntradaDeCelular (R-SAL-13)', () => {
     expect(el.querySelector('h1')?.textContent).toContain(T.desplazado.titulo);
     boton(T.desplazado.pedir)!.click();
     expect(conexion.pedirOtraVez).toHaveBeenCalled();
+  });
+  describe('R-SAL-14 · tomar el control', () => {
+    it('el invitado no ve el botón: solo el dueño que espera (o está «ocupado»)', async () => {
+      const { entrada, puedeTomar, boton, ver } = montar();
+      entrada.set({ fase: 'esperando', venceMs: Date.now() + 15_000 });
+      await ver();
+      expect(boton(T.tomar.boton)).toBeUndefined();
+
+      puedeTomar.set(true);
+      await ver();
+      expect(boton(T.tomar.boton)).toBeDefined();
+
+      entrada.set({ fase: 'ocupado' });
+      await ver();
+      expect(boton(T.tomar.boton)).toBeDefined();
+    });
+
+    it('el botón abre la ventana, que nombra el rol, y «Tomar el control» toma; «Cancelar» solo la cierra', async () => {
+      const { el, entrada, puedeTomar, toma, boton, conexion, ver } = montar();
+      entrada.set({ fase: 'esperando', venceMs: Date.now() + 15_000 });
+      puedeTomar.set(true);
+      await ver();
+
+      boton(T.tomar.boton)!.click();
+      await ver();
+      const dialogo = el.querySelector('[role=alertdialog]')!;
+      expect(dialogo.textContent).toContain(T.tomar.titulo);
+      expect(dialogo.textContent).toContain(T.tomar.cuerpo('árbitro'));
+
+      boton(T.tomar.cancelar)!.click();
+      await ver();
+      expect(el.querySelector('[role=alertdialog]')).toBeNull();
+      expect(conexion.tomarControl).not.toHaveBeenCalled();
+
+      toma.set('confirmando');
+      await ver();
+      boton(T.tomar.confirmar)!.click();
+      expect(conexion.tomarControl).toHaveBeenCalledTimes(1);
+    });
+
+    it('mientras toma, el botón dice «Tomando…» y no responde; si falla, avisa y deja reintentar', async () => {
+      const { el, toma, boton, ver } = montar();
+      toma.set('tomando');
+      await ver();
+      expect(boton(T.tomar.tomando)!.disabled).toBe(true);
+      expect(boton(T.tomar.cancelar)).toBeUndefined();
+
+      toma.set('error');
+      await ver();
+      expect(el.querySelector('[role=alertdialog]')!.textContent).toContain(T.tomar.error);
+      expect(boton(T.tomar.reintentar)).toBeDefined();
+      expect(boton(T.tomar.cancelar)).toBeDefined();
+    });
+
+    it('al que sacó el organizador solo le queda «Salir» (sin pedir de vuelta)', async () => {
+      const { el, entrada, boton, navegar, ver } = montar();
+      entrada.set({ fase: 'organizador' });
+      await ver();
+      expect(el.querySelector('h1')?.textContent).toContain(T.organizador.titulo);
+      expect(el.querySelector('main')?.textContent).toContain(T.organizador.cuerpo('árbitro'));
+      expect(boton(T.desplazado.pedir)).toBeUndefined();
+      expect(el.querySelectorAll('button')).toHaveLength(1);
+
+      boton(T.organizador.salir)!.click();
+      expect(navegar).toHaveBeenCalledWith(['/'], { replaceUrl: true });
+    });
+
+    it('al que esperaba y le ganó el organizador le deja intentar de nuevo o salir', async () => {
+      const { el, entrada, boton, conexion, ver } = montar();
+      entrada.set({ fase: 'tomado' });
+      await ver();
+      expect(el.querySelector('h1')?.textContent).toContain(T.tomado.titulo);
+      boton(T.rechazado.otraVez)!.click();
+      expect(conexion.pedirOtraVez).toHaveBeenCalled();
+    });
   });
 });
