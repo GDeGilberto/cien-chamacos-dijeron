@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
-import { CanMatchFn, Routes } from '@angular/router';
+import { CanMatchFn, Router, Routes } from '@angular/router';
+import { API_CUENTAS } from './core/api-cuentas';
 import { Sesion } from './core/api-juego';
 
 /** La ruta del rol solo aplica si ya pasó el PIN; si no, cae a la siguiente (la del PIN). */
@@ -7,6 +8,13 @@ export const conSesion =
   (rol: 'Staff' | 'Presentador'): CanMatchFn =>
   () =>
     inject(Sesion).tiene(rol);
+
+/** Solo cuentas admin o superadmin (R-ADM-01). Quien fuerce la URL sin serlo vuelve a la portada; el servidor igual contesta 403 a sus llamadas. */
+export const conAdmin: CanMatchFn = async () => {
+  const api = inject(API_CUENTAS);
+  const router = inject(Router);
+  return (await api.accesoAdmin()) || router.createUrlTree(['/']);
+};
 
 const pin = () => import('./features/pin/pin').then((m) => m.PantallaPin);
 
@@ -40,11 +48,12 @@ export const routes: Routes = [
   { path: 'staff', loadComponent: pin, data: { rol: 'Staff' }, title: 'PIN · Árbitro' },
   {
     path: 'staff/preguntas',
-    canMatch: [conSesion('Staff')],
+    canMatch: [conSesion('Staff'), conAdmin],
     loadComponent: () => import('./features/preguntas/preguntas').then((m) => m.PantallaPreguntas),
     title: 'Preguntas · Cien Chamacos',
   },
-  { path: 'staff/preguntas', loadComponent: pin, data: { rol: 'Staff' }, title: 'PIN · Árbitro' },
+  // Sin sesión de staff tampoco hay nada que ver aquí (R-ADM-03): a la portada, no al PIN.
+  { path: 'staff/preguntas', redirectTo: '' },
   {
     path: 'presentador',
     canMatch: [conSesion('Presentador')],
@@ -67,6 +76,11 @@ export const routes: Routes = [
     path: 'cuenta/confirmar',
     loadComponent: () => import('./features/cuentas/confirmar').then((m) => m.PantallaConfirmarCuenta),
     title: 'Confirma tu correo · Cien Chamacos Dijeron',
+  },
+  {
+    path: 'cuenta/temporal',
+    loadComponent: () => import('./features/cuentas/temporal').then((m) => m.PantallaCambiarTemporal),
+    title: 'Cambia tu contraseña · Cien Chamacos Dijeron',
   },
   {
     path: 'cuenta/recuperar',

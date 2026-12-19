@@ -1,0 +1,19 @@
+<main>
+  <app-avatar [estado]="error() ? 'ay' : 'feliz'" [tamano]="110" />
+  <svg class="llave" width="32" height="32" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3M7.5 10.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+  </svg>
+  <h1 class="c-titulo">{{ t.temporal.titulo }}</h1>
+  <p class="c-cuerpo apoyo">{{ t.temporal.apoyo }}</p>
+
+  <form (submit)="$event.preventDefault()" novalidate>
+    <app-campo [etiqueta]="t.temporal.nueva" tipo="password" autocompletar="new-password" [malo]="!!error()" descripcion="error-temporal" [(valor)]="nueva" (enter)="enviar()" />
+    <app-reglas-contrasena [contrasena]="nueva()" />
+    <app-campo [etiqueta]="t.temporal.repite" tipo="password" autocompletar="new-password" [malo]="!!error()" descripcion="error-temporal" [(valor)]="repite" (enter)="enviar()" />
+    @if (error(); as e) {
+      <p id="error-temporal" class="c-cuerpo error" role="alert">{{ e }}</p>
+    }
+    <app-boton-staff tipo="siguiente" [esperando]="enviando()" (pulsar)="enviar()">{{ t.temporal.boton }}</app-boton-staff>
+    <app-boton-staff tipo="secundario" (pulsar)="salir()">{{ t.temporal.salir }}</app-boton-staff>
+  </form>
+</main>

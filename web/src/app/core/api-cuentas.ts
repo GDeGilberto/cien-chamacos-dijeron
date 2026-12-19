@@ -7,8 +7,18 @@ export interface Proveedores {
   google: boolean;
 }
 
-/** `ok` = hecho; `incorrecto` = 401 (correo o contraseña mal, código incorrecto o vencido); `invalido` = 400; `bloqueado` = 429. */
-export type ResultadoCuenta = 'ok' | 'incorrecto' | 'invalido' | 'bloqueado' | 'error';
+/** `ok` = hecho; `incorrecto` = 401 (correo o contraseña mal, código incorrecto o vencido); `invalido` = 400; `bloqueado` = 429;
+ * `debeCambiar` = 409 (acertó la contraseña temporal del superadmin: sin sesión hasta que elija una propia, R-ADM-02). */
+export type ResultadoCuenta = 'ok' | 'incorrecto' | 'invalido' | 'bloqueado' | 'debeCambiar' | 'error';
+
+export type RolDeCuenta = 'ninguno' | 'admin' | 'superadmin';
+
+/** `GET /api/cuentas/yo`. */
+export interface DatosDeCuenta {
+  nombre: string;
+  correo: string;
+  rol: RolDeCuenta;
+}
 
 /** REST de las cuentas con correo (docs/06-contratos.md, `/api/cuentas`; Figma 17 · A2, F1, F2, G1 a G3). */
 export interface ApiCuentas {
@@ -27,6 +37,12 @@ export interface ApiCuentas {
   entrarASala(): Promise<ResultadoCuenta>;
   /** `POST /api/cuentas/restablecer`: la contraseña nueva; no abre sesión, para eso está `entrar`. */
   restablecer(correo: string, codigo: string, contrasena: string): Promise<ResultadoCuenta>;
+  /** `POST /api/cuentas/contrasena-temporal`: cambia la temporal por una propia y, con `ok`, abre la sesión (R-ADM-02). */
+  cambiarTemporal(correo: string, temporal: string, nueva: string): Promise<ResultadoCuenta>;
+  /** `GET /api/cuentas/yo`; null sin sesión de cuenta. */
+  yo(): Promise<DatosDeCuenta | null>;
+  /** `GET /api/admin/acceso`: si la cuenta de esta sesión es admin o superadmin (R-ADM-01). El servidor lo vuelve a comprobar en cada llamada. */
+  accesoAdmin(): Promise<boolean>;
 }
 
 export const API_CUENTAS = new InjectionToken<ApiCuentas>('ApiCuentas', {
@@ -76,6 +92,30 @@ export class ApiCuentasHttp implements ApiCuentas {
     return this.enviar('/api/cuentas/sala/entrar', {});
   }
 
+  cambiarTemporal(correo: string, temporal: string, nueva: string) {
+    return this.enviar('/api/cuentas/contrasena-temporal', { correo, temporal, nueva });
+  }
+
+  async yo(): Promise<DatosDeCuenta | null> {
+    try {
+      const r = await this.f('/api/cuentas/yo', { credentials: 'same-origin' });
+      if (!r.ok) return null;
+      const d = (await r.json()) as Partial<DatosDeCuenta>;
+      const rol = d.rol === 'admin' || d.rol === 'superadmin' ? d.rol : 'ninguno';
+      return { nombre: d.nombre ?? '', correo: d.correo ?? '', rol };
+    } catch {
+      return null;
+    }
+  }
+
+  async accesoAdmin(): Promise<boolean> {
+    try {
+      return (await this.f('/api/admin/acceso', { credentials: 'same-origin' })).status === 204;
+    } catch {
+      return false;
+    }
+  }
+
   private async enviar(ruta: string, cuerpo: object): Promise<ResultadoCuenta> {
     try {
       const r = await this.f(ruta, {
@@ -87,6 +127,7 @@ export class ApiCuentasHttp implements ApiCuentas {
       if (r.ok) return 'ok';
       if (r.status === 400) return 'invalido';
       if (r.status === 401) return 'incorrecto';
+      if (r.status === 409) return 'debeCambiar';
       if (r.status === 429) return 'bloqueado';
       return 'error';
     } catch {
@@ -105,10 +146,15 @@ class ApiCuentasSinCuentas implements ApiCuentas {
   olvide = async () => 'error' as const;
   restablecer = async () => 'error' as const;
   entrarASala = async () => 'error' as const;
+  cambiarTemporal = async () => 'error' as const;
+  yo = async () => null;
+  accesoAdmin = async () => false;
 }
 
 /** Lo que una pantalla del flujo le deja a la siguiente (el correo con el que se está trabajando). */
 @Injectable({ providedIn: 'root' })
 export class FlujoDeCuenta {
   correo = '';
+  /** La contraseña temporal que acaba de acertar (solo en memoria, hasta elegir una propia). */
+  temporal = '';
 }

@@ -50,6 +50,13 @@ export class PantallaEntrarCuenta implements OnInit {
       await this.router.navigate(['/organizar'], { replaceUrl: true });
       return;
     }
+    if (r === 'debeCambiar') {
+      // La contraseña temporal del superadmin: se cambia en la pantalla siguiente, sin sesión todavía (R-ADM-02).
+      this.flujo.correo = this.correo().trim();
+      this.flujo.temporal = this.contrasena();
+      await this.router.navigate(['/cuenta/temporal'], { replaceUrl: true });
+      return;
+    }
     this.error.set(r === 'bloqueado' ? this.t.bloqueado : r === 'error' ? this.t.sinRespuesta : this.t.entrar.noCoincide);
   }
 

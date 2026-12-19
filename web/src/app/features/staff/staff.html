@@ -13,6 +13,9 @@
   @if (estadoPantalla(); as estado) {
     <app-estado-pantalla [estado]="estado" [compacto]="!!c?.ronda" />
   }
+  @if (antesDeEmpezar()) {
+    <app-menu-admin />
+  }
   <app-salir [compacto]="!!estadoPantalla()" />
 </header>
 
