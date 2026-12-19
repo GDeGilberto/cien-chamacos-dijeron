@@ -21,6 +21,7 @@ internal sealed partial class ServicioDeCuentas(
 {
     public const string Confirmar = "confirmar";
     public const string Recuperar = "recuperar";
+    public const string CambiarCorreo = "correo";
 
     /// <summary>Versión de los términos y del aviso de privacidad que se aceptan al crear la cuenta (la fecha en que se publicó el texto).
     /// Se guarda con la cuenta como la prueba de que se aceptó; si el texto cambia, se sube esta fecha.</summary>
@@ -348,6 +349,99 @@ internal sealed partial class ServicioDeCuentas(
         return new string(letras);
     }
 
+    /// <summary>Si esta es la contraseña actual de la cuenta (para las acciones sensibles). No bloquea la cuenta: los intentos los limita quien llama.</summary>
+    public async Task<bool> ContrasenaEsDeAsync(Cuenta cuenta, string? contrasena) =>
+        !string.IsNullOrEmpty(contrasena) && await usuarios.CheckPasswordAsync(cuenta, contrasena);
+
+    /// <summary>Cambia el nombre (1 a 60 caracteres). False si no sirve.</summary>
+    public async Task<bool> CambiarNombreAsync(Cuenta cuenta, string? nombre)
+    {
+        nombre = nombre?.Trim();
+        if (string.IsNullOrEmpty(nombre) || nombre.Length > 60)
+        {
+            return false;
+        }
+
+        cuenta.Nombre = nombre;
+        return (await usuarios.UpdateAsync(cuenta)).Succeeded;
+    }
+
+    /// <summary>Cambia la contraseña conocida la actual. Cierra las demás sesiones (cambia el sello). False si la nueva no cumple las reglas
+    /// (8 o más, una mayúscula y un número) o es igual a la actual; la contraseña anterior no se toca si no sirve la nueva.</summary>
+    public async Task<bool> CambiarContrasenaAsync(Cuenta cuenta, string? actual, string? nueva)
+    {
+        if (string.IsNullOrEmpty(actual) || string.IsNullOrEmpty(nueva) || nueva == actual || !await ContrasenaValidaAsync(nueva))
+        {
+            return false;
+        }
+
+        return (await usuarios.ChangePasswordAsync(cuenta, actual, nueva)).Succeeded;
+    }
+
+    public enum ResultadoDelCorreo
+    {
+        Ok,
+        Invalido,
+        EnUso,
+        CodigoMalo,
+        NoEnviado,
+    }
+
+    /// <summary>Manda un código de 6 dígitos al correo NUEVO y lo guarda junto con él; el cambio vale al confirmarlo (R-ADM-13).
+    /// <c>EnUso</c> si otra cuenta ya tiene esa dirección (quien llama decide si lo dice); <c>Invalido</c> si no parece un correo o es el mismo.</summary>
+    public async Task<ResultadoDelCorreo> PedirCambioDeCorreoAsync(Cuenta cuenta, string? nuevo, CancellationToken ct)
+    {
+        if (!correo.Disponible)
+        {
+            return ResultadoDelCorreo.NoEnviado;
+        }
+
+        if (Normalizar(nuevo) is not { } mail || mail == cuenta.Email?.ToLowerInvariant())
+        {
+            return ResultadoDelCorreo.Invalido;
+        }
+
+        if (await usuarios.FindByEmailAsync(mail) is not null)
+        {
+            return ResultadoDelCorreo.EnUso;
+        }
+
+        await MandarCodigoAsync(cuenta, CambiarCorreo, "Confirma tu nuevo correo en Cien Chamacos Dijeron", "Tu código para confirmar el nuevo correo", ct, destino: mail, correoNuevo: mail);
+        return ResultadoDelCorreo.Ok;
+    }
+
+    /// <summary>Con el código que llegó al correo nuevo, cambia el correo de la cuenta. Devuelve el correo que quedó.</summary>
+    public async Task<(ResultadoDelCorreo Resultado, string? Correo)> ConfirmarCambioDeCorreoAsync(Cuenta cuenta, string? codigo, CancellationToken ct)
+    {
+        if (await RevisarCodigoDeAsync(cuenta, codigo, CambiarCorreo, ct) is not { CorreoNuevo: { } mail })
+        {
+            return (ResultadoDelCorreo.CodigoMalo, null);
+        }
+
+        if (await usuarios.FindByEmailAsync(mail) is not null)
+        {
+            return (ResultadoDelCorreo.EnUso, null);
+        }
+
+        // Se escribe directo (no con SetEmailAsync, que además cierra las sesiones): el código llegó a la dirección nueva, así que queda confirmada.
+        var correoAnterior = cuenta.Email;
+        var userNameAnterior = cuenta.UserName;
+        cuenta.Email = mail;
+        cuenta.UserName = mail;
+        cuenta.EmailConfirmed = true;
+        if (!(await usuarios.UpdateAsync(cuenta)).Succeeded)
+        {
+            cuenta.Email = correoAnterior;
+            cuenta.UserName = userNameAnterior;
+            return (ResultadoDelCorreo.EnUso, null);
+        }
+
+        return (ResultadoDelCorreo.Ok, mail);
+    }
+
+    /// <summary>Cierra todas las sesiones de la cuenta (cambia el sello).</summary>
+    public Task CerrarSesionesAsync(Cuenta cuenta) => usuarios.UpdateSecurityStampAsync(cuenta);
+
     /// <summary>El rol de administración de la cuenta, leído de la base de datos en cada llamada (R-ADM-01):
     /// una cuenta que no existe o sin confirmar no tiene ninguno.</summary>
     public async Task<RolDeCuenta> RolDeAsync(string? cuentaId)
@@ -361,7 +455,7 @@ internal sealed partial class ServicioDeCuentas(
         return cuenta is { EmailConfirmed: true } ? cuenta.Rol : RolDeCuenta.Ninguno;
     }
 
-    private async Task MandarCodigoAsync(Cuenta cuenta, string proposito, string asunto, string titulo, CancellationToken ct)
+    private async Task MandarCodigoAsync(Cuenta cuenta, string proposito, string asunto, string titulo, CancellationToken ct, string? destino = null, string? correoNuevo = null)
     {
         var codigo = string.Create(6, azar, static (letras, a) =>
         {
@@ -380,6 +474,7 @@ internal sealed partial class ServicioDeCuentas(
                 Proposito = proposito,
                 Huella = await protector.HuellaAsync(Clave(cuenta.Id, proposito, codigo), ct),
                 VenceEpochMs = (tiempo.GetUtcNow() + VigenciaDelCodigo).ToUnixTimeMilliseconds(),
+                CorreoNuevo = correoNuevo,
             });
             await db.SaveChangesAsync(ct);
         }
@@ -387,7 +482,7 @@ internal sealed partial class ServicioDeCuentas(
         try
         {
             await correo.EnviarAsync(
-                cuenta.Email!,
+                destino ?? cuenta.Email!,
                 asunto,
                 $"{titulo}: {codigo}\n\nVence en 15 minutos. Si no lo pediste tú, ignora este correo.",
                 ct);
@@ -402,8 +497,18 @@ internal sealed partial class ServicioDeCuentas(
 
     private async Task<Cuenta?> RevisarCodigoAsync(string? direccion, string? codigo, string proposito, CancellationToken ct)
     {
-        if (Normalizar(direccion) is not { } mail || codigo is not { Length: 6 } || !codigo.All(char.IsAsciiDigit)
-            || await usuarios.FindByEmailAsync(mail) is not { } cuenta)
+        if (Normalizar(direccion) is not { } mail || await usuarios.FindByEmailAsync(mail) is not { } cuenta)
+        {
+            return null;
+        }
+
+        return await RevisarCodigoDeAsync(cuenta, codigo, proposito, ct) is null ? null : cuenta;
+    }
+
+    /// <summary>Revisa el código de esta cuenta y propósito (vence a los 15 minutos, 5 intentos). Si es el bueno, lo gasta y devuelve la fila.</summary>
+    private async Task<CodigoDeCuentaFila?> RevisarCodigoDeAsync(Cuenta cuenta, string? codigo, string proposito, CancellationToken ct)
+    {
+        if (codigo is not { Length: 6 } || !codigo.All(char.IsAsciiDigit))
         {
             return null;
         }
@@ -431,7 +536,7 @@ internal sealed partial class ServicioDeCuentas(
 
         db.CodigosDeCuenta.Remove(fila);
         await db.SaveChangesAsync(ct);
-        return cuenta;
+        return fila;
     }
 
     private static string Clave(string cuentaId, string proposito, string codigo) =>

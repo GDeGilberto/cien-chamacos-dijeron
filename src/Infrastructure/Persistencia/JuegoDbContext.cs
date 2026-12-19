@@ -84,6 +84,7 @@ public sealed class JuegoDbContext(DbContextOptions<JuegoDbContext> options) : I
             e.Property(c => c.CuentaId).HasMaxLength(450);
             e.Property(c => c.Proposito).HasMaxLength(16);
             e.Property(c => c.Huella).HasMaxLength(64);
+            e.Property(c => c.CorreoNuevo).HasMaxLength(254);
             // Un solo código vivo por cuenta y propósito: pedir otro reemplaza al anterior.
             e.HasIndex(c => new { c.CuentaId, c.Proposito }).IsUnique();
         });

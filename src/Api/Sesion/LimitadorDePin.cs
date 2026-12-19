@@ -95,6 +95,9 @@ internal sealed class LimitesDePin(TimeProvider tiempo)
     /// <summary>Correos que mandan código: 3 cada 10 minutos por dirección, para no llenarle la bandeja a nadie.</summary>
     public LimitadorDePin PorCorreo { get; } = new(tiempo, 3, TimeSpan.FromMinutes(10));
 
+    /// <summary>Contraseñas de confirmación de las acciones sensibles de la cuenta (R-ADM-11): 5 intentos cada 10 minutos por cuenta que actúa.</summary>
+    public LimitadorDePin PorConfirmacion { get; } = new(tiempo, 5, TimeSpan.FromMinutes(10));
+
     /// <summary>Pantallas que piden vincularse: 10 por minuto por IP.</summary>
     public LimitadorDePin PorVinculoPedido { get; } = new(tiempo, FallosPorCodigo);
 

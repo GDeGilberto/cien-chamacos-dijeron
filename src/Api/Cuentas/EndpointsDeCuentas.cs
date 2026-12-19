@@ -29,6 +29,7 @@ internal static class EndpointsDeCuentas
         g.MapPost("/olvide", OlvideAsync);
         g.MapPost("/restablecer", RestablecerAsync);
         g.MapGet("/yo", YoAsync).RequireAuthorization(PoliticaDeCuenta);
+        g.MapMiCuenta();
     }
 
     private static async Task<IResult> RegistrarAsync(SolicitudRegistro s, HttpContext http, ServicioDeCuentas cuentas, LimitesDePin limites, CancellationToken ct)
@@ -151,7 +152,7 @@ internal static class EndpointsDeCuentas
         return cuenta is null ? Results.Unauthorized() : Results.Ok(new { nombre = cuenta.Nombre, correo = cuenta.Email, rol = cuenta.Rol.ToString().ToLowerInvariant() });
     }
 
-    private static async Task IniciarSesionAsync(HttpContext http, Cuenta cuenta)
+    internal static async Task IniciarSesionAsync(HttpContext http, Cuenta cuenta)
     {
         var identidad = new ClaimsIdentity(
             [
@@ -165,7 +166,7 @@ internal static class EndpointsDeCuentas
     }
 
     /// <summary>Cuenta cada petición: por IP y, si hay correo, también por correo (para no llenarle la bandeja a nadie).</summary>
-    private static IResult? Limitar(HttpContext http, LimitesDePin limites, string? correo = null)
+    internal static IResult? Limitar(HttpContext http, LimitesDePin limites, string? correo = null)
     {
         var ip = http.Connection.RemoteIpAddress?.ToString() ?? "desconocida";
         if (limites.PorCuenta.IntentarConsumir(ip, out var reintentarEn) is null)
