@@ -1,3 +1,4 @@
+using CienChamacos.Api.Sesion;
 using CienChamacos.Api.TiempoReal;
 using CienChamacos.Domain;
 using CienChamacos.Infrastructure;
@@ -22,6 +23,7 @@ internal sealed class TitularesDeSala(
     TimeProvider tiempo,
     IHubContext<HubDeJuego> hub,
     ConexionesDeSala conexiones,
+    SesionesDesplazadas desplazadas,
     IOptions<OpcionesDelJuego> opciones)
 {
     public const string EventoSolicitud = "SolicitudDeEntrada";
@@ -45,7 +47,7 @@ internal sealed class TitularesDeSala(
     /// <summary>Entra si el rol está libre o ya es de este mismo celular. Devuelve la conexión anterior de ese celular (para cortarla)
     /// o <c>null</c>; <c>Entra == false</c> si lo tiene otro celular. <c>Desalojado</c>: este celular lo sacó el organizador y mientras
     /// él tenga el puesto no vuelve a pedir entrar.</summary>
-    public (bool Entra, string? Anterior, bool Desalojado) Intentar(string salaId, Rol rol, string conexionId, string instancia)
+    public (bool Entra, string? Anterior, bool Desalojado) Intentar(string salaId, Rol rol, string conexionId, string instancia, string? sesion = null)
     {
         lock (_candado)
         {
@@ -71,7 +73,9 @@ internal sealed class TitularesDeSala(
                     _ = hub.Clients.Client(esperaba.ConexionId).SendAsync(EventoResuelta, new { resultado = nameof(ResultadoDeEntrada.Rechazada) });
                 }
 
-                _puestos[clave] = new Puesto { ConexionId = conexionId, Instancia = instancia };
+                // Si el lugar era de otra sesión (se cayó y ya pasó su gracia, o su espera venció), esa sesión ya no es la titular.
+                MarcarDesplazada(rol, puesto?.Sesion, sesion);
+                _puestos[clave] = new Puesto { ConexionId = conexionId, Instancia = instancia, Sesion = sesion };
                 return (true, null, false);
             }
 
@@ -80,6 +84,7 @@ internal sealed class TitularesDeSala(
                 var anterior = puesto.ConexionId == conexionId ? null : puesto.ConexionId;
                 puesto.ConexionId = conexionId;
                 puesto.Instancia = instancia;
+                puesto.Sesion = sesion ?? puesto.Sesion;
                 return (true, anterior, false);
             }
 
@@ -90,7 +95,7 @@ internal sealed class TitularesDeSala(
     /// <summary>El dueño de la cuenta toma el rol sin permiso del titular (R-SAL-14). Quien ocupaba el rol sale avisado (<c>Desplazado</c>
     /// con motivo «Organizador») y se corta; si alguien esperaba entrar, su espera termina («Desplazada», o «Permitida» si era el propio
     /// dueño). Un titular caído en su gracia pierde su lugar guardado. <c>false</c>: se pasó del tope de tomas por minuto.</summary>
-    public async Task<bool> TomarAsync(string salaId, Rol rol, string conexionId, string instancia)
+    public async Task<bool> TomarAsync(string salaId, Rol rol, string conexionId, string instancia, string? sesion = null)
     {
         string? anterior = null;
         string? mismoCelular = null;
@@ -119,7 +124,7 @@ internal sealed class TitularesDeSala(
 
             if (puesto is null)
             {
-                _puestos[clave] = new Puesto { ConexionId = conexionId, Instancia = instancia };
+                _puestos[clave] = new Puesto { ConexionId = conexionId, Instancia = instancia, Sesion = sesion };
                 recientes.Enqueue(ahora);
                 return true;
             }
@@ -145,8 +150,10 @@ internal sealed class TitularesDeSala(
             }
 
             puesto.Desalojados.Remove(instancia);
+            MarcarDesplazada(rol, puesto.Sesion, sesion);
             puesto.ConexionId = conexionId;
             puesto.Instancia = instancia;
+            puesto.Sesion = sesion;
             puesto.ReservadoHasta = null;
         }
 
@@ -181,7 +188,7 @@ internal sealed class TitularesDeSala(
 
     /// <summary>Un celular pide entrar a un rol ocupado: se le avisa al que lo tiene y corre el plazo.
     /// <c>Estado</c>: «Esperando», «Libre» (ya puede entrar), «Ocupado» (otro ya está esperando) o «Desalojado» (lo sacó el organizador).</summary>
-    public async Task<(string Estado, DateTimeOffset? Vence)> PedirAsync(string salaId, Rol rol, string conexionId, string instancia)
+    public async Task<(string Estado, DateTimeOffset? Vence)> PedirAsync(string salaId, Rol rol, string conexionId, string instancia, string? sesion = null)
     {
         Pendiente pendiente;
         string titular;
@@ -211,7 +218,7 @@ internal sealed class TitularesDeSala(
                     return ("Libre", null);
                 }
 
-                var enGracia = new Pendiente(conexionId, instancia, puesto.ReservadoHasta!.Value, new CancellationTokenSource());
+                var enGracia = new Pendiente(conexionId, instancia, puesto.ReservadoHasta!.Value, new CancellationTokenSource(), sesion);
                 puesto.Pendiente = enGracia;
                 _ = EsperarAsync(clave, enGracia);
                 return ("Esperando", enGracia.Vence);
@@ -222,7 +229,7 @@ internal sealed class TitularesDeSala(
                 return ("Libre", null);
             }
 
-            pendiente = new Pendiente(conexionId, instancia, tiempo.GetUtcNow() + Plazo, new CancellationTokenSource());
+            pendiente = new Pendiente(conexionId, instancia, tiempo.GetUtcNow() + Plazo, new CancellationTokenSource(), sesion);
             puesto.Pendiente = pendiente;
             titular = actual;
             _ = EsperarAsync(clave, pendiente);
@@ -337,6 +344,26 @@ internal sealed class TitularesDeSala(
         }
     }
 
+    /// <summary>R-SAL-14: la sesión de árbitro que deja el puesto ya no es la titular (al tocar «Salir» no desvincula la pantalla grande);
+    /// la que entra deja de contar como desplazada. Solo importa para el árbitro: la pantalla vinculada hereda su sesión.</summary>
+    private void MarcarDesplazada(Rol rol, string? saliente, string? entrante)
+    {
+        if (rol != Rol.Staff)
+        {
+            return;
+        }
+
+        if (entrante is not null)
+        {
+            desplazadas.Quitar(entrante);
+        }
+
+        if (saliente is not null && saliente != entrante)
+        {
+            desplazadas.Agregar(saliente);
+        }
+    }
+
     /// <summary>Este celular lo sacó el organizador y el organizador aún tiene el puesto (conectado o en su gracia).</summary>
     private bool Bloquea(Puesto puesto, string instancia) =>
         puesto.Desalojados.Contains(instancia) && puesto.Instancia != instancia && (puesto.ConexionId is not null || EnGracia(puesto));
@@ -374,8 +401,10 @@ internal sealed class TitularesDeSala(
             if (resultado is ResultadoDeEntrada.Permitida or ResultadoDeEntrada.Vencida)
             {
                 anterior = puesto.ConexionId;
+                MarcarDesplazada(clave.Rol, puesto.Sesion, pendiente.Sesion);
                 puesto.ConexionId = pendiente.ConexionId;
                 puesto.Instancia = pendiente.Instancia;
+                puesto.Sesion = pendiente.Sesion;
                 puesto.ReservadoHasta = null;
             }
         }
@@ -407,6 +436,9 @@ internal sealed class TitularesDeSala(
 
         public string? Instancia { get; set; }
 
+        /// <summary>La sesión (<c>ClaimSesion</c> de su cookie) del celular titular; la pantalla grande vinculada hereda la del árbitro.</summary>
+        public string? Sesion { get; set; }
+
         /// <summary>Si se cayó el titular: hasta cuándo su lugar queda guardado para su celular.</summary>
         public DateTimeOffset? ReservadoHasta { get; set; }
 
@@ -416,5 +448,5 @@ internal sealed class TitularesDeSala(
         public HashSet<string> Desalojados { get; } = [];
     }
 
-    private sealed record Pendiente(string ConexionId, string Instancia, DateTimeOffset Vence, CancellationTokenSource Cts);
+    private sealed record Pendiente(string ConexionId, string Instancia, DateTimeOffset Vence, CancellationTokenSource Cts, string? Sesion = null);
 }

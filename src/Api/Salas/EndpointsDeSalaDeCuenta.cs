@@ -31,16 +31,28 @@ internal static class EndpointsDeSalaDeCuenta
             return Results.Ok(new { arbitro = sala.CodigoArbitro, presentador = sala.CodigoPresentador });
         });
 
-        // Entra a su sala como árbitro: de ahí en adelante usa las mismas pantallas que cualquier árbitro, pero solo ve lo suyo.
-        g.MapPost("/entrar", async (HttpContext http, ServicioDeCuentas cuentas, ServicioDeSalas salas, HttpResponse respuesta, CancellationToken ct) =>
+        // Entra a su sala como árbitro (o, con `?rol=presentador`, como presentador; R-SAL-14): de ahí en adelante usa las mismas
+        // pantallas que cualquier árbitro o presentador, pero solo ve lo suyo.
+        g.MapPost("/entrar", async (string? rol, HttpContext http, ServicioDeCuentas cuentas, ServicioDeSalas salas, HttpResponse respuesta, CancellationToken ct) =>
         {
             respuesta.Headers.CacheControl = "no-store";
+            Rol? rolPedido = rol?.ToUpperInvariant() switch
+            {
+                null or "" or "ARBITRO" => Rol.Staff,
+                "PRESENTADOR" => Rol.Presentador,
+                _ => null,
+            };
+            if (rolPedido is null)
+            {
+                return Results.BadRequest();
+            }
+
             if (await AbrirAsync(http, cuentas, salas, ct) is not { } sala)
             {
                 return Results.Unauthorized();
             }
 
-            await IniciarSesionDeArbitroAsync(http, sala);
+            await IniciarSesionAsync(http, sala, rolPedido.Value);
             return Results.Ok(new { arbitro = sala.CodigoArbitro, presentador = sala.CodigoPresentador });
         });
 
@@ -71,10 +83,10 @@ internal static class EndpointsDeSalaDeCuenta
             }
 
             conexiones.Cortar(sala.Id, rol.Value);
-            if (rol == Rol.Staff && http.User.SalaId() is not null)
+            if (http.User.SalaId() is not null && Enum.TryParse<Rol>(http.User.FindFirstValue(ClaimTypes.Role), out var rolDeSesion) && rolDeSesion == rol)
             {
-                // Quien cambia el código del árbitro desde su propia sesión de árbitro no se queda fuera: su cookie se renueva.
-                await IniciarSesionDeArbitroAsync(http, sala);
+                // Quien cambia el código de su propio rol desde su sesión de sala (árbitro o presentador) no se queda fuera: su cookie se renueva.
+                await IniciarSesionAsync(http, sala, rol.Value);
             }
 
             return Results.Ok(new { arbitro = sala.CodigoArbitro, presentador = sala.CodigoPresentador });
@@ -86,15 +98,16 @@ internal static class EndpointsDeSalaDeCuenta
     private static async Task<SalaAbierta?> AbrirAsync(HttpContext http, ServicioDeCuentas cuentas, ServicioDeSalas salas, CancellationToken ct) =>
         await cuentas.PorIdAsync(IdDe(http)) is { } cuenta ? await salas.AbrirAsync(cuenta.Id, $"Juego de {cuenta.Nombre}", ct) : null;
 
-    /// <summary>Sesión de árbitro de la sala de la cuenta. Conserva la marca de la cuenta (y su sello): si la cuenta se borra o
-    /// cambia su contraseña, la sesión deja de valer igual que una sesión de cuenta.</summary>
-    private static Task IniciarSesionDeArbitroAsync(HttpContext http, SalaAbierta sala)
+    /// <summary>Sesión de árbitro o de presentador de la sala de la cuenta. Conserva la marca de la cuenta (y su sello): si la
+    /// cuenta se borra o cambia su contraseña, la sesión deja de valer igual que una sesión de cuenta.</summary>
+    private static Task IniciarSesionAsync(HttpContext http, SalaAbierta sala, Rol rol)
     {
+        var version = rol == Rol.Presentador ? sala.VersionPresentador : sala.VersionArbitro;
         var identidad = new ClaimsIdentity(
             [
-                new Claim(ClaimTypes.Role, nameof(Rol.Staff)),
+                new Claim(ClaimTypes.Role, rol.ToString()),
                 new Claim(EndpointsDeSesion.ClaimSala, sala.Id),
-                new Claim(EndpointsDeSesion.ClaimVersion, sala.VersionArbitro.ToString(CultureInfo.InvariantCulture)),
+                new Claim(EndpointsDeSesion.ClaimVersion, version.ToString(CultureInfo.InvariantCulture)),
                 new Claim(EndpointsDeCuentas.ClaimCuenta, IdDe(http)),
                 new Claim(EndpointsDeCuentas.ClaimSello, http.User.FindFirstValue(EndpointsDeCuentas.ClaimSello) ?? ""),
                 EndpointsDeSesion.NuevaSesion(),

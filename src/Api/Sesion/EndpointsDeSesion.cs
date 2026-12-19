@@ -119,9 +119,10 @@ internal static class EndpointsDeSesion
     {
         app.MapPost("/api/sesion", IniciarAsync);
         app.MapPost("/api/sesion/codigo", EntrarConCodigoAsync);
-        app.MapDelete("/api/sesion", async (HttpContext http, SesionesCerradas cerradas) =>
+        app.MapDelete("/api/sesion", async (HttpContext http, SesionesCerradas cerradas, SesionesDesplazadas desplazadas) =>
         {
-            if (http.User.IsInRole(nameof(Rol.Staff)) && http.User.FindFirstValue(ClaimSesion) is { } sesion)
+            // Un árbitro desplazado (R-SAL-14) solo cierra su propia cookie: la pantalla que vinculó sigue con el juego.
+            if (http.User.IsInRole(nameof(Rol.Staff)) && http.User.FindFirstValue(ClaimSesion) is { } sesion && !desplazadas.Desplazada(sesion))
             {
                 cerradas.Cerrar(sesion);
             }
