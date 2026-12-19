@@ -28,6 +28,7 @@ internal sealed partial class ServicioDeCuentas(
     public const string ClaimDeTerminos = "terminos";
     public const int IntentosDelCodigo = 5;
     public static readonly TimeSpan VigenciaDelCodigo = TimeSpan.FromMinutes(15);
+    public static readonly TimeSpan VigenciaDeLaTemporal = TimeSpan.FromHours(24);
 
     public bool HayCorreo => correo.Disponible;
 
@@ -125,7 +126,32 @@ internal sealed partial class ServicioDeCuentas(
             return null;
         }
 
+        if (cuenta.TemporalVenceEpochMs is { } vence && vence < tiempo.GetUtcNow().ToUnixTimeMilliseconds())
+        {
+            return null; // La contraseña temporal caducó: hay que pedir otra (R-ADM-02).
+        }
+
         await usuarios.ResetAccessFailedCountAsync(cuenta);
+        return cuenta;
+    }
+
+    /// <summary>Cambia la contraseña temporal por una propia y devuelve la cuenta lista para abrir sesión. Null si el correo, la
+    /// temporal (vigente) o la contraseña nueva no sirven; una nueva igual a la temporal tampoco sirve.</summary>
+    public async Task<Cuenta?> CambiarTemporalAsync(string? direccion, string? temporal, string? nueva)
+    {
+        if (string.IsNullOrEmpty(nueva) || nueva == temporal || !await ContrasenaValidaAsync(nueva)
+            || await EntrarAsync(direccion, temporal) is not { TemporalVenceEpochMs: not null } cuenta)
+        {
+            return null;
+        }
+
+        if (!(await usuarios.ChangePasswordAsync(cuenta, temporal!, nueva)).Succeeded)
+        {
+            return null;
+        }
+
+        cuenta.TemporalVenceEpochMs = null;
+        await usuarios.UpdateAsync(cuenta);
         return cuenta;
     }
 
@@ -155,6 +181,8 @@ internal sealed partial class ServicioDeCuentas(
 
         await usuarios.ResetAccessFailedCountAsync(cuenta);
         await usuarios.SetLockoutEndDateAsync(cuenta, null);
+        cuenta.TemporalVenceEpochMs = null;
+        await usuarios.UpdateAsync(cuenta);
         await usuarios.UpdateSecurityStampAsync(cuenta);
         return true;
     }
@@ -183,6 +211,142 @@ internal sealed partial class ServicioDeCuentas(
     }
 
     public Task<Cuenta?> PorIdAsync(string cuentaId) => usuarios.FindByIdAsync(cuentaId);
+
+    /// <summary>Lo que pasó con el superadmin al arrancar (R-ADM-02).</summary>
+    public enum ResultadoDelSuperadmin
+    {
+        SinCorreo,
+        CorreoInvalido,
+        YaExiste,
+        Promovida,
+        Creada,
+        ProveedorNoDisponible,
+        FallaDelCorreo,
+        Fallo,
+    }
+
+    /// <summary>Al arrancar: si todavía no hay superadmin, lo hace de la cuenta con ese correo. Una cuenta confirmada solo recibe el rol
+    /// (sin correo). Si no existe, o nunca se confirmó, se deja con una contraseña temporal de 24 horas que se manda a ese correo; si el
+    /// correo no sale, se deshace todo para reintentar en el próximo arranque. Reiniciar el servidor no repite nada.</summary>
+    public async Task<ResultadoDelSuperadmin> AsegurarSuperadminAsync(string? direccion, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(direccion))
+        {
+            return ResultadoDelSuperadmin.SinCorreo;
+        }
+
+        if (Normalizar(direccion) is not { } mail)
+        {
+            return ResultadoDelSuperadmin.CorreoInvalido;
+        }
+
+        await using (var db = await fabrica.CreateDbContextAsync(ct))
+        {
+            if (await db.Users.AnyAsync(u => u.Rol == RolDeCuenta.Superadmin, ct))
+            {
+                return ResultadoDelSuperadmin.YaExiste;
+            }
+        }
+
+        try
+        {
+            var cuenta = await usuarios.FindByEmailAsync(mail);
+            if (cuenta is { EmailConfirmed: true })
+            {
+                cuenta.Rol = RolDeCuenta.Superadmin;
+                return (await usuarios.UpdateAsync(cuenta)).Succeeded ? ResultadoDelSuperadmin.Promovida : ResultadoDelSuperadmin.Fallo;
+            }
+
+            if (!correo.Disponible)
+            {
+                return ResultadoDelSuperadmin.ProveedorNoDisponible;
+            }
+
+            var temporal = GenerarTemporal();
+            var vence = (tiempo.GetUtcNow() + VigenciaDeLaTemporal).ToUnixTimeMilliseconds();
+            var nueva = cuenta is null;
+            if (nueva)
+            {
+                cuenta = new Cuenta { UserName = mail, Email = mail, Nombre = "Superadmin", EmailConfirmed = true, Rol = RolDeCuenta.Superadmin, TemporalVenceEpochMs = vence };
+                if (!(await usuarios.CreateAsync(cuenta, temporal)).Succeeded)
+                {
+                    return ResultadoDelSuperadmin.Fallo;
+                }
+            }
+            else
+            {
+                // Nunca se confirmó: el correo es del operador, que ya demostró que lo controla al configurarlo.
+                cuenta!.Nombre = "Superadmin";
+                cuenta.EmailConfirmed = true;
+                cuenta.Rol = RolDeCuenta.Superadmin;
+                cuenta.TemporalVenceEpochMs = vence;
+                if (!(await usuarios.RemovePasswordAsync(cuenta)).Succeeded || !(await usuarios.AddPasswordAsync(cuenta, temporal)).Succeeded
+                    || !(await usuarios.UpdateAsync(cuenta)).Succeeded)
+                {
+                    return ResultadoDelSuperadmin.Fallo;
+                }
+
+                await usuarios.UpdateSecurityStampAsync(cuenta);
+            }
+
+            try
+            {
+                await correo.EnviarAsync(
+                    mail,
+                    "Tu cuenta de administración en Cien Chamacos Dijeron",
+                    $"Se creó tu cuenta de superadmin.\n\nContraseña temporal: {temporal}\n\nEntra con este correo y esa contraseña; el juego te pedirá elegir una propia. La temporal vence en 24 horas.",
+                    ct);
+            }
+#pragma warning disable CA1031 // Cualquier falla del proveedor se deshace igual: sin correo nadie sabría la contraseña.
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                LogFallaDeCorreo(logger, ex);
+                if (nueva)
+                {
+                    await usuarios.DeleteAsync(cuenta);
+                }
+                else
+                {
+                    cuenta.EmailConfirmed = false;
+                    cuenta.Rol = RolDeCuenta.Ninguno;
+                    cuenta.TemporalVenceEpochMs = null;
+                    await usuarios.UpdateAsync(cuenta);
+                }
+
+                return ResultadoDelSuperadmin.FallaDelCorreo;
+            }
+
+            return ResultadoDelSuperadmin.Creada;
+        }
+        catch (DbUpdateException)
+        {
+            // Otro arranque a la vez ganó el índice único del superadmin: ya existe.
+            return ResultadoDelSuperadmin.YaExiste;
+        }
+    }
+
+    /// <summary>16 caracteres sin los que se confunden (0, O, 1, l, I), con mayúscula y número para cumplir las reglas.</summary>
+    private string GenerarTemporal()
+    {
+        const string mayusculas = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+        const string todos = mayusculas + "abcdefghijkmnopqrstuvwxyz" + "23456789";
+        var letras = new char[16];
+        letras[0] = mayusculas[azar.Siguiente(mayusculas.Length)];
+        letras[1] = (char)('2' + azar.Siguiente(8));
+        for (var i = 2; i < letras.Length; i++)
+        {
+            letras[i] = todos[azar.Siguiente(todos.Length)];
+        }
+
+        for (var i = letras.Length - 1; i > 0; i--)
+        {
+            var j = azar.Siguiente(i + 1);
+            (letras[i], letras[j]) = (letras[j], letras[i]);
+        }
+
+        return new string(letras);
+    }
 
     /// <summary>El rol de administración de la cuenta, leído de la base de datos en cada llamada (R-ADM-01):
     /// una cuenta que no existe o sin confirmar no tiene ninguno.</summary>

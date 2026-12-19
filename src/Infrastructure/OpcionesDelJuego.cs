@@ -58,6 +58,10 @@ public sealed class OpcionesDelJuego
 
     public string CorreoRemitente { get; set; } = "";
 
+    /// <summary>Correo de quien administra todo (<c>Juego__CorreoSuperadmin</c>). Al arrancar, si todavía no hay superadmin, se crea esa
+    /// cuenta con una contraseña temporal que se manda por correo (R-ADM-02). Vacío: no se crea nada.</summary>
+    public string CorreoSuperadmin { get; set; } = "";
+
     public string CorreoRemitenteNombre { get; set; } = "Cien Chamacos Dijeron";
 
     /// <summary>Si /tablero puede abrirse sin vincular y mostrar el juego de la casa (la posada). En false, cada pantalla
