@@ -32,13 +32,13 @@ async function montar(opciones: { dueno: boolean; admin: boolean }) {
 }
 
 describe('MenuAdmin (Figma 22 · J3)', () => {
-  it('un admin ve el botón ADMIN y su menú con Preguntas activa y lo demás «pronto»', async () => {
+  it('un admin ve el botón ADMIN y su menú con Preguntas, Usuarios y Mi cuenta activas y Sesiones «pronto»', async () => {
     const { el, tocar } = await montar({ dueno: true, admin: true });
     expect(el.textContent).toContain(T.boton);
     await tocar(T.boton);
     expect(el.querySelector('[role=dialog]')).toBeTruthy();
     const opciones = [...el.querySelectorAll<HTMLButtonElement>('.opcion')];
-    expect(opciones.map((o) => o.disabled)).toEqual([false, true, true, true]);
+    expect(opciones.map((o) => o.disabled)).toEqual([false, false, true, false]);
     expect(el.textContent).toContain(T.preguntas.detalle);
   });
 
@@ -48,6 +48,16 @@ describe('MenuAdmin (Figma 22 · J3)', () => {
     await tocar(T.preguntas.nombre);
     expect(navegar).toHaveBeenCalledWith('/staff/preguntas');
     expect(el.querySelector('[role=dialog]')).toBeNull();
+  });
+
+  it('Usuarios y Mi cuenta llevan a sus pantallas', async () => {
+    const { tocar, navegar } = await montar({ dueno: true, admin: true });
+    await tocar(T.boton);
+    await tocar(T.usuarios.nombre);
+    expect(navegar).toHaveBeenLastCalledWith('/admin/usuarios');
+    await tocar(T.boton);
+    await tocar(T.cuenta.nombre);
+    expect(navegar).toHaveBeenLastCalledWith('/admin/cuenta');
   });
 
   it('CERRAR cierra el menú sin ir a ningún lado', async () => {

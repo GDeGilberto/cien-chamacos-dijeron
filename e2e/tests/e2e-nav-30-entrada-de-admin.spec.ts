@@ -32,7 +32,7 @@ test.describe('E2E-NAV-30 Entrada de admin', () => {
     await page.getByRole('button', { name: 'ADMIN' }).click();
     const menu = page.getByRole('dialog', { name: 'ADMINISTRACIÓN' });
     await expect(menu).toBeVisible();
-    await expect(menu.getByRole('button', { name: /USUARIOS/ })).toBeDisabled();
+    await expect(menu.getByRole('button', { name: /USUARIOS/ })).toBeEnabled();
     await menu.getByRole('button', { name: /PREGUNTAS/ }).click();
     await expect(page.getByRole('heading', { name: 'PREGUNTAS', exact: true })).toBeVisible();
     await expect(page.getByTestId('total')).toHaveText('12 preguntas');
