@@ -69,7 +69,7 @@ internal sealed partial class HubDeJuego(
         // R-SAL-13: un solo árbitro y un solo presentador por sala (con PIN, sin sala, no aplica). El mismo celular reemplaza al suyo.
         if (rol is Rol.Staff or Rol.Presentador && salaId is not null)
         {
-            var (entra, anterior, desalojado) = titulares.Intentar(salaId, rol, Context.ConnectionId, Instancia());
+            var (entra, anterior, desalojado) = titulares.Intentar(salaId, rol, Context.ConnectionId, Instancia(), Sesion());
             if (desalojado)
             {
                 throw new HubException("Desplazado: el organizador tomó el control");
@@ -121,7 +121,7 @@ internal sealed partial class HubDeJuego(
 
         // Si se corta el código de la sala, esta conexión (aunque aún no se haya unido) se corta con él.
         conexionesDeSala.Registrar(Context, salaId, rol);
-        var (estado, vence) = await titulares.PedirAsync(salaId, rol, Context.ConnectionId, Instancia());
+        var (estado, vence) = await titulares.PedirAsync(salaId, rol, Context.ConnectionId, Instancia(), Sesion());
         var puedeTomar = estado is not ("Libre" or "Desalojado") && await EsDuenoDeLaSalaAsync(salaId);
         return new RespuestaDePedirEntrada(estado, vence, puedeTomar);
     }
@@ -142,7 +142,7 @@ internal sealed partial class HubDeJuego(
         }
 
         conexionesDeSala.Registrar(Context, salaId, rol);
-        if (!await titulares.TomarAsync(salaId, rol, Context.ConnectionId, Instancia()))
+        if (!await titulares.TomarAsync(salaId, rol, Context.ConnectionId, Instancia(), Sesion()))
         {
             throw new HubException("Limitado: demasiadas tomas de control seguidas, espera un minuto");
         }
@@ -287,6 +287,9 @@ internal sealed partial class HubDeJuego(
             await Groups.RemoveFromGroupAsync(Context.ConnectionId, PublicadorSignalR.Grupo(anterior, rolAnterior));
         }
     }
+
+    /// <summary>La sesión (<c>ClaimSesion</c>) de la cookie de esta conexión; null si no la trae.</summary>
+    private string? Sesion() => Context.User?.FindFirst(EndpointsDeSesion.ClaimSesion)?.Value;
 
     /// <summary>La cookie trae la cuenta, la cuenta sigue vigente (existe y no cambió su contraseña) y es quien organizó esa sala abierta.</summary>
     private async Task<bool> EsDuenoDeLaSalaAsync(string salaId)
