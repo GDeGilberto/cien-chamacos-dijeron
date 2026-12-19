@@ -125,7 +125,7 @@ internal static class EndpointsDeCuentas
     private static async Task<IResult> YoAsync(HttpContext http, ServicioDeCuentas cuentas)
     {
         var cuenta = await cuentas.PorIdAsync(http.User.FindFirstValue(ClaimCuenta) ?? "");
-        return cuenta is null ? Results.Unauthorized() : Results.Ok(new { nombre = cuenta.Nombre, correo = cuenta.Email });
+        return cuenta is null ? Results.Unauthorized() : Results.Ok(new { nombre = cuenta.Nombre, correo = cuenta.Email, rol = cuenta.Rol.ToString().ToLowerInvariant() });
     }
 
     private static async Task IniciarSesionAsync(HttpContext http, Cuenta cuenta)
