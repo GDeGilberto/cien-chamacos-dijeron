@@ -45,5 +45,24 @@ internal static class EndpointsDeAdministracion
 
         // La usa el cliente para saber si puede abrir las pantallas de administración.
         g.MapGet("/acceso", () => Results.NoContent());
+
+        // Solo el superadmin lee la auditoría (R-ADM-06). Lo más nuevo primero; `antes` es el id de la última fila vista.
+        g.MapGet("/auditoria", async (long? antes, int? cuantas, ServicioDeAuditoria auditoria, CancellationToken ct) =>
+        {
+            var filas = await auditoria.ListarAsync(antes, cuantas ?? 50, ct);
+            return Results.Ok(new
+            {
+                registros = filas.Select(a => new
+                {
+                    id = a.Id,
+                    cuando = DateTimeOffset.FromUnixTimeMilliseconds(a.CuandoEpochMs),
+                    actor = a.ActorCorreo,
+                    accion = a.Accion,
+                    objetivo = a.Objetivo,
+                    detalle = a.Detalle,
+                }),
+                siguiente = filas.Count == 0 ? (long?)null : filas[^1].Id,
+            });
+        }).RequireAuthorization(PoliticasDeAdministracion.Superadmin);
     }
 }

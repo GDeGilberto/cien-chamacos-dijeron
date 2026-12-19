@@ -73,6 +73,7 @@ internal static class ServiciosDelJuego
             })
             .AddEntityFrameworkStores<JuegoDbContext>();
         services.AddScoped<ServicioDeCuentas>();
+        services.AddScoped<ServicioDeAuditoria>();
         services.AddHostedService<ArranqueDelJuego>();
         services.AddHostedService<RespaldoProgramado>();
         services.AddHostedService(sp => sp.GetRequiredService<CaducidadDePartidas>()); // después de recuperar
