@@ -1,0 +1,20 @@
+// Hojas de confirmación y botones grandes de las pantallas de administración (Figma 22 · J8 y J9). Compartido por Sesiones activas
+// y su espectador; con prefijo `hoja-` para no chocar con nada.
+.hoja-velo { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / 70%); }
+.hoja-velo.alto { z-index: 45; }
+.hoja { display: flex; flex-direction: column; gap: 10px; width: min(100%, 440px); max-height: 100%; overflow-y: auto; padding: 18px 16px; border: 2px solid var(--border-default); border-radius: 18px; background: var(--bg-surface); color: var(--text-primary); }
+.hoja p { margin: 0; }
+.hoja-titulo { margin: 0; font: 400 26px/1.1 var(--fuente-titulo); color: var(--color-blue-200); }
+.hoja-icono { color: var(--color-gold-500); }
+.hoja-alerta { color: var(--color-gold-500); }
+.hoja-error { color: var(--text-danger); }
+.hoja-boton { min-height: 52px; border: 2px solid var(--border-default); border-radius: var(--radius-lg); background: var(--color-navy-800); color: var(--text-primary); font: 400 22px/1 var(--fuente-titulo); cursor: pointer; }
+.hoja-boton:disabled { opacity: 0.45; cursor: default; }
+.hoja-boton.primario { border-color: var(--color-blue-700); background: var(--color-blue-700); }
+.hoja-boton.oro { border-color: var(--color-gold-500); background: var(--color-gold-500); color: var(--text-on-accent); }
+.hoja-boton.riesgo { min-height: 48px; border-color: var(--color-red-400); background: none; color: var(--color-red-400); font-size: 17px; }
+.hoja-boton.riesgo-lleno { border-color: var(--color-red-400); background: var(--color-red-400); color: var(--text-on-accent); }
+.hoja-campo { display: flex; flex-direction: column; gap: 6px; }
+.hoja-campo input { min-height: 52px; padding: 0 14px; border: 2px solid var(--border-default); border-radius: var(--radius-lg); background: var(--color-indigo-950); color: var(--text-primary); }
+.hoja-campo input[aria-invalid='true'] { border-color: var(--color-red-400); }
+.hoja-campo small { color: var(--text-secondary); }

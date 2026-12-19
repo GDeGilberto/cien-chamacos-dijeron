@@ -11,6 +11,7 @@ import {
 } from './contratos';
 import { ErrorDelServidor, EstadoTransporte, FUENTE_DE_VISTAS, MotivoDeDesplazo, ResultadoDeEntrada, SolicitudDeEntrada } from './fuente-de-vistas';
 import { RelojServidor } from './reloj-servidor';
+import { consumirTomaPendiente } from './toma-pendiente';
 import { TEXTOS, textoRechazo } from './textos';
 import { nuevoCommandId } from './uuid';
 
@@ -276,6 +277,8 @@ export class ConexionJuego implements OnDestroy {
       // La vista de Unirse es la completa: reemplaza a la actual salvo que ya haya llegado una más nueva.
       this.recibir(sobre, true);
       this.esperandoVistaNueva.set(false);
+      // El rol estaba libre: la toma que el admin confirmó ya no hace falta.
+      if (this.rol === 'Staff' || this.rol === 'Presentador') consumirTomaPendiente(this.rol);
       if (this.sonidoInformado) void this.enviarSonido();
     } catch (e) {
       if (this.destruido || partida !== this.partidaId) return;
@@ -316,6 +319,8 @@ export class ConexionJuego implements OnDestroy {
       this.libresSeguidos = 0;
       this.puedeTomar.set(r.puedeTomar === true);
       this.entrada.set(r.estado === 'Ocupado' ? { fase: 'ocupado' } : { fase: 'esperando', venceMs: Date.parse(r.vence ?? '') });
+      // R-ADM-22: el admin ya confirmó «Tomar el control» en Sesiones activas: se toma sin volver a preguntar.
+      if (r.puedeTomar === true && consumirTomaPendiente(rol)) void this.tomarControl();
     } catch {
       if (!this.destruido) this.temporizadorUnirse = setTimeout(() => void this.unirse(), REINTENTO_UNIRSE_MS);
     }

@@ -1,0 +1,166 @@
+<button type="button" class="volver c-cuerpo" (click)="volver()">‹ {{ t.volver }}</button>
+<h1 class="c-titulo">{{ t.titulo }}</h1>
+<p class="conteo c-cuerpo" aria-live="polite">{{ t.conteo(salas().length, enJuego()) }}</p>
+
+<label class="buscador">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" />
+    <path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+  </svg>
+  <input type="search" name="buscar" class="c-cuerpo-grande" [attr.aria-label]="t.buscar" [placeholder]="t.buscar" autocomplete="off" [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)" />
+</label>
+
+@switch (estado()) {
+  @case ('cargando') {
+    <p class="c-cuerpo-grande vacio" role="status">{{ t.cargando }}</p>
+  }
+  @case ('error') {
+    <div class="vacio" role="alert">
+      <p class="c-cuerpo-grande">{{ t.error }}</p>
+      <button type="button" class="hoja-boton" (click)="reintentar()">{{ t.reintentar }}</button>
+    </div>
+  }
+  @default {
+    @if (salas().length === 0) {
+      <div class="vacio centro">
+        <svg width="44" height="44" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M3 12h4l2-6 4 12 2-6h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <h2 class="c-titulo">{{ t.vacioTitulo }}</h2>
+        <p class="c-cuerpo-grande">{{ t.vacioDetalle }}</p>
+      </div>
+    } @else if (visibles().length === 0) {
+      <div class="vacio centro">
+        <h2 class="c-titulo">{{ t.sinResultadosTitulo }}</h2>
+        <p class="c-cuerpo-grande">{{ t.sinResultados(busqueda().trim()) }}</p>
+      </div>
+    } @else {
+      <ul class="salas">
+        @for (s of visibles(); track s.id) {
+          <li>
+            <button type="button" class="tarjeta" [class.tuya]="s.tuya" [attr.aria-label]="t.verSala(nombreDe(s))" (click)="abrir(s)">
+              <span class="fila">
+                <span class="nombre">{{ nombreDe(s) }}</span>
+                <span class="flecha" aria-hidden="true">›</span>
+              </span>
+              <span class="estado c-rotulo" [class.activo]="s.partida">{{ estadoDe(s) }}</span>
+              @if (s.partida; as p) {
+                <span class="marcador c-cuerpo">{{ p.a.nombre }} {{ p.a.puntos }} · {{ p.b.nombre }} {{ p.b.puntos }}</span>
+              }
+              <span class="chips">
+                <span class="chip c-rotulo" [class.on]="s.arbitro"><i aria-hidden="true"></i>{{ t.arbitro }}</span>
+                <span class="chip c-rotulo" [class.on]="s.presentador"><i aria-hidden="true"></i>{{ t.presentador }}</span>
+                @if (s.pantalla) {
+                  <span class="chip c-rotulo on"><i aria-hidden="true"></i>{{ t.pantalla }}</span>
+                }
+              </span>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  }
+}
+
+@if (abierta()) {
+  <div class="hoja-velo">
+    <div class="hoja" appDialogo (cerrar)="cerrarDetalle()" role="dialog" aria-modal="true" aria-labelledby="sesion-titulo">
+      @if (detalle(); as d) {
+        <h2 id="sesion-titulo" class="hoja-titulo">{{ nombreAbierta().toUpperCase() }}</h2>
+        <p class="resumen c-cuerpo" [class.activo]="d.partida">
+          {{ d.partida ? (d.partida.ronda ? t.enJuego + ' · ' + t.ronda(d.partida.ronda.numero, d.partida.ronda.total) : t.preparando) : t.sinPartida }}
+          @if (d.partida; as p) {
+            · {{ p.a.nombre }} {{ p.a.puntos }} · {{ p.b.nombre }} {{ p.b.puntos }}
+          }
+        </p>
+
+        @for (papel of ['arbitro', 'presentador']; track papel) {
+          <div class="rol">
+            <span class="punto" [class.on]="conexion($any(papel))" aria-hidden="true"></span>
+            <span class="rol-texto">
+              <b>{{ papel === 'arbitro' ? t.arbitro : t.presentador }}</b>
+              <small>{{ conexion($any(papel)) ? t.conectadoHace(hace(conexion($any(papel))!.desde)) : t.sinConectar }}</small>
+            </span>
+            <button type="button" class="tomar" (click)="pedirTomar($any(papel))">{{ t.tomar }}</button>
+            <button type="button" class="equis" [disabled]="!conexion($any(papel)) || trabajando()" [attr.aria-label]="t.desconectarRol(papel === 'arbitro' ? 'árbitro' : 'presentador')" (click)="desconectar($any(papel))">
+              <span aria-hidden="true">✕</span>
+            </button>
+          </div>
+        }
+        <div class="rol">
+          <span class="punto" [class.on]="conexion('pantalla')" aria-hidden="true"></span>
+          <span class="rol-texto">
+            <b>{{ t.pantallaGrande }}</b>
+            <small>{{ conexion('pantalla') ? t.conectada : t.sinConectar }}</small>
+          </span>
+        </div>
+
+        <button type="button" class="hoja-boton primario" (click)="verComoEspectador()">{{ t.espectador }}</button>
+        <button type="button" class="hoja-boton" (click)="pedir('codigos')">{{ t.cambiarCodigos }}</button>
+
+        <p class="peligro-titulo c-rotulo">{{ t.zonaDePeligro }}</p>
+        <div class="peligro">
+          <button type="button" class="hoja-boton riesgo" [disabled]="!d.partidaActiva" (click)="pedir('terminar')">{{ t.terminarPartida }}</button>
+          <button type="button" class="hoja-boton riesgo" (click)="pedir('cerrar')">{{ t.cerrarSala }}</button>
+        </div>
+        @if (d.espectadores > 0) {
+          <p class="nota c-nota">{{ t.mirando(d.espectadores) }}</p>
+        }
+      } @else {
+        <h2 id="sesion-titulo" class="hoja-titulo">{{ t.titulo }}</h2>
+        <p class="c-cuerpo-grande" role="status">{{ t.cargando }}</p>
+      }
+      <button type="button" class="hoja-boton" (click)="cerrarDetalle()">{{ t.cerrar }}</button>
+    </div>
+  </div>
+}
+
+@if (confirmacion(); as c) {
+  <div class="hoja-velo alto">
+    <div class="hoja" appDialogo (cerrar)="cerrarConfirmacion()" role="alertdialog" aria-modal="true" aria-labelledby="confirmar-titulo" aria-describedby="confirmar-detalle">
+      <svg class="hoja-icono" width="36" height="36" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+        <path d="M12 9v4M12 17h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+      </svg>
+      <h2 id="confirmar-titulo" class="hoja-titulo">{{ tituloDeConfirmacion(c) }}</h2>
+      <div id="confirmar-detalle" class="detalle">
+        @switch (c.tipo) {
+          @case ('tomar') {
+            <p class="c-cuerpo-grande">{{ hayConectado(c) ? t.tomarDetalle(titular(c)) : t.tomarLibre }}</p>
+            @if (jugandoEnLaPropia()) {
+              <p class="hoja-alerta c-rotulo">{{ t.jugandoEnTuSala }}</p>
+            }
+          }
+          @case ('codigos') {
+            <p class="c-cuerpo-grande">{{ t.cambiarDetalle }}</p>
+          }
+          @case ('terminar') {
+            <p class="c-cuerpo-grande">{{ t.terminarDetalle }}</p>
+          }
+          @case ('cerrar') {
+            <p class="c-cuerpo-grande">{{ t.cerrarDetalle }}</p>
+            <p class="hoja-alerta c-rotulo">{{ t.celulares(detalle()?.conexiones?.length ?? 0) }}</p>
+          }
+        }
+      </div>
+      @if (pideContrasena(c)) {
+        <label class="hoja-campo">
+          <span class="c-rotulo">{{ t.contrasena }}</span>
+          <input type="password" name="contrasena" class="c-cuerpo-grande" autocomplete="current-password" [attr.aria-invalid]="errorDeAccion() ? 'true' : null" [ngModel]="contrasena()" (ngModelChange)="contrasena.set($event)" (keydown.enter)="confirmar()" />
+          <small class="c-nota">{{ t.contrasenaAyuda }}</small>
+        </label>
+      }
+      @if (errorDeAccion(); as e) {
+        <p class="hoja-error c-cuerpo" role="alert">{{ e }}</p>
+      }
+      <button type="button" class="hoja-boton" [class.oro]="c.tipo === 'tomar' || c.tipo === 'codigos'" [class.riesgo-lleno]="c.tipo === 'terminar' || c.tipo === 'cerrar'" [disabled]="!puedeConfirmar(c)" (click)="confirmar()">
+        {{ trabajando() ? t.tomando : botonDeConfirmacion(c) }}
+      </button>
+      <button type="button" class="hoja-boton" [disabled]="trabajando()" (click)="cerrarConfirmacion()">{{ t.cancelar }}</button>
+    </div>
+  </div>
+}
+
+@if (aviso(); as a) {
+  <app-toast [texto]="a.texto" [error]="a.error" [etiquetaCerrar]="t.cerrarAviso" (cerrar)="aviso.set(null)" />
+}

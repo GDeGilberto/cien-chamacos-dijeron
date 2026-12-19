@@ -52,6 +52,19 @@ export const routes: Routes = [
     loadComponent: () => import('./features/preguntas/preguntas').then((m) => m.PantallaPreguntas),
     title: 'Preguntas · Cien Chamacos',
   },
+  // Sesiones activas (R-ADM-20): solo admin. El servidor vuelve a comprobar el rol en cada llamada; sin rol, a la portada.
+  {
+    path: 'admin/sesiones',
+    canMatch: [conAdmin],
+    loadComponent: () => import('./features/admin/sesiones/sesiones').then((m) => m.PantallaSesiones),
+    title: 'Sesiones activas · Cien Chamacos',
+  },
+  {
+    path: 'admin/sesiones/:salaId/ver',
+    canMatch: [conAdmin],
+    loadComponent: () => import('./features/admin/sesiones/espectador').then((m) => m.PantallaEspectador),
+    title: 'Espectador · Cien Chamacos',
+  },
   // Sin sesión de staff tampoco hay nada que ver aquí (R-ADM-03): a la portada, no al PIN.
   { path: 'staff/preguntas', redirectTo: '' },
   // Usuarios y Mi cuenta (R-ADM-10 a R-ADM-13): el servidor vuelve a comprobar el rol en cada llamada.

@@ -4,6 +4,7 @@ import { ResultadoComando, SobreComando, SobreVista, VistaStaff } from './contra
 import { ErrorDelServidor, EstadoTransporte, FUENTE_DE_VISTAS, FuenteDeVistas, OyenteDeVistas, RespuestaDePedirEntrada, RespuestaDeTomarControl } from './fuente-de-vistas';
 import { esperaEntreIntentos } from './conexion-juego';
 import { RelojServidor } from './reloj-servidor';
+import { marcarTomaPendiente } from './toma-pendiente';
 
 function vistaStaff(seq: number, turnoId = seq, partidaId = 'p1'): SobreVista {
   const equipo = { nombre: 'X', puntos: 0, enControl: false, jugadorEnTurno: null, avatar: 'chamaco', color: 'oro' };
@@ -379,6 +380,21 @@ describe('ConexionJuego · un solo titular por rol (R-SAL-13)', () => {
       conexion.pedirOtraVez();
       await pasar();
       expect(conexion.puedeTomar()).toBe(false);
+    });
+
+    it('R-ADM-22: si el admin ya confirmó en Sesiones activas, toma sola; si no hay confirmación, solo ofrece', async () => {
+      sessionStorage.clear();
+      await ocupadoComoDueno();
+      expect(fuente.tomas).toHaveLength(0);
+      expect(conexion.puedeTomar()).toBe(true);
+
+      marcarTomaPendiente('Staff');
+      await ocupadoComoDueno();
+      expect(fuente.tomas).toEqual(['Staff']);
+      // La confirmación se gasta: otra espera no toma otra vez.
+      await ocupadoComoDueno();
+      expect(fuente.tomas).toEqual(['Staff']);
+      sessionStorage.clear();
     });
 
     it('la ventana solo abre si puede tomar, y cancelar no manda nada', async () => {

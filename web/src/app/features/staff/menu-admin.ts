@@ -37,12 +37,10 @@ import { Dialogo } from '../../shared/ui/dialogo';
             <span class="texto"><b>{{ t.usuarios.nombre }}</b><small>{{ t.usuarios.detalle }}</small></span>
             <span aria-hidden="true">›</span>
           </button>
-          @for (o of pronto; track o.nombre) {
-            <button type="button" class="opcion" disabled>
-              <span class="texto"><b>{{ o.nombre }}</b><small>{{ o.detalle }}</small></span>
-              <span class="c-rotulo marca">{{ t.pronto }}</span>
-            </button>
-          }
+          <button type="button" class="opcion" (click)="ir('/admin/sesiones')">
+            <span class="texto"><b>{{ t.sesiones.nombre }}</b><small>{{ t.sesiones.detalle }}</small></span>
+            <span aria-hidden="true">›</span>
+          </button>
           <button type="button" class="opcion" (click)="ir('/admin/cuenta')">
             <span class="texto"><b>{{ t.cuenta.nombre }}</b><small>{{ t.cuenta.detalle }}</small></span>
             <span aria-hidden="true">›</span>
@@ -72,7 +70,6 @@ export class MenuAdmin implements OnInit {
   private readonly router = inject(Router);
 
   protected readonly t = TEXTOS.admin;
-  protected readonly pronto = [TEXTOS.admin.sesiones];
   protected readonly esAdmin = signal(false);
   protected readonly abierto = signal(false);
 
