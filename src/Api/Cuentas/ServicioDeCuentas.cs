@@ -213,6 +213,26 @@ internal sealed partial class ServicioDeCuentas(
 
     public Task<Cuenta?> PorIdAsync(string cuentaId) => usuarios.FindByIdAsync(cuentaId);
 
+    /// <summary>R-ADM-21: ¿esta es la contraseña actual de la cuenta? Para confirmar acciones destructivas. Un fallo cuenta como intento
+    /// fallido (5 seguidos bloquean 15 minutos, igual que al entrar) y una cuenta bloqueada no confirma nada.</summary>
+    public async Task<bool> ContrasenaActualAsync(string? cuentaId, string? contrasena)
+    {
+        if (string.IsNullOrEmpty(cuentaId) || string.IsNullOrEmpty(contrasena) || await usuarios.FindByIdAsync(cuentaId) is not { EmailConfirmed: true } cuenta
+            || await usuarios.IsLockedOutAsync(cuenta))
+        {
+            return false;
+        }
+
+        if (!await usuarios.CheckPasswordAsync(cuenta, contrasena))
+        {
+            await usuarios.AccessFailedAsync(cuenta);
+            return false;
+        }
+
+        await usuarios.ResetAccessFailedCountAsync(cuenta);
+        return true;
+    }
+
     /// <summary>Lo que pasó con el superadmin al arrancar (R-ADM-02).</summary>
     public enum ResultadoDelSuperadmin
     {

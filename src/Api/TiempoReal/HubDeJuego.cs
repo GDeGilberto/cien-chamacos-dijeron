@@ -1,9 +1,11 @@
+using CienChamacos.Api.Administracion;
 using CienChamacos.Api.Cuentas;
 using CienChamacos.Api.Salas;
 using CienChamacos.Api.Sesion;
 using CienChamacos.Application;
 using CienChamacos.Domain;
 using CienChamacos.Infrastructure;
+using CienChamacos.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;
 
@@ -25,18 +27,25 @@ internal sealed partial class HubDeJuego(
     TitularesDeSala titulares,
     ServicioDeSalas salas,
     ServicioDeCuentas cuentas,
+    ServicioDeAuditoria auditoria,
     ILogger<HubDeJuego> logger) : Hub
 {
     public const string Ruta = "/hub/juego";
 
     private const string ClavePartida = "partida";
     private const string ClaveRol = "rol";
+    private const string ClaveEspectador = "espectador";
 
     public async Task<SobreVista> Unirse(string partidaId, Rol rol)
     {
         if (rol is not (Rol.Tablero or Rol.Staff or Rol.Presentador))
         {
             throw new HubException("NoPermitido: rol desconocido");
+        }
+
+        if (Leer(ClaveEspectador) is not null)
+        {
+            throw new HubException("NoPermitido: esta conexión solo mira");
         }
 
         if (rol != Rol.Tablero && Context.User?.IsInRole(rol.ToString()) != true)
@@ -91,7 +100,7 @@ internal sealed partial class HubDeJuego(
             && Enum.TryParse<Rol>(rolDeSesion, out var rolCookie))
         {
             // La pantalla vinculada vale lo que valga el árbitro: se corta junto con él.
-            conexionesDeSala.Registrar(Context, deSala, rolCookie == Rol.Tablero ? Rol.Staff : rolCookie);
+            conexionesDeSala.Registrar(Context, deSala, rolCookie == Rol.Tablero ? Rol.Staff : rolCookie, rol);
         }
 
         await Groups.AddToGroupAsync(Context.ConnectionId, PublicadorSignalR.Grupo(partidaId, rol), Context.ConnectionAborted);
@@ -122,7 +131,7 @@ internal sealed partial class HubDeJuego(
         // Si se corta el código de la sala, esta conexión (aunque aún no se haya unido) se corta con él.
         conexionesDeSala.Registrar(Context, salaId, rol);
         var (estado, vence) = await titulares.PedirAsync(salaId, rol, Context.ConnectionId, Instancia(), Sesion());
-        var puedeTomar = estado is not ("Libre" or "Desalojado") && await EsDuenoDeLaSalaAsync(salaId);
+        var puedeTomar = estado is not ("Libre" or "Desalojado") && await PuedeTomarAsync(salaId);
         return new RespuestaDePedirEntrada(estado, vence, puedeTomar);
     }
 
@@ -136,7 +145,7 @@ internal sealed partial class HubDeJuego(
             throw new HubException("NoPermitido: no puedes tomar el control de ese rol");
         }
 
-        if (!await EsDuenoDeLaSalaAsync(salaId))
+        if (!await PuedeTomarAsync(salaId))
         {
             return new RespuestaDeTomarControl("NoEsDueno");
         }
@@ -152,6 +161,67 @@ internal sealed partial class HubDeJuego(
         var rolTexto = rol.ToString();
         LogTomaDeControl(logger, salaId, rolTexto, cuentaId, instancia);
         return new RespuestaDeTomarControl("Tomado");
+    }
+
+    /// <summary>R-ADM-25: la administración mira una sala en línea sin ser parte de ella. Solo lectura: se une a los grupos de las tres vistas pero
+    /// no cuenta como árbitro, presentador ni pantalla (no toca la pausa R-PAU-04 ni a los titulares) y no manda comandos. El rol se lee de la base
+    /// de datos en cada llamada. Sin partida en curso devuelve <c>PartidaId = null</c>: el cliente vuelve a llamar cuando aparezca una.</summary>
+    public async Task<RespuestaDeEspiar> Espiar(string salaId)
+    {
+        if (Leer(ClaveRol) is not null)
+        {
+            throw new HubException("NoPermitido: esta conexión ya es parte de la partida");
+        }
+
+        if (await AdminVigenteAsync() is null)
+        {
+            throw new HubException("NoPermitido: solo la administración puede mirar");
+        }
+
+        if (string.IsNullOrWhiteSpace(salaId) || await salas.AbiertaAsync(salaId, Context.ConnectionAborted) is null)
+        {
+            throw new HubException("NoEncontrada: esa sala no está abierta");
+        }
+
+        await SalirDeEspectadorAsync();
+        var yaMiraba = Leer(ClaveEspectador) is (string previa, _) && previa == salaId;
+        conexionesDeSala.RegistrarEspectador(Context, salaId);
+        if (!yaMiraba)
+        {
+            await auditoria.RegistrarAsync(Context.User, "espiar", salaId, null, Context.ConnectionAborted);
+        }
+
+        var activas = await log.PartidasActivasDeAsync(salaId, Context.ConnectionAborted);
+        var partidaId = activas.Count > 0 ? activas[0] : null;
+        if (partidaId is null || await servicio.EstadoAsync(partidaId, Context.ConnectionAborted) is not { } estado)
+        {
+            Context.Items[ClaveEspectador] = (salaId, (string?)null);
+            return new RespuestaDeEspiar(salaId, null, null, null, null);
+        }
+
+        foreach (var r in new[] { Rol.Tablero, Rol.Staff, Rol.Presentador })
+        {
+            await Groups.AddToGroupAsync(Context.ConnectionId, PublicadorSignalR.Grupo(partidaId, r), Context.ConnectionAborted);
+        }
+
+        Context.Items[ClaveEspectador] = (salaId, (string?)partidaId);
+        return new RespuestaDeEspiar(
+            salaId,
+            partidaId,
+            publicador.VistaActual(partidaId, Rol.Tablero, estado),
+            publicador.VistaActual(partidaId, Rol.Staff, estado),
+            publicador.VistaActual(partidaId, Rol.Presentador, estado));
+    }
+
+    private async Task SalirDeEspectadorAsync()
+    {
+        if (Leer(ClaveEspectador) is (_, string partidaAnterior))
+        {
+            foreach (var r in new[] { Rol.Tablero, Rol.Staff, Rol.Presentador })
+            {
+                await Groups.RemoveFromGroupAsync(Context.ConnectionId, PublicadorSignalR.Grupo(partidaAnterior, r));
+            }
+        }
     }
 
     /// <summary>R-SAL-13: el celular que ya está contesta si deja entrar a quien lo pidió.</summary>
@@ -182,6 +252,14 @@ internal sealed partial class HubDeJuego(
     public async Task<ResultadoComando> Enviar(SobreComando sobre)
     {
         ArgumentNullException.ThrowIfNull(sobre);
+        if (Leer(ClaveEspectador) is not null)
+        {
+            // R-ADM-25: el espectador es de solo lectura.
+            var soloMira = ResultadoComando.No(new Rechazo(CodigoRechazo.NoPermitido, "Estás mirando: no puedes mandar comandos"), 0);
+            await Clients.Caller.SendAsync(PublicadorSignalR.EventoAviso, new Aviso("Rechazado", soloMira.Rechazo!.Mensaje));
+            return soloMira;
+        }
+
         if (Leer(ClavePartida) is not string partidaId || Leer(ClaveRol) is not Rol rol)
         {
             throw new HubException("Primero llama a Unirse");
@@ -291,6 +369,26 @@ internal sealed partial class HubDeJuego(
     /// <summary>La sesión (<c>ClaimSesion</c>) de la cookie de esta conexión; null si no la trae.</summary>
     private string? Sesion() => Context.User?.FindFirst(EndpointsDeSesion.ClaimSesion)?.Value;
 
+    /// <summary>R-ADM-22: dueño de la sala, o una cuenta con rol de administración (leído de la base de datos ahora) y la sala abierta.</summary>
+    private async Task<bool> PuedeTomarAsync(string salaId) =>
+        await EsDuenoDeLaSalaAsync(salaId)
+        || (await AdminVigenteAsync() is not null && await salas.AbiertaAsync(salaId, Context.ConnectionAborted) is not null);
+
+    /// <summary>El id de la cuenta si la cookie trae una cuenta vigente (no PIN ni código) con rol de administración en la base de datos; si no, null.</summary>
+    private async Task<string?> AdminVigenteAsync()
+    {
+        var usuario = Context.User;
+        if (usuario?.FindFirst(EndpointsDeSesion.ClaimDeCasa) is not null
+            || usuario?.FindFirst(EndpointsDeCuentas.ClaimCuenta)?.Value is not { Length: > 0 } cuentaId
+            || usuario.FindFirst(EndpointsDeCuentas.ClaimSello)?.Value is not { } sello
+            || !await cuentas.VigenteAsync(cuentaId, sello))
+        {
+            return null;
+        }
+
+        return await cuentas.RolDeAsync(cuentaId) != RolDeCuenta.Ninguno ? cuentaId : null;
+    }
+
     /// <summary>La cookie trae la cuenta, la cuenta sigue vigente (existe y no cambió su contraseña) y es quien organizó esa sala abierta.</summary>
     private async Task<bool> EsDuenoDeLaSalaAsync(string salaId)
     {
@@ -348,3 +446,6 @@ internal sealed record RespuestaDePedirEntrada(string Estado, DateTimeOffset? Ve
 
 /// <summary>Lo que contesta <c>TomarControl</c>: «Tomado» o «NoEsDueno».</summary>
 internal sealed record RespuestaDeTomarControl(string Estado);
+
+/// <summary>Lo que contesta <c>Espiar</c> (R-ADM-25): la partida en curso de la sala y la última vista de cada pantalla. Sin partida, solo la sala.</summary>
+internal sealed record RespuestaDeEspiar(string SalaId, string? PartidaId, SobreVista? Tablero, SobreVista? Staff, SobreVista? Presentador);
