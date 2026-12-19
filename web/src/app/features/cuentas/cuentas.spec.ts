@@ -11,6 +11,7 @@ import { PantallaEntrarCuenta } from './entrar';
 import { PantallaCuentaLista } from './lista';
 import { PantallaNuevaContrasena } from './nueva';
 import { PantallaRecuperarCuenta } from './recuperar';
+import { PantallaCambiarTemporal } from './temporal';
 
 const T = TEXTOS.cuentas;
 
@@ -29,13 +30,15 @@ function api(respuestas: Partial<Record<keyof ApiCuentas, ResultadoCuenta>> = {}
     entrar: contesta('entrar'),
     olvide: contesta('olvide'),
     restablecer: contesta('restablecer'),
+    cambiarTemporal: contesta('cambiarTemporal'),
   } as unknown as ApiCuentas;
   return { falsa, llamadas };
 }
 
-async function montar<C>(pantalla: Type<C>, falsa: ApiCuentas, correoPrevio = '') {
+async function montar<C>(pantalla: Type<C>, falsa: ApiCuentas, correoPrevio = '', temporalPrevia = '') {
   TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: API_CUENTAS, useValue: falsa }] });
   TestBed.inject(FlujoDeCuenta).correo = correoPrevio;
+  TestBed.inject(FlujoDeCuenta).temporal = temporalPrevia;
   const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
   const f: ComponentFixture<C> = TestBed.createComponent(pantalla);
   f.detectChanges();
@@ -81,6 +84,19 @@ describe('Cuentas · entrar (A2 / G1)', () => {
     expect(el.querySelector('[role=alert]')?.textContent).toContain(T.entrar.noCoincide);
     expect(el.querySelectorAll('input[aria-invalid=true]').length).toBe(2);
     expect(navegar).not.toHaveBeenCalledWith(['/organizar'], expect.anything());
+  });
+
+  it('con la contraseña temporal del superadmin sigue a cambiarla, sin sesión todavía (R-ADM-02)', async () => {
+    const { falsa } = api({ entrar: 'debeCambiar' });
+    const { escribir, tocar, navegar } = await montar(PantallaEntrarCuenta, falsa);
+    escribir(0, 'dueno@correo.com');
+    escribir(1, 'Xk7Pq92Lm4Zr');
+    await tocar(T.entrar.entrar);
+    expect(navegar).toHaveBeenCalledWith(['/cuenta/temporal'], { replaceUrl: true });
+    expect(navegar).not.toHaveBeenCalledWith(['/organizar'], expect.anything());
+    const flujo = TestBed.inject(FlujoDeCuenta);
+    expect(flujo.correo).toBe('dueno@correo.com');
+    expect(flujo.temporal).toBe('Xk7Pq92Lm4Zr');
   });
 
   it('con demasiados intentos lo dice', async () => {
@@ -370,5 +386,65 @@ describe('Cuentas · /organizar (abre la sala y sigue al árbitro)', () => {
     }));
     expect(el.querySelector('[role=alert]')?.textContent).toContain(T.sinRespuesta);
     expect(tocarReintento()).toBeTruthy();
+  });
+});
+
+describe('Cuentas · cambiar la contraseña temporal (Figma 22 · J2, R-ADM-02)', () => {
+  const TEMPORAL = 'Xk7Pq92Lm4Zr';
+
+  it('guarda la contraseña propia con la temporal que acertó y sigue a /organizar', async () => {
+    const { falsa, llamadas } = api();
+    const { escribir, tocar, navegar } = await montar(PantallaCambiarTemporal, falsa, 'dueno@correo.com', TEMPORAL);
+    escribir(0, 'MiClave2027');
+    escribir(1, 'MiClave2027');
+    await tocar(T.temporal.boton);
+    expect(llamadas).toEqual([['cambiarTemporal', 'dueno@correo.com', TEMPORAL, 'MiClave2027']]);
+    expect(navegar).toHaveBeenCalledWith(['/organizar'], { replaceUrl: true });
+    expect(TestBed.inject(FlujoDeCuenta).temporal).toBe('');
+  });
+
+  it('si las dos contraseñas no son iguales avisa y no llama al servidor', async () => {
+    const { falsa, llamadas } = api();
+    const { el, escribir, tocar } = await montar(PantallaCambiarTemporal, falsa, 'dueno@correo.com', TEMPORAL);
+    escribir(0, 'MiClave2027');
+    escribir(1, 'MiClave2028');
+    await tocar(T.temporal.boton);
+    expect(llamadas).toEqual([]);
+    expect(el.querySelector('[role=alert]')?.textContent).toContain(T.temporal.noIguales);
+  });
+
+  it('una contraseña que no cumple o que es la temporal no se manda', async () => {
+    const { falsa, llamadas } = api();
+    const { el, escribir, tocar } = await montar(PantallaCambiarTemporal, falsa, 'dueno@correo.com', TEMPORAL);
+    escribir(0, 'corta');
+    escribir(1, 'corta');
+    await tocar(T.temporal.boton);
+    escribir(0, TEMPORAL);
+    escribir(1, TEMPORAL);
+    await tocar(T.temporal.boton);
+    expect(llamadas).toEqual([]);
+    expect(el.querySelector('[role=alert]')?.textContent).toContain(T.temporal.noSirve);
+  });
+
+  it('si el servidor no la acepta (venció) lo dice y no entra', async () => {
+    const { falsa } = api({ cambiarTemporal: 'invalido' });
+    const { el, escribir, tocar, navegar } = await montar(PantallaCambiarTemporal, falsa, 'dueno@correo.com', TEMPORAL);
+    escribir(0, 'MiClave2027');
+    escribir(1, 'MiClave2027');
+    await tocar(T.temporal.boton);
+    expect(el.querySelector('[role=alert]')?.textContent).toContain(T.temporal.noSirve);
+    expect(navegar).not.toHaveBeenCalledWith(['/organizar'], expect.anything());
+  });
+
+  it('sin la temporal en memoria (se recargó) vuelve a entrar', async () => {
+    const { navegar } = await montar(PantallaCambiarTemporal, api().falsa, 'dueno@correo.com', '');
+    expect(navegar).toHaveBeenCalledWith(['/entrar'], { replaceUrl: true });
+  });
+
+  it('SALIR olvida la temporal y vuelve a la portada', async () => {
+    const { tocar, navegar } = await montar(PantallaCambiarTemporal, api().falsa, 'dueno@correo.com', TEMPORAL);
+    await tocar(T.temporal.salir);
+    expect(navegar).toHaveBeenCalledWith(['/'], { replaceUrl: true });
+    expect(TestBed.inject(FlujoDeCuenta).temporal).toBe('');
   });
 });

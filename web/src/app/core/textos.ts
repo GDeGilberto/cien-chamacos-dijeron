@@ -44,6 +44,17 @@ export const TEXTOS = {
     volver: '‹ Volver',
     proyector: '‹ Salir del proyector',
   },
+  /** Menú de administración (Figma 22 · J3). */
+  admin: {
+    boton: 'ADMIN',
+    titulo: 'ADMINISTRACIÓN',
+    cerrar: 'CERRAR',
+    pronto: 'PRONTO',
+    preguntas: { nombre: 'PREGUNTAS', detalle: 'Ver, agregar, editar e importar' },
+    usuarios: { nombre: 'USUARIOS', detalle: 'Ver cuentas, editar datos y dar rol admin' },
+    sesiones: { nombre: 'SESIONES ACTIVAS', detalle: 'Ver salas en línea, mirar o tomar el control' },
+    cuenta: { nombre: 'MI CUENTA', detalle: 'Cambiar mi correo o mi contraseña' },
+  },
   invitar: {
     boton: 'INVITAR PRESENTADOR',
     opcion: 'Invitar presentador',
@@ -530,6 +541,17 @@ export const TEXTOS = {
     bloqueado: 'Demasiados intentos. Espera un minuto.',
     /** No está en el Figma. */
     sinRespuesta: 'No hay respuesta del servidor. Revisa tu internet.',
+    /** Cambio de la contraseña temporal del superadmin (Figma 22 · J2). */
+    temporal: {
+      titulo: 'CAMBIA TU CONTRASEÑA',
+      apoyo: 'Entraste con la contraseña temporal. Crea la tuya para continuar.',
+      nueva: 'NUEVA CONTRASEÑA',
+      repite: 'REPITE LA CONTRASEÑA',
+      boton: 'GUARDAR Y ENTRAR',
+      salir: 'SALIR',
+      noIguales: 'Las contraseñas no son iguales.',
+      noSirve: 'Revisa que cumpla las reglas y que no sea la temporal. Si la temporal ya venció (24 horas), pide otra con «Olvidé mi contraseña».',
+    },
     entrar: {
       titulo: 'ENTRA A TU CUENTA',
       apoyo: 'Solo quien organiza. Tus invitados no necesitan cuenta.',
