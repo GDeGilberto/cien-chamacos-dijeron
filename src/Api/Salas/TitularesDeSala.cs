@@ -28,27 +28,39 @@ internal sealed class TitularesDeSala(
     public const string EventoSolicitudCancelada = "SolicitudCancelada";
     public const string EventoResuelta = "EntradaResuelta";
     public const string EventoDesplazado = "Desplazado";
+    public const string MotivoCedio = "Cedio";
+    public const string MotivoOrganizador = "Organizador";
+
+    /// <summary>Tope de tomas de control por sala y rol (R-SAL-14): evita rebotar al titular en bucle.</summary>
+    private const int TomasPorMinuto = 3;
 
     private readonly Lock _candado = new();
     private readonly Dictionary<(string SalaId, Rol Rol), Puesto> _puestos = [];
+    private readonly Dictionary<(string SalaId, Rol Rol), Queue<DateTimeOffset>> _tomas = [];
 
     private TimeSpan Gracia => TimeSpan.FromSeconds(Math.Max(0, opciones.Value.GraciaDeTitularSegundos));
 
     private TimeSpan Plazo => TimeSpan.FromSeconds(Math.Max(1, opciones.Value.PlazoDeEntradaSegundos));
 
     /// <summary>Entra si el rol está libre o ya es de este mismo celular. Devuelve la conexión anterior de ese celular (para cortarla)
-    /// o <c>null</c>; <c>Entra == false</c> si lo tiene otro celular.</summary>
-    public (bool Entra, string? Anterior) Intentar(string salaId, Rol rol, string conexionId, string instancia)
+    /// o <c>null</c>; <c>Entra == false</c> si lo tiene otro celular. <c>Desalojado</c>: este celular lo sacó el organizador y mientras
+    /// él tenga el puesto no vuelve a pedir entrar.</summary>
+    public (bool Entra, string? Anterior, bool Desalojado) Intentar(string salaId, Rol rol, string conexionId, string instancia)
     {
         lock (_candado)
         {
             var clave = (salaId, rol);
+            if (_puestos.TryGetValue(clave, out var delOrganizador) && Bloquea(delOrganizador, instancia))
+            {
+                return (false, null, true);
+            }
+
             if (!_puestos.TryGetValue(clave, out var puesto) || puesto.ConexionId is null)
             {
                 // Se cayó hace un instante y su lugar sigue guardado para él: otro celular tiene que esperar.
                 if (puesto is { Instancia: { } reservado } && reservado != instancia && EnGracia(puesto))
                 {
-                    return (false, null);
+                    return (false, null, false);
                 }
 
                 if (puesto?.Pendiente is { } esperaba)
@@ -60,7 +72,7 @@ internal sealed class TitularesDeSala(
                 }
 
                 _puestos[clave] = new Puesto { ConexionId = conexionId, Instancia = instancia };
-                return (true, null);
+                return (true, null, false);
             }
 
             if (puesto.ConexionId == conexionId || puesto.Instancia == instancia)
@@ -68,11 +80,93 @@ internal sealed class TitularesDeSala(
                 var anterior = puesto.ConexionId == conexionId ? null : puesto.ConexionId;
                 puesto.ConexionId = conexionId;
                 puesto.Instancia = instancia;
-                return (true, anterior);
+                return (true, anterior, false);
             }
 
-            return (false, null);
+            return (false, null, false);
         }
+    }
+
+    /// <summary>El dueño de la cuenta toma el rol sin permiso del titular (R-SAL-14). Quien ocupaba el rol sale avisado (<c>Desplazado</c>
+    /// con motivo «Organizador») y se corta; si alguien esperaba entrar, su espera termina («Desplazada», o «Permitida» si era el propio
+    /// dueño). Un titular caído en su gracia pierde su lugar guardado. <c>false</c>: se pasó del tope de tomas por minuto.</summary>
+    public async Task<bool> TomarAsync(string salaId, Rol rol, string conexionId, string instancia)
+    {
+        string? anterior = null;
+        string? mismoCelular = null;
+        Pendiente? esperaba = null;
+        lock (_candado)
+        {
+            var clave = (salaId, rol);
+            var ahora = tiempo.GetUtcNow();
+            if (!_tomas.TryGetValue(clave, out var recientes))
+            {
+                recientes = [];
+                _tomas[clave] = recientes;
+            }
+
+            while (recientes.Count > 0 && ahora - recientes.Peek() >= TimeSpan.FromMinutes(1))
+            {
+                recientes.Dequeue();
+            }
+
+            _puestos.TryGetValue(clave, out var puesto);
+            var yaEsSuyo = puesto is { ConexionId: not null } && (puesto.ConexionId == conexionId || puesto.Instancia == instancia);
+            if (!yaEsSuyo && recientes.Count >= TomasPorMinuto)
+            {
+                return false;
+            }
+
+            if (puesto is null)
+            {
+                _puestos[clave] = new Puesto { ConexionId = conexionId, Instancia = instancia };
+                recientes.Enqueue(ahora);
+                return true;
+            }
+
+            esperaba = puesto.Pendiente;
+            puesto.Pendiente = null;
+            esperaba?.Cts.Cancel();
+
+            if (yaEsSuyo)
+            {
+                // Es su mismo celular (quizá otra conexión): no hay a quién sacar, solo se corta en silencio su conexión anterior.
+                mismoCelular = puesto.ConexionId == conexionId ? null : puesto.ConexionId;
+            }
+            else
+            {
+                anterior = puesto.ConexionId;
+                if (puesto.Instancia is { } sacado && sacado != instancia)
+                {
+                    puesto.Desalojados.Add(sacado);
+                }
+
+                recientes.Enqueue(ahora);
+            }
+
+            puesto.Desalojados.Remove(instancia);
+            puesto.ConexionId = conexionId;
+            puesto.Instancia = instancia;
+            puesto.ReservadoHasta = null;
+        }
+
+        if (esperaba is not null && esperaba.ConexionId != conexionId)
+        {
+            var resultado = esperaba.Instancia == instancia ? nameof(ResultadoDeEntrada.Permitida) : "Desplazada";
+            await hub.Clients.Client(esperaba.ConexionId).SendAsync(EventoResuelta, new { resultado });
+        }
+
+        if (mismoCelular is not null)
+        {
+            conexiones.CortarConexion(mismoCelular);
+        }
+
+        if (anterior is not null && anterior != conexionId)
+        {
+            await DesalojarAsync(anterior, rol, MotivoOrganizador);
+        }
+
+        return true;
     }
 
     /// <summary>¿Esta conexión es hoy la titular de ese rol en la sala? Una conexión desplazada deja de serlo en el mismo instante,
@@ -86,7 +180,7 @@ internal sealed class TitularesDeSala(
     }
 
     /// <summary>Un celular pide entrar a un rol ocupado: se le avisa al que lo tiene y corre el plazo.
-    /// <c>Estado</c>: «Esperando», «Libre» (ya puede entrar) u «Ocupado» (otro ya está esperando).</summary>
+    /// <c>Estado</c>: «Esperando», «Libre» (ya puede entrar), «Ocupado» (otro ya está esperando) o «Desalojado» (lo sacó el organizador).</summary>
     public async Task<(string Estado, DateTimeOffset? Vence)> PedirAsync(string salaId, Rol rol, string conexionId, string instancia)
     {
         Pendiente pendiente;
@@ -97,6 +191,11 @@ internal sealed class TitularesDeSala(
             if (!_puestos.TryGetValue(clave, out var puesto) || puesto.Instancia == instancia)
             {
                 return ("Libre", null);
+            }
+
+            if (Bloquea(puesto, instancia))
+            {
+                return ("Desalojado", null);
             }
 
             if (puesto.Pendiente is { } existente)
@@ -238,6 +337,10 @@ internal sealed class TitularesDeSala(
         }
     }
 
+    /// <summary>Este celular lo sacó el organizador y el organizador aún tiene el puesto (conectado o en su gracia).</summary>
+    private bool Bloquea(Puesto puesto, string instancia) =>
+        puesto.Desalojados.Contains(instancia) && puesto.Instancia != instancia && (puesto.ConexionId is not null || EnGracia(puesto));
+
     private bool EnGracia(Puesto puesto) => puesto.ReservadoHasta is { } hasta && hasta > tiempo.GetUtcNow();
 
     private async Task EsperarAsync((string SalaId, Rol Rol) clave, Pendiente pendiente)
@@ -280,14 +383,15 @@ internal sealed class TitularesDeSala(
         await hub.Clients.Client(pendiente.ConexionId).SendAsync(EventoResuelta, new { resultado = resultado.ToString() });
         if (anterior is not null && anterior != pendiente.ConexionId)
         {
-            await DesalojarAsync(anterior, clave.Rol);
+            await DesalojarAsync(anterior, clave.Rol, MotivoCedio);
         }
     }
 
-    /// <summary>Primero se le avisa al que sale y luego se corta su conexión; al reconectar tendrá que pedirlo (ya no es el titular).</summary>
-    private async Task DesalojarAsync(string conexionId, Rol rol)
+    /// <summary>Primero se le avisa al que sale y luego se corta su conexión; al reconectar tendrá que pedirlo (ya no es el titular).
+    /// <paramref name="motivo"/>: «Cedio» (dejó entrar a otro o no contestó) u «Organizador» (el dueño de la cuenta tomó el control).</summary>
+    private async Task DesalojarAsync(string conexionId, Rol rol, string motivo)
     {
-        await hub.Clients.Client(conexionId).SendAsync(EventoDesplazado, new { rol = rol.ToString() });
+        await hub.Clients.Client(conexionId).SendAsync(EventoDesplazado, new { rol = rol.ToString(), motivo });
 
         // Un instante después, para que le llegue el aviso (y su propia respuesta, si fue quien dijo «Dejar entrar»).
         _ = Task.Run(async () =>
@@ -307,6 +411,9 @@ internal sealed class TitularesDeSala(
         public DateTimeOffset? ReservadoHasta { get; set; }
 
         public Pendiente? Pendiente { get; set; }
+
+        /// <summary>Celulares que el organizador sacó al tomar el control; no vuelven a pedir entrar mientras él conserve el puesto.</summary>
+        public HashSet<string> Desalojados { get; } = [];
     }
 
     private sealed record Pendiente(string ConexionId, string Instancia, DateTimeOffset Vence, CancellationTokenSource Cts);

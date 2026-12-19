@@ -1,3 +1,4 @@
+using CienChamacos.Api.Cuentas;
 using CienChamacos.Api.Salas;
 using CienChamacos.Api.Sesion;
 using CienChamacos.Application;
@@ -22,6 +23,8 @@ internal sealed partial class HubDeJuego(
     IOptions<OpcionesDelJuego> opciones,
     ConexionesDeSala conexionesDeSala,
     TitularesDeSala titulares,
+    ServicioDeSalas salas,
+    ServicioDeCuentas cuentas,
     ILogger<HubDeJuego> logger) : Hub
 {
     public const string Ruta = "/hub/juego";
@@ -66,7 +69,12 @@ internal sealed partial class HubDeJuego(
         // R-SAL-13: un solo árbitro y un solo presentador por sala (con PIN, sin sala, no aplica). El mismo celular reemplaza al suyo.
         if (rol is Rol.Staff or Rol.Presentador && salaId is not null)
         {
-            var (entra, anterior) = titulares.Intentar(salaId, rol, Context.ConnectionId, Instancia());
+            var (entra, anterior, desalojado) = titulares.Intentar(salaId, rol, Context.ConnectionId, Instancia());
+            if (desalojado)
+            {
+                throw new HubException("Desplazado: el organizador tomó el control");
+            }
+
             if (!entra)
             {
                 throw new HubException($"Ocupado: ya hay otro celular como {(rol == Rol.Staff ? "árbitro" : "presentador")}");
@@ -114,7 +122,36 @@ internal sealed partial class HubDeJuego(
         // Si se corta el código de la sala, esta conexión (aunque aún no se haya unido) se corta con él.
         conexionesDeSala.Registrar(Context, salaId, rol);
         var (estado, vence) = await titulares.PedirAsync(salaId, rol, Context.ConnectionId, Instancia());
-        return new RespuestaDePedirEntrada(estado, vence);
+        var puedeTomar = estado is not ("Libre" or "Desalojado") && await EsDuenoDeLaSalaAsync(salaId);
+        return new RespuestaDePedirEntrada(estado, vence, puedeTomar);
+    }
+
+    /// <summary>R-SAL-14: el dueño de la cuenta toma el árbitro o el presentador sin permiso del que lo tiene. El servidor vuelve a
+    /// comprobar en cada llamada que la cuenta siga vigente y sea la anfitriona de esa sala (nada del cliente cuenta como prueba).
+    /// <c>Tomado</c>: ya es el titular y debe llamar a <see cref="Unirse"/>. <c>NoEsDueno</c>: no puede (invitado con código, cuenta ajena…).</summary>
+    public async Task<RespuestaDeTomarControl> TomarControl(Rol rol)
+    {
+        if (rol is not (Rol.Staff or Rol.Presentador) || Context.User?.IsInRole(rol.ToString()) != true || Context.User.SalaDeJuego() is not { } salaId)
+        {
+            throw new HubException("NoPermitido: no puedes tomar el control de ese rol");
+        }
+
+        if (!await EsDuenoDeLaSalaAsync(salaId))
+        {
+            return new RespuestaDeTomarControl("NoEsDueno");
+        }
+
+        conexionesDeSala.Registrar(Context, salaId, rol);
+        if (!await titulares.TomarAsync(salaId, rol, Context.ConnectionId, Instancia()))
+        {
+            throw new HubException("Limitado: demasiadas tomas de control seguidas, espera un minuto");
+        }
+
+        var cuentaId = Context.User.FindFirst(EndpointsDeCuentas.ClaimCuenta)?.Value ?? "";
+        var instancia = Instancia();
+        var rolTexto = rol.ToString();
+        LogTomaDeControl(logger, salaId, rolTexto, cuentaId, instancia);
+        return new RespuestaDeTomarControl("Tomado");
     }
 
     /// <summary>R-SAL-13: el celular que ya está contesta si deja entrar a quien lo pidió.</summary>
@@ -251,6 +288,20 @@ internal sealed partial class HubDeJuego(
         }
     }
 
+    /// <summary>La cookie trae la cuenta, la cuenta sigue vigente (existe y no cambió su contraseña) y es quien organizó esa sala abierta.</summary>
+    private async Task<bool> EsDuenoDeLaSalaAsync(string salaId)
+    {
+        var usuario = Context.User;
+        if (usuario?.FindFirst(EndpointsDeSesion.ClaimDeCasa) is not null
+            || usuario?.FindFirst(EndpointsDeCuentas.ClaimCuenta)?.Value is not { Length: > 0 } cuentaId
+            || usuario.FindFirst(EndpointsDeCuentas.ClaimSello)?.Value is not { } sello)
+        {
+            return false;
+        }
+
+        return await cuentas.VigenteAsync(cuentaId, sello) && await salas.EsAnfitrionAsync(salaId, cuentaId, Context.ConnectionAborted);
+    }
+
     /// <summary>Identifica este celular (un valor guardado en el navegador que viaja en la URL de conexión). Si no llega o no sirve,
     /// cada conexión cuenta como un celular distinto.</summary>
     private string Instancia()
@@ -278,6 +329,9 @@ internal sealed partial class HubDeJuego(
         return (await log.PartidasActivasDeAsync(null, Context.ConnectionAborted)).Contains(partidaId);
     }
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "El dueño tomó el control de {Rol} en la sala {SalaId} (cuenta {CuentaId}, celular {Instancia})")]
+    private static partial void LogTomaDeControl(ILogger logger, string salaId, string rol, string cuentaId, string instancia);
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "No se pudo avisar al staff el estado del tablero de la partida {PartidaId}")]
     private static partial void LogFallaAlPublicarTablero(ILogger logger, Exception ex, string partidaId);
 
@@ -285,5 +339,9 @@ internal sealed partial class HubDeJuego(
     private static partial void LogFallaAlGuardar(ILogger logger, Exception ex, string tipo, string partidaId);
 }
 
-/// <summary>Lo que contesta <c>PedirEntrada</c>: «Esperando» (con la hora en que vence), «Libre» (ya puede entrar) u «Ocupado» (otro celular ya está esperando).</summary>
-internal sealed record RespuestaDePedirEntrada(string Estado, DateTimeOffset? Vence);
+/// <summary>Lo que contesta <c>PedirEntrada</c>: «Esperando» (con la hora en que vence), «Libre» (ya puede entrar), «Ocupado» (otro celular ya
+/// está esperando) o «Desalojado» (lo sacó el organizador). <c>PuedeTomar</c>: quien pregunta es el dueño de la sala y puede tomar el control.</summary>
+internal sealed record RespuestaDePedirEntrada(string Estado, DateTimeOffset? Vence, bool PuedeTomar = false);
+
+/// <summary>Lo que contesta <c>TomarControl</c>: «Tomado» o «NoEsDueno».</summary>
+internal sealed record RespuestaDeTomarControl(string Estado);

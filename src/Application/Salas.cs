@@ -183,6 +183,18 @@ public sealed class ServicioDeSalas(IRepositorioDeSalas salas, IProtectorDeCodig
             && acceso.Version == (acceso.Rol == Rol.Staff ? sala.Arbitro.Version : sala.Presentador.Version);
     }
 
+    /// <summary>Si esta cuenta es quien organizó la sala y la sala sigue abierta. La sala de casa (PIN) no tiene dueño de cuenta.</summary>
+    public async Task<bool> EsAnfitrionAsync(string salaId, string cuentaId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(cuentaId) || cuentaId == Casa)
+        {
+            return false;
+        }
+
+        var sala = await salas.PorIdAsync(salaId, ct);
+        return sala is { Cerrada: null } && sala.AnfitrionId == cuentaId;
+    }
+
     public void Dispose() => _turno.Dispose();
 
     private async Task<CodigoGuardado> CodigoLibreAsync(string? otra, int version, CancellationToken ct)
