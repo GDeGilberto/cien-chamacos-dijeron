@@ -42,11 +42,9 @@ describe('CrearPartida', () => {
     expect(integrantesDe('Luis\nAna, Beto\n\n ')).toEqual(['Luis', 'Ana', 'Beto']);
   });
 
-  it('ofrece un enlace claro a la pantalla de preguntas (D-40)', async () => {
+  it('no ofrece el enlace a las preguntas: las administra un admin (R-ADM-03)', async () => {
     const { el } = await montar();
-    const enlace = el.querySelector('a.enlace')!;
-    expect(enlace.textContent).toContain(TEXTOS.staff.preguntasEnlace);
-    expect(enlace.getAttribute('href')).toBe('/staff/preguntas');
+    expect(el.querySelector('a[href="/staff/preguntas"]')).toBeNull();
   });
 
   it('sin nombres de equipo el botón está deshabilitado', async () => {

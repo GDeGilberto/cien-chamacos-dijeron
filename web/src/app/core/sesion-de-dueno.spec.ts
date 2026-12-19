@@ -15,14 +15,13 @@ describe('Sesión de quien organiza con su cuenta (ADR 0018)', () => {
     return TestBed.inject(Sesion);
   }
 
-  it('al entrar a su sala queda como árbitro dueño: invita, pero no edita las preguntas del servidor', async () => {
+  it('al entrar a su sala queda como árbitro dueño', async () => {
     const s = sesion('ok');
     expect(await s.entrarComoDueno()).toBe('ok');
 
     expect(s.tiene('Staff')).toBe(true);
     expect(s.dueno()).toBe(true);
     expect(s.deSala()).toBe(false);
-    expect(s.puedeVerPreguntas()).toBe(false);
   });
 
   it('si el servidor no lo deja, no queda marcada ninguna sesión', async () => {
@@ -38,7 +37,6 @@ describe('Sesión de quien organiza con su cuenta (ADR 0018)', () => {
     await s.entrarComoDueno();
     await s.entrar('Staff', '2412');
     expect(s.dueno()).toBe(false);
-    expect(s.puedeVerPreguntas()).toBe(true);
 
     await s.entrarComoDueno();
     await s.salir();

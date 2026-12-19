@@ -2,24 +2,19 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test, type Juego } from '../support/fixtures';
-import { PIN_STAFF } from '../support/rutas';
+import { abrirPreguntasComoAdmin, CON_SUPERADMIN } from '../support/admin';
 
 /**
- * Pantalla de preguntas del staff (D-40): /staff/preguntas edita preguntas.csv del servidor. Solo rol Staff; los cambios
+ * Pantalla de preguntas (D-40): /staff/preguntas edita preguntas.csv del servidor. Solo cuentas admin (R-ADM-03); los cambios
  * aplican desde la siguiente partida y la partida en curso conserva su copia (D-34).
  */
 
 const csvDelServidor = (juego: Juego) => readFileSync(join(juego.servidor.dir, 'preguntas.csv'), 'utf8');
 const respaldos = (juego: Juego) => readdirSync(join(juego.servidor.dir, 'respaldos')).filter((f) => f.startsWith('preguntas-'));
 
-/** Un celular de staff aparte, con la cookie puesta por la API (no entra al hub ni compite con el staff de la partida). */
+/** Una persona con la sesión del superadmin (R-ADM-03): el PIN de staff ya no abre las preguntas. */
 async function abrirPreguntas(juego: Juego): Promise<Page> {
-  const ctx = await juego.contexto();
-  const r = await ctx.request.post('/api/sesion', { data: { rol: 'Staff', pin: PIN_STAFF } });
-  expect(r.status()).toBe(204);
-  const page = await ctx.newPage();
-  await page.addInitScript(() => sessionStorage.setItem('cc_sesion_Staff', '1'));
-  await page.goto('/staff/preguntas');
+  const page = await abrirPreguntasComoAdmin(juego, await juego.contexto());
   await expect(page.getByRole('heading', { name: 'PREGUNTAS', exact: true })).toBeVisible();
   return page;
 }
@@ -43,7 +38,9 @@ async function llenar(page: Page, categoria: string, pregunta: string, respuesta
 }
 
 test.describe('E2E-NAV-23 Pantalla de preguntas (D-40)', () => {
-  test('E2E_NAV_23_solo_el_staff_ve_las_preguntas_y_llega_desde_nueva_partida', async ({ juego }) => {
+  test.use({ opcionesServidor: CON_SUPERADMIN });
+
+  test('E2E_NAV_23_solo_un_admin_ve_las_preguntas_y_el_pin_de_staff_ya_no_las_abre', async ({ juego }) => {
     const staff = await juego.abrirStaff();
     await juego.abrirTablero();
     await juego.abrirPresentador();
@@ -57,28 +54,33 @@ test.describe('E2E-NAV-23 Pantalla de preguntas (D-40)', () => {
       }
     }
 
-    // El staff llega con un enlace claro desde Nueva partida.
-    await staff.page.getByRole('link', { name: /^Preguntas/ }).click();
-    await expect(staff.page.getByRole('heading', { name: 'PREGUNTAS', exact: true })).toBeVisible();
-    await expect(staff.page.getByTestId('total')).toHaveText('12 preguntas');
-    await expect(staff.page.getByText('Los cambios aplican desde la siguiente partida. Las partidas en curso no se alteran.')).toBeVisible();
-    await expect(staff.page.getByTestId('pocas')).toHaveCount(0);
+    // El PIN de staff ya no basta (403) y Nueva partida no ofrece el enlace; el admin entra directo a la pantalla.
+    for (const ruta of ['/api/preguntas', '/api/preguntas/exportar']) {
+      const r = await staff.page.request.get(ruta);
+      expect(r.status(), ruta).toBe(403);
+      expect(await r.text()).not.toMatch(/Tamales/i);
+    }
+    await expect(staff.page.getByRole('link', { name: /^Preguntas/ })).toHaveCount(0);
+    const admin = { page: await abrirPreguntas(juego) };
+    await expect(admin.page.getByTestId('total')).toHaveText('12 preguntas');
+    await expect(admin.page.getByText('Los cambios aplican desde la siguiente partida. Las partidas en curso no se alteran.')).toBeVisible();
+    await expect(admin.page.getByTestId('pocas')).toHaveCount(0);
 
     // Buscador y filtro por categoría.
-    await staff.page.getByLabel('Buscar').fill('pinata');
-    await expect(staff.page.locator('.item')).toHaveCount(1);
-    await expect(staff.page.locator('.item[data-id="P02"]')).toBeVisible();
-    await staff.page.getByLabel('Buscar').fill('');
-    await staff.page.locator('.chip[data-categoria="Navidad"]').click();
-    await expect(staff.page.locator('.item')).toHaveCount(3);
+    await admin.page.getByLabel('Buscar').fill('pinata');
+    await expect(admin.page.locator('.item')).toHaveCount(1);
+    await expect(admin.page.locator('.item[data-id="P02"]')).toBeVisible();
+    await admin.page.getByLabel('Buscar').fill('');
+    await admin.page.locator('.chip[data-categoria="Navidad"]').click();
+    await expect(admin.page.locator('.item')).toHaveCount(3);
     // Selección múltiple: otra categoría se suma, el contador cuenta y Todas lo limpia.
-    await staff.page.locator('.chip:not([data-categoria="Navidad"]):not([data-categoria=""])').first().click();
-    await expect(staff.page.getByTestId('contador-categorias')).toHaveText('2 seleccionadas');
-    expect(await staff.page.locator('.item').count()).toBeGreaterThan(3);
-    await staff.page.locator('.chip[data-categoria=""]').click();
-    await expect(staff.page.locator('.item')).toHaveCount(12);
+    await admin.page.locator('.chip:not([data-categoria="Navidad"]):not([data-categoria=""])').first().click();
+    await expect(admin.page.getByTestId('contador-categorias')).toHaveText('2 seleccionadas');
+    expect(await admin.page.locator('.item').count()).toBeGreaterThan(3);
+    await admin.page.locator('.chip[data-categoria=""]').click();
+    await expect(admin.page.locator('.item')).toHaveCount(12);
     // Cada fila muestra el texto de la pregunta, sin id, posición ni primera respuesta.
-    const fila = staff.page.locator('li[data-fila]').first();
+    const fila = admin.page.locator('li[data-fila]').first();
     await expect(fila).not.toContainText('P01');
     await expect(fila).not.toContainText(juego.preguntas[0].respuestas[0].texto);
 

@@ -15,6 +15,8 @@ export interface OpcionesServidor {
   plazoDeEntradaSegundos?: number;
   /** Con un Brevo de mentiras: se pueden crear cuentas y leer el código que llegaría al correo. */
   conCorreo?: boolean;
+  /** Correo del superadmin (Juego__CorreoSuperadmin): al arrancar llega a ese correo su contraseña temporal. Pone `conCorreo`. */
+  superadmin?: string;
 }
 
 async function puertoLibre(): Promise<number> {
@@ -65,7 +67,7 @@ export class Servidor {
     if (opciones.csvTexto !== undefined) writeFileSync(join(dir, 'preguntas.csv'), opciones.csvTexto, 'utf8');
     else copyFileSync(opciones.csv ?? CSV_EJEMPLO, join(dir, 'preguntas.csv'));
     const s = new Servidor(dir, await puertoLibre(), opciones);
-    if (opciones.conCorreo) s.correo = await CorreoFalso.crear();
+    if (opciones.conCorreo || opciones.superadmin) s.correo = await CorreoFalso.crear();
     await s.iniciar();
     return s;
   }
@@ -88,6 +90,7 @@ export class Servidor {
       Juego__GraciaStaffSegundos: String(this.opciones.graciaStaffSegundos ?? 10),
       Juego__PlazoDeEntradaSegundos: String(this.opciones.plazoDeEntradaSegundos ?? 15),
       ...(this.correo ? { Juego__BrevoApiKey: 'e2e', Juego__CorreoRemitente: 'e2e@example.com', Juego__BrevoUrl: this.correo.url } : {}),
+      ...(this.opciones.superadmin ? { Juego__CorreoSuperadmin: this.opciones.superadmin } : {}),
     });
     const proceso = spawn('dotnet', [join(pub, 'CienChamacos.Api.dll')], { cwd: pub, env, stdio: ['ignore', 'pipe', 'pipe'] });
     this.proceso = proceso;

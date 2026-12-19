@@ -1,5 +1,5 @@
 using System.Text;
-using CienChamacos.Api.Partidas;
+using CienChamacos.Api.Administracion;
 using CienChamacos.Domain;
 using CienChamacos.Infrastructure.Preguntas;
 
@@ -13,7 +13,8 @@ internal static class EndpointsDePreguntas
 {
     public static void MapPreguntas(this IEndpointRouteBuilder app)
     {
-        var grupo = app.MapGroup("/api/preguntas").RequireAuthorization(EndpointsDePartidas.PoliticaServidor);
+        // El banco de preguntas es del servidor: lo administran los admin (R-ADM-03), no quien tenga el PIN ni un árbitro de sala.
+        var grupo = app.MapGroup("/api/preguntas").RequireAuthorization(PoliticasDeAdministracion.Admin);
 
         grupo.MapGet("", async (BancoDePreguntas banco, HttpResponse respuesta, CancellationToken ct) =>
         {
