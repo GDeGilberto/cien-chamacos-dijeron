@@ -98,6 +98,11 @@ namespace CienChamacos.Infrastructure.Persistencia.Migraciones
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("Rol")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("TEXT");
 
@@ -116,6 +121,10 @@ namespace CienChamacos.Infrastructure.Persistencia.Migraciones
                     b.HasIndex("NormalizedUserName")
                         .IsUnique()
                         .HasDatabaseName("UserNameIndex");
+
+                    b.HasIndex("Rol")
+                        .IsUnique()
+                        .HasFilter("\"Rol\" = 2");
 
                     b.ToTable("AspNetUsers", (string)null);
                 });

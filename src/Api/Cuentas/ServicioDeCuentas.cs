@@ -184,6 +184,19 @@ internal sealed partial class ServicioDeCuentas(
 
     public Task<Cuenta?> PorIdAsync(string cuentaId) => usuarios.FindByIdAsync(cuentaId);
 
+    /// <summary>El rol de administración de la cuenta, leído de la base de datos en cada llamada (R-ADM-01):
+    /// una cuenta que no existe o sin confirmar no tiene ninguno.</summary>
+    public async Task<RolDeCuenta> RolDeAsync(string? cuentaId)
+    {
+        if (string.IsNullOrEmpty(cuentaId))
+        {
+            return RolDeCuenta.Ninguno;
+        }
+
+        var cuenta = await usuarios.FindByIdAsync(cuentaId);
+        return cuenta is { EmailConfirmed: true } ? cuenta.Rol : RolDeCuenta.Ninguno;
+    }
+
     private async Task MandarCodigoAsync(Cuenta cuenta, string proposito, string asunto, string titulo, CancellationToken ct)
     {
         var codigo = string.Create(6, azar, static (letras, a) =>

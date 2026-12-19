@@ -1,4 +1,5 @@
 using System.Net;
+using CienChamacos.Api.Administracion;
 using CienChamacos.Api.Cuentas;
 using CienChamacos.Api.Musica;
 using CienChamacos.Api.Operacion;
@@ -107,7 +108,9 @@ internal static class ServiciosDelJuego
             .AddPolicy(Cuentas.EndpointsDeCuentas.PoliticaDeCuenta, p => p.RequireAssertion(c => c.User.FindFirst(Cuentas.EndpointsDeCuentas.ClaimCuenta) is not null))
             .AddPolicy(EndpointsDePartidas.PoliticaStaff, p => p.RequireRole(nameof(Rol.Staff)))
             .AddPolicy(EndpointsDePartidas.PoliticaServidor, p => p.RequireRole(nameof(Rol.Staff))
-                .RequireAssertion(c => c.User.SalaId() is null));
+                .RequireAssertion(c => c.User.SalaId() is null))
+            .AgregarPoliticasDeAdministracion();
+        services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, ManejadorDeRol>();
 
         // Las llaves firman la cookie: en el volumen, para que la sesión del staff sobreviva a un reinicio.
         var llaves = juego[nameof(OpcionesDelJuego.CarpetaLlaves)];
@@ -164,6 +167,7 @@ internal static class ServiciosDelJuego
         app.MapInvitaciones();
         app.MapSalaDeCuenta();
         app.MapCuentas();
+        app.MapAdministracion();
         app.MapVinculos();
         app.MapPartidas();
         app.MapPreguntas();

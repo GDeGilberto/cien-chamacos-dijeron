@@ -56,6 +56,13 @@ public sealed class JuegoDbContext(DbContextOptions<JuegoDbContext> options) : I
             e.HasIndex(s => s.PresentadorHuella).IsUnique().HasFilter(abierta);
         });
 
+        builder.Entity<Cuenta>(e =>
+        {
+            e.Property(c => c.Rol).HasConversion<int>().HasDefaultValue(RolDeCuenta.Ninguno);
+            // Un solo superadmin: el índice lo impide aunque dos arranques coincidieran.
+            e.HasIndex(c => c.Rol).IsUnique().HasFilter("\"Rol\" = 2");
+        });
+
         builder.Entity<CodigoDeCuentaFila>(e =>
         {
             e.ToTable("CodigosDeCuenta");
