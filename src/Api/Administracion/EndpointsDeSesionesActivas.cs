@@ -79,6 +79,11 @@ internal static class EndpointsDeSesionesActivas
                 continue; // «en línea»: con al menos un celular o pantalla conectado
             }
 
+            if (await ProteccionDelSuperadmin.ProtegidaAsync(cuentas, sala.AnfitrionId, yo))
+            {
+                continue; // la sala del superadmin no se administra (R-ADM-27)
+            }
+
             var dueno = await cuentas.PorIdAsync(sala.AnfitrionId);
             if (filtro is { Length: > 0 }
                 && !Contiene(sala.Nombre, filtro) && !Contiene(dueno?.Nombre, filtro) && !Contiene(dueno?.Email, filtro))
@@ -139,6 +144,11 @@ internal static class EndpointsDeSesionesActivas
             return Results.NotFound();
         }
 
+        if (await ProteccionDelSuperadmin.ProtegidaAsync(cuentas, sala.AnfitrionId, CuentaDe(http)))
+        {
+            return ProteccionDelSuperadmin.Rechazo();
+        }
+
         var dueno = await cuentas.PorIdAsync(sala.AnfitrionId);
         List<object> lista = [];
         foreach (var c in conexiones.DeSala(sala.Id))
@@ -165,7 +175,7 @@ internal static class EndpointsDeSesionesActivas
     /// leyendo su rol); el cliente abre el hub y llama <c>TomarControl</c>. Se corta lo que esa cuenta tenía en otras salas.</summary>
     private static async Task<IResult> TomarAsync(
         string salaId, string? rol, HttpContext http, ServicioDeSalas salas, ConexionesDeSala conexiones, ServicioDeAuditoria auditoria,
-        HttpResponse respuesta, CancellationToken ct)
+        ServicioDeCuentas cuentas, HttpResponse respuesta, CancellationToken ct)
     {
         respuesta.Headers.CacheControl = "no-store";
         Rol? rolPedido = rol?.ToUpperInvariant() switch
@@ -182,6 +192,11 @@ internal static class EndpointsDeSesionesActivas
         if (await salas.AbiertaAsync(salaId, ct) is not { } sala)
         {
             return Results.NotFound();
+        }
+
+        if (await ProteccionDelSuperadmin.ProtegidaAsync(cuentas, sala.AnfitrionId, CuentaDe(http)))
+        {
+            return ProteccionDelSuperadmin.Rechazo();
         }
 
         var identidad = new ClaimsIdentity(
@@ -203,16 +218,21 @@ internal static class EndpointsDeSesionesActivas
     /// <summary>R-ADM-23: otro código para el árbitro, el presentador o ambos; los anteriores y sus conexiones dejan de valer.</summary>
     private static async Task<IResult> CambiarCodigosAsync(
         string salaId, SolicitudDeRol? solicitud, HttpContext http, ServicioDeSalas salas, ConexionesDeSala conexiones, ServicioDeAuditoria auditoria,
-        CancellationToken ct)
+        ServicioDeCuentas cuentas, CancellationToken ct)
     {
         if (!TryRol(solicitud?.Rol, out var rol))
         {
             return Results.BadRequest();
         }
 
-        if (await salas.AbiertaAsync(salaId, ct) is null)
+        if (await salas.AbiertaAsync(salaId, ct) is not { } sala)
         {
             return Results.NotFound();
+        }
+
+        if (await ProteccionDelSuperadmin.ProtegidaAsync(cuentas, sala.AnfitrionId, CuentaDe(http)))
+        {
+            return ProteccionDelSuperadmin.Rechazo();
         }
 
         Rol[] roles = rol is { } uno ? [uno] : [Rol.Staff, Rol.Presentador];
@@ -233,16 +253,21 @@ internal static class EndpointsDeSesionesActivas
     /// <summary>R-ADM-23: corta los celulares y pantallas conectados (sin cambiar códigos: pueden volver a entrar).</summary>
     private static async Task<IResult> DesconectarAsync(
         string salaId, SolicitudDeRol? solicitud, HttpContext http, ServicioDeSalas salas, ConexionesDeSala conexiones, ServicioDeAuditoria auditoria,
-        CancellationToken ct)
+        ServicioDeCuentas cuentas, CancellationToken ct)
     {
         if (!TryRol(solicitud?.Rol, out var rol))
         {
             return Results.BadRequest();
         }
 
-        if (await salas.AbiertaAsync(salaId, ct) is null)
+        if (await salas.AbiertaAsync(salaId, ct) is not { } sala)
         {
             return Results.NotFound();
+        }
+
+        if (await ProteccionDelSuperadmin.ProtegidaAsync(cuentas, sala.AnfitrionId, CuentaDe(http)))
+        {
+            return ProteccionDelSuperadmin.Rechazo();
         }
 
         var cortadas = conexiones.Desconectar(salaId, rol);
@@ -253,22 +278,32 @@ internal static class EndpointsDeSesionesActivas
     /// <summary>R-ADM-24: termina la partida en curso (queda Abandonada); la sala sigue abierta. Pide la contraseña de quien actúa.</summary>
     private static async Task<IResult> TerminarPartidaAsync(
         string salaId, SolicitudConContrasena? solicitud, HttpContext http, ServicioDeSalas salas, ServicioDeCuentas cuentas, ILogDeEventos log,
-        IServicioDePartidas partidas, ServicioDeAuditoria auditoria, CancellationToken ct)
+        IServicioDePartidas partidas, ServicioDeAuditoria auditoria, LimitesDePin limites, CancellationToken ct)
     {
-        if (await salas.AbiertaAsync(salaId, ct) is null)
+        if (await salas.AbiertaAsync(salaId, ct) is not { } sala)
         {
             return Results.NotFound();
         }
 
-        if (!await cuentas.ContrasenaActualAsync(CuentaDe(http), solicitud?.Contrasena))
+        if (await ProteccionDelSuperadmin.ProtegidaAsync(cuentas, sala.AnfitrionId, CuentaDe(http)))
         {
-            return Results.Json(new { error = "contrasena" }, statusCode: StatusCodes.Status403Forbidden);
+            return ProteccionDelSuperadmin.Rechazo();
         }
 
-        var terminadas = await TerminarActivasAsync(salaId, log, partidas, ct);
-        if (terminadas == 0)
+        if (await ConfirmarAsync(http, solicitud?.Contrasena, cuentas, limites) is { } rechazo)
+        {
+            return rechazo;
+        }
+
+        var (total, terminadas) = await PartidasDeSala.TerminarActivasAsync(salaId, log, partidas, ct);
+        if (total == 0)
         {
             return Results.Conflict(new { error = "sin-partida" });
+        }
+
+        if (terminadas == 0)
+        {
+            return Results.Conflict(new { error = "no-se-pudo" }); // había partida, pero no aceptó terminar
         }
 
         await auditoria.RegistrarAsync(http.User, "terminar-partida", salaId, null, ct);
@@ -278,37 +313,36 @@ internal static class EndpointsDeSesionesActivas
     /// <summary>R-ADM-24: cierra la sala (sus códigos quedan libres), termina su partida y corta a todos. Pide la contraseña de quien actúa.</summary>
     private static async Task<IResult> CerrarAsync(
         string salaId, SolicitudConContrasena? solicitud, HttpContext http, ServicioDeSalas salas, ServicioDeCuentas cuentas, ILogDeEventos log,
-        IServicioDePartidas partidas, ConexionesDeSala conexiones, ServicioDeAuditoria auditoria, CancellationToken ct)
+        IServicioDePartidas partidas, ConexionesDeSala conexiones, ServicioDeAuditoria auditoria, LimitesDePin limites, CancellationToken ct)
     {
-        if (await salas.AbiertaAsync(salaId, ct) is null)
+        if (await salas.AbiertaAsync(salaId, ct) is not { } sala)
         {
             return Results.NotFound();
         }
 
-        if (!await cuentas.ContrasenaActualAsync(CuentaDe(http), solicitud?.Contrasena))
+        if (await ProteccionDelSuperadmin.ProtegidaAsync(cuentas, sala.AnfitrionId, CuentaDe(http)))
         {
-            return Results.Json(new { error = "contrasena" }, statusCode: StatusCodes.Status403Forbidden);
+            return ProteccionDelSuperadmin.Rechazo();
         }
 
-        await TerminarActivasAsync(salaId, log, partidas, ct);
+        if (await ConfirmarAsync(http, solicitud?.Contrasena, cuentas, limites) is { } rechazo)
+        {
+            return rechazo;
+        }
+
+        // Cerrar no se frena porque una partida no acepte terminar (una sala atascada se tiene que poder cerrar): queda anotado.
+        var (total, terminadas) = await PartidasDeSala.TerminarActivasAsync(salaId, log, partidas, ct);
         await salas.CerrarAsync(salaId, ct);
         var cortadas = conexiones.CortarSala(salaId);
-        await auditoria.RegistrarAsync(http.User, "cerrar-sala", salaId, $"conectados: {cortadas}", ct);
+        var detalle = total > terminadas ? $"conectados: {cortadas}; partidas sin terminar: {total - terminadas}" : $"conectados: {cortadas}";
+        await auditoria.RegistrarAsync(http.User, "cerrar-sala", salaId, detalle, ct);
         return Results.Ok(new { desconectadas = cortadas });
     }
 
-    private static async Task<int> TerminarActivasAsync(string salaId, ILogDeEventos log, IServicioDePartidas partidas, CancellationToken ct)
-    {
-        var terminadas = 0;
-        foreach (var partidaId in await log.PartidasActivasDeAsync(salaId, ct))
-        {
-            var r = await partidas.EnviarAsync(partidaId, new TerminarPartida { CommandId = Guid.NewGuid(), Rol = Rol.Sistema }, ct);
-            if (r.Aceptado)
-            {
-                terminadas++;
-            }
-        }
-
-        return terminadas;
-    }
+    /// <summary>La contraseña de quien actúa, con el mismo límite de intentos que las demás acciones sensibles (R-ADM-11). Null si es correcta; si no,
+    /// <c>429</c> o <c>400 { error: "contrasena" }</c> (nunca 401: el cliente no debe tomarlo por una sesión caída).</summary>
+    private static async Task<IResult?> ConfirmarAsync(HttpContext http, string? contrasena, ServicioDeCuentas cuentas, LimitesDePin limites) =>
+        await cuentas.PorIdAsync(CuentaDe(http)) is not { } actor
+            ? Results.Unauthorized()
+            : await ConfirmarConContrasena.ExigirAsync(http, actor, contrasena, cuentas, limites);
 }

@@ -114,7 +114,7 @@ internal sealed class ConexionesDeSala(TimeProvider tiempo)
 
         foreach (var (id, e) in _espectadores)
         {
-            if (e.CuentaId == cuentaId && _espectadores.TryRemove(id, out _))
+            if (e.CuentaId == cuentaId && e.SalaId != exceptoSala && _espectadores.TryRemove(id, out _))
             {
                 e.Contexto.Abort();
                 cortadas++;

@@ -15,7 +15,7 @@ namespace CienChamacos.Api.Tests;
 
 /// <summary>R-ADM-20..25: sesiones activas. Ver las salas en línea, mirar como espectador, tomar el control, cambiar códigos, desconectar,
 /// terminar la partida y cerrar la sala. Lo importante son las negativas: sin sesión, sin rol, invitado con código y PIN no pasan.</summary>
-public sealed class SesionesActivasTests : IAsyncLifetime, IDisposable
+public sealed partial class SesionesActivasTests : IAsyncLifetime, IDisposable
 {
     private const string Clave = "Clave12345";
 
@@ -559,9 +559,13 @@ public sealed class SesionesActivasTests : IAsyncLifetime, IDisposable
         using var vacia = await PedirAsync(HttpMethod.Post, $"/api/admin/sesiones/{_salaId}/{accion}", _cookieAdmin, new { contrasena = "" });
         using var sinCampo = await PedirAsync(HttpMethod.Post, $"/api/admin/sesiones/{_salaId}/{accion}", _cookieAdmin, new { });
 
-        Assert.Equal(HttpStatusCode.Forbidden, mala.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, vacia.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, sinCampo.StatusCode);
+        // 400 { error: "contrasena" } (R-ADM-11): nunca 401, para que el cliente no lo tome por una sesión caída.
+        foreach (var r in new[] { mala, vacia, sinCampo })
+        {
+            Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+            Assert.Equal("contrasena", (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
+        }
+
         Assert.Equal(HubConnectionState.Connected, arbitro.Conexion.State);
         Assert.False((await Servicio<IServicioDePartidas>().EstadoAsync(_partida, default))!.Terminal);
         Assert.NotNull(await Servicio<ServicioDeSalas>().AbiertaAsync(_salaId, default));
@@ -584,7 +588,7 @@ public sealed class SesionesActivasTests : IAsyncLifetime, IDisposable
 
         using var r = await PedirAsync(HttpMethod.Post, $"/api/admin/sesiones/{_salaId}/cerrar", cookie, new { contrasena = Clave });
 
-        Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
     }
 
     [Fact]

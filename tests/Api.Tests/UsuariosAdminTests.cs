@@ -216,7 +216,7 @@ public sealed partial class UsuariosAdminTests : IDisposable
 
         Assert.Equal(HttpStatusCode.OK, antes.StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, quita.StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, despues.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, despues.StatusCode); // quitarle el rol también cierra sus sesiones
     }
 
     [Fact]

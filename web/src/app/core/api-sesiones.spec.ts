@@ -20,9 +20,10 @@ describe('ApiSesionesHttp', () => {
     expect(await api(200, { id: 'x' }).api.detalle('x')).toEqual({ id: 'x' });
   });
 
-  it('las acciones mapean el estado: 403 con error=contrasena es contraseña mala; cualquier otro 403 es sin permiso', async () => {
+  it('las acciones mapean el estado: 400 o 403 con error=contrasena es contraseña mala; cualquier otro 403 es sin permiso', async () => {
     expect(await api(204).api.cerrarSala('s', 'Clave1')).toBe('ok');
     expect(await api(403, { error: 'contrasena' }).api.cerrarSala('s', 'mala')).toBe('contrasena');
+    expect(await api(400, { error: 'contrasena' }).api.cerrarSala('s', 'mala')).toBe('contrasena'); // R-ADM-11: la contraseña mala es 400
     expect(await api(403).api.cerrarSala('s', 'x')).toBe('sinPermiso');
     expect(await api(401).api.terminarPartida('s', 'x')).toBe('sinPermiso');
     expect(await api(404).api.terminarPartida('s', 'x')).toBe('noExiste');

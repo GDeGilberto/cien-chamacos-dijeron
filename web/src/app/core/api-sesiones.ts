@@ -132,7 +132,11 @@ export class ApiSesionesHttp implements ApiSesiones {
         body: JSON.stringify(cuerpo),
       });
       if (r.ok) return 'ok';
-      if (r.status === 400) return 'invalido';
+      if (r.status === 400) {
+        // 400 con `error: contrasena` = la contraseña de confirmación está mal (R-ADM-11); cualquier otro 400 = petición inválida.
+        const cuerpoError = (await r.json().catch(() => null)) as { error?: string } | null;
+        return cuerpoError?.error === 'contrasena' ? 'contrasena' : 'invalido';
+      }
       if (r.status === 401) return 'sinPermiso';
       if (r.status === 403) {
         // 403 con `error: contrasena` = la contraseña de confirmación está mal; cualquier otro 403 = ya no eres admin.

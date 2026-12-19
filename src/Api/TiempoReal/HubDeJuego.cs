@@ -178,9 +178,14 @@ internal sealed partial class HubDeJuego(
             throw new HubException("NoPermitido: solo la administración puede mirar");
         }
 
-        if (string.IsNullOrWhiteSpace(salaId) || await salas.AbiertaAsync(salaId, Context.ConnectionAborted) is null)
+        if (string.IsNullOrWhiteSpace(salaId) || await salas.AbiertaAsync(salaId, Context.ConnectionAborted) is not { } sala)
         {
             throw new HubException("NoEncontrada: esa sala no está abierta");
+        }
+
+        if (await ProteccionDelSuperadmin.ProtegidaAsync(cuentas, sala.AnfitrionId, Context.User?.FindFirst(EndpointsDeCuentas.ClaimCuenta)?.Value))
+        {
+            throw new HubException("NoPermitido: la sala del superadmin no se mira"); // R-ADM-27
         }
 
         await SalirDeEspectadorAsync();
@@ -370,9 +375,18 @@ internal sealed partial class HubDeJuego(
     private string? Sesion() => Context.User?.FindFirst(EndpointsDeSesion.ClaimSesion)?.Value;
 
     /// <summary>R-ADM-22: dueño de la sala, o una cuenta con rol de administración (leído de la base de datos ahora) y la sala abierta.</summary>
-    private async Task<bool> PuedeTomarAsync(string salaId) =>
-        await EsDuenoDeLaSalaAsync(salaId)
-        || (await AdminVigenteAsync() is not null && await salas.AbiertaAsync(salaId, Context.ConnectionAborted) is not null);
+    private async Task<bool> PuedeTomarAsync(string salaId)
+    {
+        if (await EsDuenoDeLaSalaAsync(salaId))
+        {
+            return true;
+        }
+
+        // La sala del superadmin no la toma otro admin (R-ADM-27).
+        return await AdminVigenteAsync() is { } admin
+            && await salas.AbiertaAsync(salaId, Context.ConnectionAborted) is { } sala
+            && !await ProteccionDelSuperadmin.ProtegidaAsync(cuentas, sala.AnfitrionId, admin);
+    }
 
     /// <summary>El id de la cuenta si la cookie trae una cuenta vigente (no PIN ni código) con rol de administración en la base de datos; si no, null.</summary>
     private async Task<string?> AdminVigenteAsync()
