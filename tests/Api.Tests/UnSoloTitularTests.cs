@@ -94,6 +94,38 @@ public sealed class UnSoloTitularTests : IAsyncLifetime, IDisposable
     }
 
     [Fact]
+    public async Task El_titular_de_la_sala_manda_comandos_con_normalidad()
+    {
+        await using var titular = await _fabrica.ConectarAsync(_cookieArbitro, "celular-uno-aaaa");
+        await titular.UnirseAsync(_partida, Rol.Staff);
+
+        var resultado = await titular.EnviarAsync("EmpezarPartida", turnoId: await TurnoAsync());
+
+        Assert.True(resultado.GetProperty("aceptado").GetBoolean(), resultado.GetRawText());
+    }
+
+    [Fact]
+    public async Task Un_comando_del_desplazado_se_rechaza_aunque_su_conexion_siga_abierta_y_el_nuevo_si_puede()
+    {
+        await using var titular = await _fabrica.ConectarAsync(_cookieArbitro, "celular-uno-aaaa");
+        await titular.UnirseAsync(_partida, Rol.Staff);
+        await using var nuevo = await _fabrica.ConectarAsync(await NuevaCookieAsync(), "celular-dos-bbbb");
+        await nuevo.PedirEntradaAsync(Rol.Staff);
+        await titular.EsperarEventoAsync("SolicitudDeEntrada");
+        Assert.True(await titular.ResponderEntradaAsync(true));
+        await titular.EsperarEventoAsync("Desplazado");
+
+        // Su conexión se corta unos 300 ms después del aviso: en ese rato ya no es el titular.
+        var resultado = await titular.EnviarAsync("EmpezarPartida", turnoId: await TurnoAsync());
+
+        Assert.False(resultado.GetProperty("aceptado").GetBoolean());
+        Assert.Equal("NoPermitido", resultado.GetProperty("rechazo").GetProperty("codigo").GetString());
+        await nuevo.UnirseAsync(_partida, Rol.Staff);
+        var delNuevo = await nuevo.EnviarAsync("EmpezarPartida", turnoId: await TurnoAsync());
+        Assert.True(delNuevo.GetProperty("aceptado").GetBoolean(), delNuevo.GetRawText());
+    }
+
+    [Fact]
     public async Task Si_el_titular_no_responde_en_el_plazo_entra_el_nuevo()
     {
         await using var titular = await _fabrica.ConectarAsync(_cookieArbitro, "celular-uno-aaaa");
@@ -189,6 +221,10 @@ public sealed class UnSoloTitularTests : IAsyncLifetime, IDisposable
 
         Assert.Equal(HubConnectionState.Connected, arbitro.Conexion.State);
     }
+
+    /// <summary>El motor real pide el <c>turnoId</c> vigente de la partida con cada comando del árbitro.</summary>
+    private async Task<long> TurnoAsync() =>
+        (await _fabrica.Services.GetRequiredService<IServicioDePartidas>().EstadoAsync(_partida, default))!.TurnoId;
 
     private async Task<string> NuevaCookieAsync(bool Presentador = false)
     {
