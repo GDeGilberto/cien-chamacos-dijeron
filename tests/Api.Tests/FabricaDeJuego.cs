@@ -283,6 +283,9 @@ public sealed class Pantalla : IAsyncDisposable
 
     public Task CancelarEntradaAsync() => Conexion.InvokeAsync("CancelarEntrada");
 
+    /// <summary>R-SAL-14: el dueño de la cuenta toma el árbitro o el presentador sin permiso del titular.</summary>
+    public Task<JsonElement> TomarControlAsync(Rol rol) => Conexion.InvokeAsync<JsonElement>("TomarControl", rol.ToString());
+
     public HubConnection Conexion { get; }
 
     public IReadOnlyList<JsonElement> Recibidas
