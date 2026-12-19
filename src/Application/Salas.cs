@@ -22,6 +22,9 @@ public sealed record SalaAbierta(string Id, string Nombre, string CodigoArbitro,
 /// <param name="DeCasa">Es la sala de casa: sus códigos dan acceso a las partidas sin sala, las del PIN (R-SAL-08).</param>
 public sealed record AccesoASala(string SalaId, Rol Rol, int Version, bool DeCasa = false);
 
+/// <summary>Lo de una sala abierta que ve la administración (R-ADM-20): nunca sus códigos. Las versiones sirven para firmar la cookie de quien toma el control.</summary>
+public sealed record ResumenDeSala(string Id, string AnfitrionId, string Nombre, DateTimeOffset Creada, int VersionArbitro, int VersionPresentador);
+
 public interface IRepositorioDeSalas
 {
     Task<SalaGuardada?> PorIdAsync(string salaId, CancellationToken ct);
@@ -30,6 +33,9 @@ public interface IRepositorioDeSalas
 
     /// <summary>La sala abierta que tiene esta huella en cualquiera de sus dos códigos.</summary>
     Task<SalaGuardada?> AbiertaPorHuellaAsync(string huella, CancellationToken ct);
+
+    /// <summary>Todas las salas abiertas.</summary>
+    Task<IReadOnlyList<SalaGuardada>> AbiertasAsync(CancellationToken ct);
 
     Task CrearAsync(SalaGuardada sala, CancellationToken ct);
 
@@ -153,6 +159,16 @@ public sealed class ServicioDeSalas(IRepositorioDeSalas salas, IProtectorDeCodig
             _turno.Release();
         }
     }
+
+    /// <summary>Las salas abiertas sin sus códigos (R-ADM-20). La de casa (PIN) no entra: no tiene dueño ni se administra.</summary>
+    public async Task<IReadOnlyList<ResumenDeSala>> AbiertasAsync(CancellationToken ct) =>
+        [.. (await salas.AbiertasAsync(ct)).Where(s => s.AnfitrionId != Casa).Select(Resumir)];
+
+    /// <summary>La sala abierta con ese id, sin sus códigos; null si no existe, ya cerró o es la de casa.</summary>
+    public async Task<ResumenDeSala?> AbiertaAsync(string salaId, CancellationToken ct) =>
+        await salas.PorIdAsync(salaId, ct) is { Cerrada: null } sala && sala.AnfitrionId != Casa ? Resumir(sala) : null;
+
+    private static ResumenDeSala Resumir(SalaGuardada s) => new(s.Id, s.AnfitrionId, s.Nombre, s.Creada, s.Arbitro.Version, s.Presentador.Version);
 
     /// <summary>A qué sala y rol lleva lo que alguien escribió; null si no existe o la sala ya cerró.</summary>
     public async Task<AccesoASala?> CanjearAsync(string? escrito, CancellationToken ct)

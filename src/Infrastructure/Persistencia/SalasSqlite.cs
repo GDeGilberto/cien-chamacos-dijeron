@@ -15,6 +15,13 @@ public sealed class SalasSqlite(IDbContextFactory<JuegoDbContext> fabrica) : IRe
     public Task<SalaGuardada?> AbiertaPorHuellaAsync(string huella, CancellationToken ct) =>
         BuscarAsync(salas => salas.Where(s => s.CerradaEpochMs == null && (s.ArbitroHuella == huella || s.PresentadorHuella == huella)), ct);
 
+    public async Task<IReadOnlyList<SalaGuardada>> AbiertasAsync(CancellationToken ct)
+    {
+        await using var db = await fabrica.CreateDbContextAsync(ct);
+        var filas = await db.Salas.AsNoTracking().Where(s => s.CerradaEpochMs == null).OrderBy(s => s.CreadaEpochMs).ToListAsync(ct);
+        return [.. filas.Select(DeFila)];
+    }
+
     public async Task CrearAsync(SalaGuardada sala, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(sala);
@@ -35,17 +42,17 @@ public sealed class SalasSqlite(IDbContextFactory<JuegoDbContext> fabrica) : IRe
     {
         await using var db = await fabrica.CreateDbContextAsync(ct);
         var f = await filtro(db.Salas.AsNoTracking()).SingleOrDefaultAsync(ct);
-        return f is null
-            ? null
-            : new SalaGuardada(
-                f.Id,
-                f.AnfitrionId,
-                f.Nombre,
-                new CodigoGuardado(f.ArbitroHuella, f.ArbitroCifrado, f.ArbitroVersion),
-                new CodigoGuardado(f.PresentadorHuella, f.PresentadorCifrado, f.PresentadorVersion),
-                DateTimeOffset.FromUnixTimeMilliseconds(f.CreadaEpochMs),
-                f.CerradaEpochMs is { } cerrada ? DateTimeOffset.FromUnixTimeMilliseconds(cerrada) : null);
+        return f is null ? null : DeFila(f);
     }
+
+    private static SalaGuardada DeFila(SalaFila f) => new(
+        f.Id,
+        f.AnfitrionId,
+        f.Nombre,
+        new CodigoGuardado(f.ArbitroHuella, f.ArbitroCifrado, f.ArbitroVersion),
+        new CodigoGuardado(f.PresentadorHuella, f.PresentadorCifrado, f.PresentadorVersion),
+        DateTimeOffset.FromUnixTimeMilliseconds(f.CreadaEpochMs),
+        f.CerradaEpochMs is { } cerrada ? DateTimeOffset.FromUnixTimeMilliseconds(cerrada) : null);
 
     private static SalaFila AFila(SalaGuardada s) => new()
     {
