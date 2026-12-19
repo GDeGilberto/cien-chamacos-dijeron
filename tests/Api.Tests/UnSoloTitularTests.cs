@@ -222,6 +222,56 @@ public sealed class UnSoloTitularTests : IAsyncLifetime, IDisposable
         Assert.Equal(HubConnectionState.Connected, arbitro.Conexion.State);
     }
 
+    [Fact]
+    public async Task R_SAL_15_La_pantalla_nueva_reemplaza_a_la_anterior_y_la_anterior_sale_avisada()
+    {
+        await using var vieja = await _fabrica.ConectarAsync(_cookieArbitro, "pantalla-tele-aaaa");
+        await vieja.UnirseAsync(_partida, Rol.Tablero);
+        await using var nueva = await _fabrica.ConectarAsync(_cookieArbitro, "pantalla-tele-bbbb");
+
+        await nueva.UnirseAsync(_partida, Rol.Tablero);
+
+        var aviso = await vieja.EsperarEventoAsync("Desplazado");
+        Assert.Equal("Pantalla", aviso.GetProperty("motivo").GetString());
+        await EsperarAsync(() => vieja.Conexion.State == HubConnectionState.Disconnected);
+        Assert.Equal(HubConnectionState.Connected, nueva.Conexion.State);
+    }
+
+    [Fact]
+    public async Task R_SAL_15_Reemplazar_la_pantalla_no_toca_al_arbitro_ni_al_presentador()
+    {
+        await using var arbitro = await _fabrica.ConectarAsync(_cookieArbitro, "celular-uno-aaaa");
+        await arbitro.UnirseAsync(_partida, Rol.Staff);
+        await using var presentador = await _fabrica.ConectarAsync(_cookiePresentador, "celular-tres-cccc");
+        await presentador.UnirseAsync(_partida, Rol.Presentador);
+        await using var vieja = await _fabrica.ConectarAsync(_cookieArbitro, "pantalla-tele-aaaa");
+        await vieja.UnirseAsync(_partida, Rol.Tablero);
+        await using var nueva = await _fabrica.ConectarAsync(_cookieArbitro, "pantalla-tele-bbbb");
+
+        await nueva.UnirseAsync(_partida, Rol.Tablero);
+
+        await EsperarAsync(() => vieja.Conexion.State == HubConnectionState.Disconnected);
+        Assert.Equal(HubConnectionState.Connected, arbitro.Conexion.State);
+        Assert.Equal(HubConnectionState.Connected, presentador.Conexion.State);
+    }
+
+    [Fact]
+    public async Task R_SAL_15_La_pantalla_de_otra_sala_no_se_reemplaza()
+    {
+        var otraSala = await Salas.AbrirAsync("beto", "Otra posada", default);
+        var cookieOtra = await EntrarAsync(otraSala.CodigoArbitro);
+        var partidaOtra = await _fabrica.CrearPartidaAsync(cookieOtra);
+        await using var deOtra = await _fabrica.ConectarAsync(cookieOtra, "pantalla-otra-aaaa");
+        await deOtra.UnirseAsync(partidaOtra, Rol.Tablero);
+        await using var nuestra = await _fabrica.ConectarAsync(_cookieArbitro, "pantalla-tele-aaaa");
+
+        await nuestra.UnirseAsync(_partida, Rol.Tablero);
+        await Task.Delay(600);
+
+        Assert.Equal(HubConnectionState.Connected, deOtra.Conexion.State);
+        Assert.Equal(HubConnectionState.Connected, nuestra.Conexion.State);
+    }
+
     /// <summary>El motor real pide el <c>turnoId</c> vigente de la partida con cada comando del árbitro.</summary>
     private async Task<long> TurnoAsync() =>
         (await _fabrica.Services.GetRequiredService<IServicioDePartidas>().EstadoAsync(_partida, default))!.TurnoId;

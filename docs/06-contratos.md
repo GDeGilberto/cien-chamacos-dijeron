@@ -125,7 +125,7 @@ interface ResultadoComando {
 | `SolicitudDeEntrada` | `{ rol, vence }`. Al titular: otro celular pide entrar a su rol (R-SAL-13). |
 | `SolicitudCancelada` | `{}`. Al titular: el que esperaba se arrepintió o se cayó. |
 | `EntradaResuelta` | `{ resultado: "Permitida" \| "Rechazada" \| "Vencida" \| "Cancelada" \| "Desplazada" }`. Al que pidió entrar. `Desplazada`: el organizador tomó el control mientras esperaba (R-SAL-14); no cuenta como «no». |
-| `Desplazado` | `{ rol, motivo: "Cedio" \| "Organizador" }`. Al que dejó de ser titular; su conexión se corta unos 300 ms después. `Organizador`: el dueño de la cuenta tomó el control (R-SAL-14). Los clientes anteriores ignoran `motivo`. |
+| `Desplazado` | `{ rol, motivo: "Cedio" \| "Organizador" \| "Pantalla" }`. Al que dejó de ser titular; su conexión se corta unos 300 ms después. `Organizador`: el dueño de la cuenta tomó el control (R-SAL-14). `Pantalla`: otra pantalla grande se abrió en la misma sala y reemplazó a esta (R-SAL-15); no debe volver a unirse sola. Los clientes anteriores ignoran `motivo`. |
 
 - `epoca` es un uuid que el servidor genera cada vez que arranca. `seq` es propio de cada rol y crece de uno en uno **dentro de una época**.
 - La pantalla guarda `(epoca, seq)` de la última vista. Una vista del evento `Vista` se aplica si su `epoca` es distinta (el servidor se reinició: se reinicia el contador) o si su `seq` es mayor; si no, se ignora.

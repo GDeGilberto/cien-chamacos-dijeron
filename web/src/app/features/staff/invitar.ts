@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, OnInit, ou
 import { API_JUEGO, Invitaciones } from '../../core/api-juego';
 import { TEXTOS } from '../../core/textos';
 
-/** A4 · Invitar (Figma, sección 17): los códigos del presentador y de otro árbitro, con envío por WhatsApp. */
+/** A4 · Invitar (Figma, sección 17): el código del presentador, con envío por WhatsApp. */
 @Component({
   selector: 'app-invitar',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -26,7 +26,6 @@ export class Invitar implements OnInit {
     if (!c) return [];
     return [
       { titulo: this.t.presentador, codigo: c.presentador, enlace: this.whatsapp('PRESENTADOR', c.presentador), rol: 'presentador' as const, principal: true },
-      { titulo: this.t.arbitro, codigo: c.arbitro, enlace: this.whatsapp('ÁRBITRO', c.arbitro), rol: 'arbitro' as const, principal: false },
     ];
   });
 
@@ -55,7 +54,7 @@ export class Invitar implements OnInit {
     }
   }
 
-  private whatsapp(papel: 'PRESENTADOR' | 'ÁRBITRO', codigo: string): string {
+  private whatsapp(papel: 'PRESENTADOR', codigo: string): string {
     return `https://wa.me/?text=${encodeURIComponent(this.t.mensaje(papel, `${location.origin}/c/${codigo}`))}`;
   }
 }

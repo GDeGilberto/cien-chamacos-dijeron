@@ -148,6 +148,23 @@ export function pantallaPara(vista: VistaTablero | null, sinPartida: boolean): P
       z-index: 20;
       max-width: 1500px;
     }
+    .banner-reemplazada {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      p {
+        margin: 0;
+      }
+      button {
+        font: inherit;
+        color: var(--color-indigo-900);
+        background: var(--color-gold-500);
+        border: 0;
+        border-radius: 999px;
+        padding: 6px 24px;
+        cursor: pointer;
+      }
+    }
     .banner-conexion {
       position: absolute;
       top: 40px;

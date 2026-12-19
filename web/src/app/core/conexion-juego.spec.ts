@@ -467,6 +467,22 @@ describe('ConexionJuego · un solo titular por rol (R-SAL-13)', () => {
       expect(fuente.unidos).toBe(antes);
     });
 
+    it('R-SAL-15: «Desplazado» por otra pantalla grande la deja quieta (sin unirse sola al reconectar) hasta que se pida usarla', async () => {
+      fuente.oyente.desplazado!('Pantalla');
+      expect(conexion.pantallaReemplazada()).toBe(true);
+
+      const antes = fuente.unidos;
+      fuente.estado('reconectando');
+      fuente.estado('conectado');
+      await pasar();
+      expect(fuente.unidos).toBe(antes);
+
+      conexion.pedirOtraVez();
+      await pasar();
+      expect(conexion.pantallaReemplazada()).toBe(false);
+      expect(fuente.unidos).toBeGreaterThan(antes);
+    });
+
     it('«Desplazado» por ceder el lugar sigue siendo I4 (puede pedir de vuelta)', async () => {
       fuente.oyente.desplazado!('Cedio');
       expect(conexion.entrada().fase).toBe('desplazado');

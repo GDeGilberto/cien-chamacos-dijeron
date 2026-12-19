@@ -26,13 +26,21 @@ export async function crearCuenta(juego: Juego, nombre: string, correo: string):
   return staff;
 }
 
-/** Abre «Invitar» y lee los dos códigos de la sala. */
+/**
+ * Abre «Invitar» y lee el código del presentador (la pantalla ya no ofrece «otro árbitro», R-SAL-15). El del árbitro,
+ * que los tests usan para simular otro celular, se pide a la API de la sala con la sesión de la cuenta.
+ */
 export async function codigosDeInvitar(page: Page): Promise<{ presentador: string; arbitro: string }> {
   await page.getByRole('button', { name: 'INVITAR PRESENTADOR' }).click();
   await expect(page.getByRole('heading', { name: 'INVITA A TU EQUIPO' })).toBeVisible();
   const codigos = page.locator('.codigo');
-  await expect(codigos).toHaveCount(2);
-  const [presentador, arbitro] = await codigos.allTextContents();
+  await expect(codigos).toHaveCount(1);
+  await expect(page.getByText('Otro árbitro')).toHaveCount(0);
+  const presentador = (await codigos.first().textContent()) ?? '';
+  const arbitro = await page.evaluate(async () => {
+    const r = await fetch('/api/cuentas/sala', { method: 'POST', credentials: 'same-origin' });
+    return ((await r.json()) as { arbitro: string }).arbitro;
+  });
   await page.getByRole('button', { name: '‹ Volver' }).click();
-  return { presentador: presentador.trim(), arbitro: arbitro.trim() };
+  return { presentador: presentador.trim(), arbitro };
 }

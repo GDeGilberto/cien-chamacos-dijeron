@@ -143,9 +143,8 @@ export const TEXTOS = {
     cambiarNo: 'CANCELAR',
     cambiarError: 'No se pudo cambiar el código.',
     presentador: 'Presentador · lee el guion',
-    arbitro: 'Otro árbitro · te ayuda',
     whatsapp: 'MANDAR POR WHATSAPP',
-    mensaje: (papel: 'PRESENTADOR' | 'ÁRBITRO', enlace: string) =>
+    mensaje: (papel: 'PRESENTADOR', enlace: string) =>
       `Te toca ser ${papel} en Cien Chamacos Dijeron 🎄\n\nToca para entrar:\n${enlace}`,
     /** Nota de A4 / A4c (Figma 17): cómo conectar la pantalla grande mientras no haya una conectada. */
     conectar: {
@@ -304,6 +303,9 @@ export const TEXTOS = {
     pausaOperativa: 'El árbitro reanudará la partida',
     pausaSistema: 'Reconectando con el árbitro… la partida espera',
     sinConexion: 'Reconectando con el servidor…',
+    /** R-SAL-15: otra pantalla grande se abrió en esta sala y dejó a esta sin juego. */
+    reemplazada: 'Otra pantalla se abrió en esta sala.',
+    usarEsta: 'USAR ESTA PANTALLA',
     reconectandoTitulo: 'RECONECTANDO…',
     reconectandoDetalle: 'El marcador se actualizará solo en cuanto vuelva la conexión',
     sonidoApagadoTitulo: 'EL SONIDO DEL TABLERO ESTÁ APAGADO',

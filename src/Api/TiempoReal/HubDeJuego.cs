@@ -96,6 +96,11 @@ internal sealed partial class HubDeJuego(
         }
 
         await SalirAsync();
+        if (rol == Rol.Tablero && Context.User.SalaId() is { } salaDeLaPantalla)
+        {
+            await ReemplazarPantallasAnterioresAsync(salaDeLaPantalla);
+        }
+
         if (Context.User.SalaId() is { } deSala && Context.User?.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value is { } rolDeSesion
             && Enum.TryParse<Rol>(rolDeSesion, out var rolCookie))
         {
@@ -117,6 +122,33 @@ internal sealed partial class HubDeJuego(
 
         // Después de entrar al grupo: si se publica algo más nuevo, también llega por el evento Vista.
         return publicador.VistaActual(partidaId, rol, estado);
+    }
+
+    /// <summary>R-SAL-15: en cada sala hay una sola pantalla grande. La que llega reemplaza a las anteriores: se les avisa
+    /// (<c>Desplazado</c> con motivo «Pantalla», para que no vuelvan a entrar solas y se peleen el lugar) y un instante después se cortan.</summary>
+    private async Task ReemplazarPantallasAnterioresAsync(string salaId)
+    {
+        var anteriores = conexionesDeSala.DeSala(salaId)
+            .Where(c => c.Pantalla == Rol.Tablero && c.ConexionId != Context.ConnectionId)
+            .Select(c => c.ConexionId)
+            .ToList();
+        foreach (var anterior in anteriores)
+        {
+            await Clients.Client(anterior).SendAsync(TitularesDeSala.EventoDesplazado, new { rol = nameof(Rol.Tablero), motivo = "Pantalla" });
+        }
+
+        if (anteriores.Count > 0)
+        {
+            // Un instante después, para que el aviso llegue antes del corte (igual que con los celulares).
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(300));
+                foreach (var anterior in anteriores)
+                {
+                    conexionesDeSala.CortarConexion(anterior);
+                }
+            });
+        }
     }
 
     /// <summary>R-SAL-13: este celular quiere ser el árbitro o el presentador y ya hay otro. Se le avisa al que está; si no
