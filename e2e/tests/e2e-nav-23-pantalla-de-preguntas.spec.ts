@@ -84,9 +84,9 @@ test.describe('E2E-NAV-23 Pantalla de preguntas (D-40)', () => {
     await expect(fila).not.toContainText('P01');
     await expect(fila).not.toContainText(juego.preguntas[0].respuestas[0].texto);
 
-    // El tablero no tiene la pantalla: /staff/preguntas le pide el PIN.
+    // El tablero no tiene la pantalla: /staff/preguntas lo manda a la portada (R-ADM-04), no al PIN.
     await juego.tablero.page.goto('/staff/preguntas');
-    await expect(juego.tablero.page.getByRole('heading', { name: 'ENTRA CON TU PIN' })).toBeVisible();
+    await expect(juego.tablero.page).toHaveURL(/\/$/);
   });
 
   test('E2E_NAV_23_crear_editar_y_eliminar_y_la_siguiente_partida_usa_el_cambio', async ({ juego }) => {
