@@ -47,6 +47,25 @@ public sealed class ConexionesPorCuentaTests
     }
 
     [Fact]
+    public void Cortar_espectadores_de_cuenta_deja_en_paz_su_propia_sala_y_a_los_demas()
+    {
+        var c = Crear();
+        var propia = new ContextoFalso("a", "cuenta-ana");
+        var mirando = new ContextoFalso("b", "cuenta-ana");
+        var otro = new ContextoFalso("c", "cuenta-beto");
+        c.Registrar(propia, "sala-ana", Rol.Staff);
+        c.RegistrarEspectador(mirando, "sala-ajena");
+        c.RegistrarEspectador(otro, "sala-ajena");
+
+        Assert.Equal(1, c.CortarEspectadoresDeCuenta("cuenta-ana"));
+
+        Assert.True(mirando.Abortada);
+        Assert.False(propia.Abortada);
+        Assert.False(otro.Abortada);
+        Assert.Equal(1, c.EspectadoresDe("sala-ajena"));
+    }
+
+    [Fact]
     public void Cortar_de_cuenta_aborta_solo_las_conexiones_de_esa_cuenta_en_cualquier_sala()
     {
         var c = Crear();

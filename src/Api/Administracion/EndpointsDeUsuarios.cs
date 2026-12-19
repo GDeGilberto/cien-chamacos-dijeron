@@ -1,3 +1,4 @@
+using CienChamacos.Api.Salas;
 using System.Security.Claims;
 using CienChamacos.Api.Cuentas;
 using CienChamacos.Api.Sesion;
@@ -60,7 +61,7 @@ internal static class EndpointsDeUsuarios
         return Results.NoContent();
     }
 
-    private static async Task<IResult> RolAsync(string id, SolicitudRol s, HttpContext http, ServicioDeCuentas cuentas, ServicioDeUsuarios usuarios, ServicioDeAuditoria auditoria, LimitesDePin limites, CancellationToken ct)
+    private static async Task<IResult> RolAsync(string id, SolicitudRol s, HttpContext http, ServicioDeCuentas cuentas, ServicioDeUsuarios usuarios, ServicioDeAuditoria auditoria, ConexionesDeSala conexiones, LimitesDePin limites, CancellationToken ct)
     {
         var objetivo = await ElegirAsync(http, id, cuentas);
         if (objetivo.Rechazo is not null)
@@ -87,6 +88,11 @@ internal static class EndpointsDeUsuarios
 
         if (await usuarios.PonerRolAsync(objetivo.Cuenta!, rol.Value))
         {
+            if (rol == RolDeCuenta.Ninguno)
+            {
+                conexiones.CortarEspectadoresDeCuenta(objetivo.Cuenta!.Id); // R-ADM-25: sin rol ya no puede seguir mirando
+            }
+
             await auditoria.RegistrarAsync(http.User, rol == RolDeCuenta.Admin ? "dar-rol" : "quitar-rol", objetivo.Cuenta!.Email, "admin", ct);
         }
 

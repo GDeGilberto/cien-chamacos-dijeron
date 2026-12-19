@@ -82,6 +82,22 @@ internal sealed class ConexionesDeSala(TimeProvider tiempo)
             .Select(c => new ConexionDeSala(c.Key, c.Value.Rol, c.Value.CuentaId, c.Value.Desde, c.Value.Pantalla))
             .OrderBy(c => c.Desde)];
 
+    /// <summary>Corta solo las conexiones de espectador de esa cuenta (perdió el rol de admin); las de su propia sala no se tocan. Devuelve cuántas.</summary>
+    public int CortarEspectadoresDeCuenta(string cuentaId)
+    {
+        var cortadas = 0;
+        foreach (var (id, e) in _espectadores)
+        {
+            if (e.CuentaId == cuentaId && _espectadores.TryRemove(id, out _))
+            {
+                e.Contexto.Abort();
+                cortadas++;
+            }
+        }
+
+        return cortadas;
+    }
+
     /// <summary>Corta todas las conexiones de esa cuenta (se borró o perdió un permiso), también las de espectador; devuelve cuántas.
     /// <paramref name="exceptoSala"/>: no toca las que están en esa sala (el admin que toma el control de una sala deja las demás).</summary>
     public int CortarDeCuenta(string cuentaId, string? exceptoSala = null)
