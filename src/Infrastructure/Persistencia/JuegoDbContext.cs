@@ -16,6 +16,8 @@ public sealed class JuegoDbContext(DbContextOptions<JuegoDbContext> options) : I
 
     public DbSet<CodigoDeCuentaFila> CodigosDeCuenta => Set<CodigoDeCuentaFila>();
 
+    public DbSet<AuditoriaFila> Auditoria => Set<AuditoriaFila>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -61,6 +63,18 @@ public sealed class JuegoDbContext(DbContextOptions<JuegoDbContext> options) : I
             e.Property(c => c.Rol).HasConversion<int>().HasDefaultValue(RolDeCuenta.Ninguno);
             // Un solo superadmin: el índice lo impide aunque dos arranques coincidieran.
             e.HasIndex(c => c.Rol).IsUnique().HasFilter("\"Rol\" = 2");
+        });
+
+        builder.Entity<AuditoriaFila>(e =>
+        {
+            e.ToTable("Auditoria");
+            e.HasKey(a => a.Id);
+            e.Property(a => a.ActorCuentaId).HasMaxLength(450);
+            e.Property(a => a.ActorCorreo).HasMaxLength(254);
+            e.Property(a => a.Accion).HasMaxLength(64);
+            e.Property(a => a.Objetivo).HasMaxLength(450);
+            e.Property(a => a.Detalle).HasMaxLength(500);
+            e.HasIndex(a => a.CuandoEpochMs);
         });
 
         builder.Entity<CodigoDeCuentaFila>(e =>
@@ -146,6 +160,28 @@ public sealed class SalaFila
 }
 
 /// <summary>Un secreto del servidor, cifrado con Data Protection.</summary>
+/// <summary>Una acción de administración que quedó anotada (R-ADM-06). Solo se agregan filas: ningún código las edita ni las borra.</summary>
+public sealed class AuditoriaFila
+{
+    public long Id { get; set; }
+
+    public long CuandoEpochMs { get; set; }
+
+    /// <summary>La cuenta que hizo la acción (null si fue el servidor, como al crear el superadmin).</summary>
+    public string? ActorCuentaId { get; set; }
+
+    /// <summary>Su correo en ese momento: la fila sigue diciendo quién fue aunque la cuenta se elimine.</summary>
+    public string? ActorCorreo { get; set; }
+
+    /// <summary>Qué se hizo, en kebab-case: <c>cerrar-sala</c>, <c>tomar-control</c>, <c>dar-rol</c>, <c>quitar-rol</c>, <c>eliminar-cuenta</c>…</summary>
+    public string Accion { get; set; } = "";
+
+    /// <summary>Sobre qué o quién (id o correo de la cuenta, id de la sala).</summary>
+    public string? Objetivo { get; set; }
+
+    public string? Detalle { get; set; }
+}
+
 public sealed class SecretoFila
 {
     public required string Nombre { get; set; }
