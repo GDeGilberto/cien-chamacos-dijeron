@@ -122,6 +122,32 @@ public sealed class LogDeEventosSqlite(
             .ToListAsync(ct);
     }
 
+    public async Task<int> BorrarPartidasTerminadasAsync(DateTimeOffset limite, CancellationToken ct)
+    {
+        var desde = limite.ToUnixTimeMilliseconds();
+        var borradas = 0;
+        while (true)
+        {
+            await using var db = await fabrica.CreateDbContextAsync(ct);
+            await using var transaccion = await db.Database.BeginTransactionAsync(ct);
+            // De a pocas: la lista viaja como parámetros de SQLite.
+            var ids = await db.Partidas.AsNoTracking()
+                .Where(p => p.SalaId != null && Terminales.Contains(p.Fase) && p.CreadaEpochMs < desde
+                    && !db.Eventos.Any(e => e.PartidaId == p.Id && e.EnEpochMs >= desde))
+                .Select(p => p.Id)
+                .Take(200)
+                .ToListAsync(ct);
+            if (ids.Count == 0)
+            {
+                return borradas;
+            }
+
+            await db.Eventos.Where(e => ids.Contains(e.PartidaId)).ExecuteDeleteAsync(ct);
+            borradas += await db.Partidas.Where(p => ids.Contains(p.Id)).ExecuteDeleteAsync(ct);
+            await transaccion.CommitAsync(ct);
+        }
+    }
+
     public async Task<string?> UltimaPartidaAsync(CancellationToken ct)
     {
         await using var db = await fabrica.CreateDbContextAsync(ct);

@@ -20,6 +20,13 @@ public sealed class Cuenta : IdentityUser
     /// <summary>Si la contraseña actual es temporal (la del superadmin recién creado): cuándo vence, en ms desde 1970.
     /// Mientras tenga valor, la cuenta no abre sesión: solo puede cambiarla (R-ADM-02).</summary>
     public long? TemporalVenceEpochMs { get; set; }
+
+    /// <summary>R-DAT-02: la última vez que abrió sesión, en ms desde 1970. Null en las cuentas de antes: la revisión de retención las
+    /// marca con la fecha de ese día (no se borra a nadie por falta de un dato que no existía).</summary>
+    public long? UltimoAccesoEpochMs { get; set; }
+
+    /// <summary>R-DAT-02: cuándo se le avisó que su cuenta se borrará por inactividad; entrar de nuevo lo borra.</summary>
+    public long? AvisoDeBorradoEpochMs { get; set; }
 }
 
 /// <summary>Código de 6 dígitos para confirmar el correo, recuperar la contraseña o cambiar el correo. Se guarda solo su huella.</summary>

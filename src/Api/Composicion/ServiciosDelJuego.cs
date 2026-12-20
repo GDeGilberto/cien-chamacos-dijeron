@@ -77,6 +77,8 @@ internal static class ServiciosDelJuego
         services.AddScoped<ServicioDeUsuarios>();
         services.AddHostedService<ArranqueDelJuego>();
         services.AddHostedService<RespaldoProgramado>();
+        services.AddSingleton<RetencionDeDatos>();
+        services.AddHostedService(sp => sp.GetRequiredService<RetencionDeDatos>());
         services.AddHostedService(sp => sp.GetRequiredService<CaducidadDePartidas>()); // después de recuperar
 
         services.AddSingleton<LimitesDelHub>();

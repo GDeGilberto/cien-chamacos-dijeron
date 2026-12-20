@@ -28,6 +28,10 @@ public interface ILogDeEventos
     /// Los eventos sin commandId (la pausa recuperada de cada reinicio) no cuentan como actividad.</summary>
     Task<IReadOnlyList<string>> PartidasSinActividadAsync(DateTimeOffset limite, CancellationToken ct);
 
+    /// <summary>R-DAT-01: borra, con todo su log, las partidas de una sala que ya terminaron y no tienen ningún evento desde <paramref name="limite"/>.
+    /// Es la única forma de borrar el log (ADR 0003): nunca se toca una partida en curso ni la del modo en casa. Devuelve cuántas borró.</summary>
+    Task<int> BorrarPartidasTerminadasAsync(DateTimeOffset limite, CancellationToken ct);
+
     /// <summary>La partida sin sala creada más recientemente, en cualquier fase (la "partida actual" del tablero en casa).</summary>
     Task<string?> UltimaPartidaAsync(CancellationToken ct);
 

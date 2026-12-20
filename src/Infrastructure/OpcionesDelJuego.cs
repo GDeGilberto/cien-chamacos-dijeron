@@ -78,6 +78,15 @@ public sealed class OpcionesDelJuego
     /// <summary>R-SAL-16: cuánto dura el «No molestar» del árbitro o presentador (por defecto 10 min). Configurable para las pruebas.</summary>
     public int NoMolestarSegundos { get; set; } = 600;
 
+    /// <summary>R-DAT-01: las partidas de una sala ya terminadas se borran (con todo su log) cuando pasan estos días sin actividad. 0 apaga el borrado.</summary>
+    public int RetencionPartidasDias { get; set; } = 30;
+
+    /// <summary>R-DAT-02: una cuenta sin rol que no entra en estos días se borra (después de avisarle). 0 apaga el borrado.</summary>
+    public int RetencionCuentasDias { get; set; } = 365;
+
+    /// <summary>R-DAT-02: con cuántos días de anticipación se le avisa por correo a quien está por perder su cuenta.</summary>
+    public int AvisoDeBorradoCuentasDias { get; set; } = 30;
+
     /// <summary>Gracia antes de la pausa automática si se cae el staff (R-PAU-04, D-12).</summary>
     public int GraciaStaffSegundos { get; set; } = 10;
 
