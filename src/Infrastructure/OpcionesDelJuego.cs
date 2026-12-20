@@ -75,6 +75,9 @@ public sealed class OpcionesDelJuego
     /// <summary>R-SAL-13: tras caerse el árbitro o el presentador, su lugar queda guardado para su celular este tiempo; otro celular espera a que acabe.</summary>
     public int GraciaDeTitularSegundos { get; set; } = 30;
 
+    /// <summary>R-SAL-16: cuánto dura el «No molestar» del árbitro o presentador (por defecto 10 min). Configurable para las pruebas.</summary>
+    public int NoMolestarSegundos { get; set; } = 600;
+
     /// <summary>Gracia antes de la pausa automática si se cae el staff (R-PAU-04, D-12).</summary>
     public int GraciaStaffSegundos { get; set; } = 10;
 

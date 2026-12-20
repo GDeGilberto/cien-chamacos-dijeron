@@ -47,6 +47,15 @@
             <p class="c-nota ayuda">{{ t.sonidoAyuda }}</p>
           </li>
         }
+        <li role="group" [attr.aria-label]="t.avisosTitulo">
+          <p class="c-rotulo">{{ t.avisosTitulo }}</p>
+          <button type="button" class="opcion c-cuerpo-grande" role="switch" [attr.aria-checked]="a.noMolestarHastaMs() !== null" (click)="alternarNoMolestar()">
+            {{ t.noMolestar }} <span class="interruptor" [class.on]="a.noMolestarHastaMs() !== null" aria-hidden="true"></span>
+          </button>
+          @if (a.noMolestarHastaMs(); as hasta) {
+            <p class="c-nota ayuda">{{ t.noMolestarAyuda }} <app-cuenta-no-molestar [hastaMs]="hasta" />.</p>
+          }
+        </li>
         <li><a class="opcion c-cuerpo-grande" routerLink="/conectar" queryParamsHandling="preserve">{{ tco.opcion }}</a></li>
         @if (puedeInvitar) {
           <li><button type="button" class="opcion c-cuerpo-grande" (click)="invitar()">{{ ti.opcion }}</button></li>

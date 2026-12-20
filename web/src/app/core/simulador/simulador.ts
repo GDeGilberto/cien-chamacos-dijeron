@@ -315,6 +315,11 @@ export class FuenteSimulada implements FuenteDeVistas {
     return { estado: 'Libre', vence: null };
   }
 
+  // Sin otro celular: «No molestar» no cambia nada, pero se puede probar el interruptor.
+  async noMolestar(_rol: 'Staff' | 'Presentador', activo: boolean): Promise<{ activo: boolean; hasta: string | null }> {
+    return { activo, hasta: activo ? new Date(Date.now() + 600_000).toISOString() : null };
+  }
+
   responderEntrada(): Promise<void> {
     return Promise.resolve();
   }

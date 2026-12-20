@@ -16,6 +16,8 @@ export class AccionesStaff {
   /** D-51: si el tablero está conectado y con el sonido activado en la PC; null si el servidor no lo manda. */
   readonly tablero = computed(() => this.vista()?.tablero ?? null);
   readonly bloqueado = this.conexion.bloqueado;
+  /** R-SAL-16: hasta cuándo (hora del servidor) este celular tiene «No molestar»; null si no. */
+  readonly noMolestarHastaMs = this.conexion.noMolestarHastaMs;
   readonly pendiente = this.conexion.pendiente;
   /** Hoja de "Más acciones" (P-STF-20). */
   readonly masAbierto = signal(false);
@@ -27,6 +29,11 @@ export class AccionesStaff {
     // En modo manual no hay reloj: "dar más tiempo" no tiene sentido aunque llegara permitido.
     if (tipo === 'DarMasTiempo' && this.modoManual()) return false;
     return this.vista()?.comandosPermitidos.includes(tipo) ?? false;
+  }
+
+  /** R-SAL-16: activa o apaga «No molestar 10 min». */
+  alternarNoMolestar() {
+    return this.conexion.noMolestar(this.noMolestarHastaMs() === null);
   }
 
   alternarManual() {

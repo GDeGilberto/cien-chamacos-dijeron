@@ -51,6 +51,16 @@ export class EntradaDeCelular {
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   });
 
+  /** R-SAL-16: lo que falta (hora del servidor) para que termine el «No molestar» del que está. */
+  protected readonly faltaNoAtiende = computed(() => {
+    const e = this.c.entrada();
+    return e.fase === 'noAtiende' ? Math.max(0, Math.ceil((e.hastaMs - (this.ahora() + this.reloj.desfaseMs())) / 1000)) : 0;
+  });
+  protected readonly cuentaNoAtiende = computed(() => {
+    const s = this.faltaNoAtiende();
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  });
+
   constructor() {
     const reloj = setInterval(() => this.ahora.set(Date.now()), 250);
     inject(DestroyRef).onDestroy(() => clearInterval(reloj));
@@ -68,6 +78,12 @@ export class EntradaDeCelular {
 
   protected responder(permitir: boolean) {
     void this.c.responderSolicitud(permitir);
+  }
+
+  /** R-SAL-16: activa «No molestar» y, como el aviso ya está en pantalla, contesta «No permitir» a este pedido. */
+  protected async noMolestar() {
+    await this.c.noMolestar(true);
+    await this.c.responderSolicitud(false);
   }
 
   protected async cancelar() {

@@ -299,6 +299,8 @@ public sealed class Pantalla : IAsyncDisposable
 
     public Task<JsonElement> PedirEntradaAsync(Rol rol) => Conexion.InvokeAsync<JsonElement>("PedirEntrada", rol.ToString());
 
+    public Task<JsonElement> NoMolestarAsync(Rol rol, bool activo) => Conexion.InvokeAsync<JsonElement>("NoMolestar", rol.ToString(), activo);
+
     public Task<bool> ResponderEntradaAsync(bool permitir) => Conexion.InvokeAsync<bool>("ResponderEntrada", permitir);
 
     public Task CancelarEntradaAsync() => Conexion.InvokeAsync("CancelarEntrada");

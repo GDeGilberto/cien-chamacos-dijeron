@@ -80,6 +80,12 @@ export class FuenteSignalR implements FuenteDeVistas {
       .catch((e: unknown) => Promise.reject(traducirError(e)));
   }
 
+  noMolestar(rol: 'Staff' | 'Presentador', activo: boolean): Promise<{ activo: boolean; hasta: string | null }> {
+    return this.hub()
+      .invoke<{ activo: boolean; hasta: string | null }>('NoMolestar', rol, activo)
+      .catch((e: unknown) => Promise.reject(traducirError(e)));
+  }
+
   tomarControl(rol: 'Staff' | 'Presentador'): Promise<RespuestaDeTomarControl> {
     return this.hub()
       .invoke<RespuestaDeTomarControl>('TomarControl', rol)

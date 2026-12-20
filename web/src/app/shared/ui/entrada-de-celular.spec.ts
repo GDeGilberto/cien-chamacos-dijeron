@@ -22,6 +22,7 @@ function montar() {
     tomarControl: vi.fn(() => Promise.resolve()),
     rolDeEntrada: () => 'Staff' as const,
     responderSolicitud: vi.fn(() => Promise.resolve()),
+    noMolestar: vi.fn(() => Promise.resolve(true)),
     cancelarEspera: vi.fn(() => Promise.resolve()),
     pedirOtraVez: vi.fn(),
   };
@@ -38,6 +39,35 @@ function montar() {
   };
   return { f, el, conexion, entrada, solicitud, puedeTomar, toma, navegar, boton, ver };
 }
+
+describe('EntradaDeCelular · No molestar (R-SAL-16, Figma 21 · I1 e I13)', () => {
+  it('el enlace del aviso activa «No molestar» y contesta que no a este pedido', async () => {
+    const { solicitud, boton, conexion, ver } = montar();
+    solicitud.set({ rol: 'Staff', venceMs: Date.now() + 15_000 });
+    await ver();
+    expect(boton(T.titular.noMolestar)!.disabled).toBe(true);
+
+    await new Promise((r) => setTimeout(r, ANTI_TOQUE_MS + 400));
+    await ver();
+    boton(T.titular.noMolestar)!.click();
+    await vi.waitFor(() => expect(conexion.responderSolicitud).toHaveBeenCalledWith(false));
+    expect(conexion.noMolestar).toHaveBeenCalledWith(true);
+  });
+
+  it('a quien pide entrar le dice que no lo atienden y le cuenta cuánto falta, sin dejarlo insistir antes', async () => {
+    const { el, entrada, boton, conexion, ver } = montar();
+    entrada.set({ fase: 'noAtiende', hastaMs: Date.now() + 300_000 });
+    await ver();
+
+    expect(el.textContent).toContain(T.noAtiende.titulo);
+    expect(el.textContent).toContain(T.noAtiende.cuerpo('árbitro'));
+    const otraVez = boton(T.rechazado.otraVez)!;
+    expect(otraVez.disabled).toBe(true);
+    expect(otraVez.textContent).toMatch(/[45]:\d\d/);
+    otraVez.click();
+    expect(conexion.pedirOtraVez).not.toHaveBeenCalled();
+  });
+});
 
 describe('EntradaDeCelular (R-SAL-13)', () => {
   it('sin nada que decir no pinta nada', () => {

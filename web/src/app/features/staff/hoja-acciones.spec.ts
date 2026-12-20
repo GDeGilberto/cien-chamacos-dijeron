@@ -49,6 +49,34 @@ describe('Hoja de más acciones (P-STF-20/21)', () => {
     }
   });
 
+  it('R-SAL-16: «No molestar 10 min» vive en el grupo Avisos; al activarlo la barra muestra el chip con la cuenta', async () => {
+    const { f, el, sim, hoja } = await abrirHoja(ESCENAS['ronda']);
+    try {
+      expect(hoja()!.textContent).toContain(t.avisosTitulo);
+      const interruptor = () => [...hoja()!.querySelectorAll('[role="switch"]')].find((b) => b.textContent?.includes(t.noMolestar)) as HTMLButtonElement;
+      expect(interruptor().getAttribute('aria-checked')).toBe('false');
+      expect(el.textContent).not.toContain(t.noMolestarEtiqueta);
+
+      interruptor().click();
+      await vi.waitFor(() => {
+        f.detectChanges();
+        expect(interruptor().getAttribute('aria-checked')).toBe('true');
+      });
+      expect(hoja()!.textContent).toContain(t.noMolestarAyuda);
+      expect(el.querySelector('.estado')!.textContent).toContain(t.noMolestarEtiqueta);
+      expect(el.querySelector('.estado')!.textContent).toMatch(/\d:\d\d/);
+
+      interruptor().click();
+      await vi.waitFor(() => {
+        f.detectChanges();
+        expect(interruptor().getAttribute('aria-checked')).toBe('false');
+      });
+      expect(el.querySelector('.estado')!.textContent).not.toContain(t.noMolestarEtiqueta);
+    } finally {
+      sim.cerrar();
+    }
+  });
+
   it('el sonido del tablero se ve y se cambia desde la hoja (D-41)', async () => {
     const { f, sim, hoja } = await abrirHoja(ESCENAS['ronda']);
     try {

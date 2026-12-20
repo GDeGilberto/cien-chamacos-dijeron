@@ -24,6 +24,7 @@ export interface AvisoPantalla {
 /**
  * R-SAL-13: dónde va este celular cuando otro ya es el árbitro (o el presentador) de la sala.
  * `normal`: nada pasa. `esperando`: pidió entrar y corre el plazo. `ocupado`: otro celular ya está esperando antes.
+ * R-SAL-16: `noAtiende`: el que está activó «No molestar» (hora del servidor en `hastaMs`); no se le avisó.
  * `rechazado`: el que está dijo que no (puede pedir otra vez cuando pase `hastaMs`). `cerrado`: dos «no» seguidos.
  * `desplazado`: otro celular tomó su lugar. Fuera de `normal` no se vuelve a unir solo: lo decide la persona.
  * R-SAL-14: `organizador`: el dueño de la cuenta lo sacó (solo puede salir; no pide de vuelta). `tomado`: esperaba entrar y
@@ -34,6 +35,7 @@ export type EstadoDeEntrada =
   | { fase: 'esperando'; venceMs: number }
   | { fase: 'ocupado' }
   | { fase: 'rechazado'; hastaMs: number }
+  | { fase: 'noAtiende'; hastaMs: number }
   | { fase: 'cerrado' }
   | { fase: 'desplazado' }
   | { fase: 'organizador' }
@@ -103,6 +105,9 @@ export class ConexionJuego implements OnDestroy {
   readonly solicitud = signal<SolicitudPendiente | null>(null);
   /** R-SAL-14: quien espera entrar es el dueño de la cuenta y puede tomar el control. */
   readonly puedeTomar = signal(false);
+  /** R-SAL-16: hasta cuándo (hora del servidor, ms) este celular tiene activado «No molestar»; null si no. */
+  readonly noMolestarHastaMs = signal<number | null>(null);
+  private temporizadorNoMolestar: ReturnType<typeof setTimeout> | null = null;
   readonly toma = signal<TomaDeControl>('ninguno');
   private rechazos = 0;
   private libresSeguidos = 0;
@@ -211,6 +216,7 @@ export class ConexionJuego implements OnDestroy {
     if (this.temporizadorUnirse) clearTimeout(this.temporizadorUnirse);
     this.liberarEsperas();
     if (this.temporizadorAviso) clearTimeout(this.temporizadorAviso);
+    if (this.temporizadorNoMolestar) clearTimeout(this.temporizadorNoMolestar);
     void this.fuente.desconectar();
   }
 
@@ -251,7 +257,11 @@ export class ConexionJuego implements OnDestroy {
   private cambioDeTransporte(estado: EstadoTransporte) {
     const previo = this.transporte();
     this.transporte.set(estado);
-    if (estado === 'reconectando') this.esperandoVistaNueva.set(true);
+    if (estado === 'reconectando') {
+      this.esperandoVistaNueva.set(true);
+      // R-SAL-16: la conexión nueva empieza sin «No molestar» (el servidor lo reinicia).
+      this.fijarNoMolestar(null);
+    }
     if (estado === 'conectado') {
       this.liberarEsperas();
       // Al reconectar la petición anterior ya no existe en el servidor: se vuelve a intentar desde cero.
@@ -313,6 +323,12 @@ export class ConexionJuego implements OnDestroy {
         if (++this.libresSeguidos <= 3) void this.unirse();
         return;
       }
+      if (r.estado === 'NoAtiende') {
+        this.libresSeguidos = 0;
+        this.puedeTomar.set(r.puedeTomar === true);
+        this.entrada.set({ fase: 'noAtiende', hastaMs: Date.parse(r.vence ?? '') });
+        return;
+      }
       if (r.estado === 'Desalojado') {
         this.puedeTomar.set(false);
         this.entrada.set({ fase: 'organizador' });
@@ -357,6 +373,7 @@ export class ConexionJuego implements OnDestroy {
     // y pelearse el lugar) y la tele avisa; un toque la vuelve a poner.
     this.pantallaReemplazada.set(motivo === 'Pantalla');
     this.entrada.set({ fase: motivo === 'Organizador' ? 'organizador' : 'desplazado' });
+    this.fijarNoMolestar(null);
   }
 
   /** R-SAL-14: abre la ventana «¿Tomar el control?» (solo si el servidor dijo que quien pregunta es el dueño). */
@@ -404,6 +421,33 @@ export class ConexionJuego implements OnDestroy {
       await this.fuente.responderEntrada(permitir);
     } catch {
       /* si no llegó, el plazo decide */
+    }
+  }
+
+  /**
+   * R-SAL-16: activa o apaga «No molestar 10 min» de este celular. Devuelve si quedó como se pidió; si falla la red
+   * no cambia nada. Al vencer, el interruptor se apaga solo (el servidor ya dejó de rechazar).
+   */
+  async noMolestar(activo: boolean): Promise<boolean> {
+    const rol = this.rol;
+    if ((rol !== 'Staff' && rol !== 'Presentador') || this.destruido) return false;
+    try {
+      const r = await this.fuente.noMolestar(rol, activo);
+      if (this.destruido) return false;
+      this.fijarNoMolestar(r.activo && r.hasta ? Date.parse(r.hasta) : null);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private fijarNoMolestar(hastaMs: number | null) {
+    if (this.temporizadorNoMolestar) clearTimeout(this.temporizadorNoMolestar);
+    this.temporizadorNoMolestar = null;
+    this.noMolestarHastaMs.set(hastaMs);
+    if (hastaMs !== null) {
+      const falta = Math.max(0, hastaMs - this.relojServidor.ahora());
+      this.temporizadorNoMolestar = setTimeout(() => this.noMolestarHastaMs.set(null), falta);
     }
   }
 

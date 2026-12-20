@@ -57,6 +57,13 @@ class FuenteFalsa implements FuenteDeVistas {
     this.pedidos.push(rol);
     return this.pedirDevuelve;
   }
+  noMolestarLlamadas: boolean[] = [];
+  noMolestarFalla = false;
+  async noMolestar(_rol: 'Staff' | 'Presentador', activo: boolean) {
+    this.noMolestarLlamadas.push(activo);
+    if (this.noMolestarFalla) throw new Error('sin red');
+    return { activo, hasta: activo ? new Date(Date.now() + 600_000).toISOString() : null };
+  }
   async responderEntrada(permitir: boolean) {
     this.respuestasDadas.push(permitir);
   }
@@ -323,6 +330,52 @@ describe('ConexionJuego · un solo titular por rol (R-SAL-13)', () => {
     const c = TestBed.inject(ConexionJuego);
     await c.iniciar('Staff', 'p1');
     expect(c.entrada().fase).toBe('ocupado');
+  });
+
+  describe('R-SAL-16 · No molestar', () => {
+    it('si el titular activó «No molestar», queda en «noAtiende» con la hora en que termina y no vuelve a pedir solo', async () => {
+      const f = new FuenteFalsa();
+      f.unirseFalla = OCUPADO;
+      const hasta = new Date(Date.now() + 600_000).toISOString();
+      f.pedirDevuelve = { estado: 'NoAtiende', vence: hasta };
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ providers: [ConexionJuego, { provide: FUENTE_DE_VISTAS, useValue: f }] });
+      const c = TestBed.inject(ConexionJuego);
+      await c.iniciar('Staff', 'p1');
+
+      const e = c.entrada();
+      expect(e.fase).toBe('noAtiende');
+      expect(e.fase === 'noAtiende' && e.hastaMs).toBe(Date.parse(hasta));
+      expect(f.pedidos).toHaveLength(1);
+    });
+
+    it('activarlo y apagarlo lo dice el servidor; si falla la red no cambia nada', async () => {
+      fuente.unirseFalla = null;
+      expect(await conexion.noMolestar(true)).toBe(true);
+      expect(fuente.noMolestarLlamadas).toEqual([true]);
+      expect(conexion.noMolestarHastaMs()).toBeGreaterThan(Date.now());
+
+      fuente.noMolestarFalla = true;
+      expect(await conexion.noMolestar(false)).toBe(false);
+      expect(conexion.noMolestarHastaMs()).not.toBeNull();
+
+      fuente.noMolestarFalla = false;
+      expect(await conexion.noMolestar(false)).toBe(true);
+      expect(conexion.noMolestarHastaMs()).toBeNull();
+    });
+
+    it('se apaga solo al llegar la hora y al reconectar (el servidor lo reinicia)', async () => {
+      fuente.noMolestar = async (_rol, activo) => ({ activo, hasta: new Date(Date.now() + 80).toISOString() });
+      await conexion.noMolestar(true);
+      expect(conexion.noMolestarHastaMs()).not.toBeNull();
+      await new Promise((r) => setTimeout(r, 150));
+      expect(conexion.noMolestarHastaMs()).toBeNull();
+
+      fuente.noMolestar = async (_rol, activo) => ({ activo, hasta: new Date(Date.now() + 600_000).toISOString() });
+      await conexion.noMolestar(true);
+      fuente.estado('reconectando');
+      expect(conexion.noMolestarHastaMs()).toBeNull();
+    });
   });
 
   it.each(['Permitida', 'Vencida'] as const)('al resolverse como %s vuelve a unirse y entra', async (resultado) => {
