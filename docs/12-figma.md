@@ -2,13 +2,15 @@
 
 Archivo de diseño: <https://www.figma.com/design/4o64VhKvbDRY2zT4sljuxi> (cuenta de Hotmail, equipo IYW).
 
-- **Versión del Figma:** 0.26 (beta en desarrollo). El historial de versiones está en `00 Portada y notas → Historial`; además el archivo guarda versiones con nombre en su historial de Figma (la primera, «Antes de la refactor del 20 dic»).
+- **Versión del Figma:** 0.27 (beta en desarrollo). El historial de versiones está en `00 Portada y notas → Historial`; además el archivo guarda versiones con nombre en su historial de Figma (la primera, «Antes de la refactor del 20 dic»).
 - **Fecha de sincronización:** 20 de diciembre de 2026, contra `develop`. Las secciones 1 a 8 de cada página se sincronizaron el 6 de dic contra `main`; las que dicen «aprobado» (9 en adelante) ya están programadas en `develop`.
 - **Regla:** Figma manda en cómo se ve; `docs/03-reglas-del-juego.md` manda en cómo funciona. Si no coinciden, gana la regla y se abre un issue "desync".
 
 Los marcos nuevos o cambiados llevan al lado una nota visible: `NUEVO vX.XX` o `CAMBIO vX.XX`. Los marcos reemplazados no se borran: están en la página `99 Archivo`, en la sección `v0.9 · Frames reemplazados por la v0.10` (los de la 0.10) y en `Reemplazadas por versiones aprobadas (v0.12 a v0.20)` (los de después, marcados con «(reemplazada)»).
 
 **Componentes.** Viven en `02 Componentes` con nombre `Grupo/Nombre` (`Tablero/`, `Staff/`, `Presentador/`, `Interacción/`, `Marca/`, `Avatar/`) y cada uno trae su archivo de código en la descripción. Las variables de Figma traen su sintaxis de código web (`var(--…)`) para ver en Dev Mode con qué variable CSS se corresponden.
+
+**Instancias.** Las pantallas de `03 Tablero` usan instancias de los componentes (casilla con `Estado` = Revelada, Oculta, Apagada o No salió y `Tamaño` = Normal o Compacta; tarjeta de equipo; `Contador de X` = Una o Tres; pregunta, banco, foquitos y mascota). Si cambias el componente, cambian las pantallas. En `04 Staff` y `05 Presentador` las copias sueltas son diseños distintos a los componentes del mismo nombre, así que siguen como marcos. Los 7 degradados de `--efecto-*` son estilos de color `Degradado/…` (el fondo radial del tablero no tiene estilo).
 
 ## Tablero (página `03 Tablero`, proyector 1920 × 1080)
 
@@ -78,5 +80,5 @@ Los valores de `src/styles/_tokens.scss` (amber-600 `#a65300`, danger `#b8141f`,
 ## Pendiente (no existe en el código)
 
 - Código QR de la sala (el juego usa el código y el número de pantalla; no hay QR en el código).
-- Pantallas como instancias de componentes: las pantallas viejas todavía traen copias sueltas de casillas, marcadores y botones.
+- Pantallas de Staff y Presentador como instancias: sus copias difieren de los componentes (tamaños y tipografías distintos); convertirlas pide primero unificar el diseño.
 - Fuentes de las variables: los temporizadores (`timer/*`) y los tamaños mínimos de texto (`size/text-min-*`) viven en TypeScript, no en CSS, por eso no llevan sintaxis de código web.
