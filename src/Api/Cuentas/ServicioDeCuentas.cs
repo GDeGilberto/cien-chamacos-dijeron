@@ -316,6 +316,10 @@ internal sealed partial class ServicioDeCuentas(
                     mail,
                     "Tu cuenta de administración en Cien Chamacos Dijeron",
                     $"Se creó tu cuenta de superadmin.\n\nContraseña temporal: {temporal}\n\nEntra con este correo y esa contraseña; el juego te pedirá elegir una propia. La temporal vence en 24 horas.",
+                    PlantillaDeCorreo.Armar(
+                        "Se creó tu cuenta de superadmin",
+                        ["Esta es tu contraseña temporal. Entra con este correo y esa contraseña; el juego te pedirá elegir una propia. La temporal vence en 24 horas."],
+                        temporal),
                     ct);
             }
 #pragma warning disable CA1031 // Cualquier falla del proveedor se deshace igual: sin correo nadie sabría la contraseña.
@@ -511,6 +515,7 @@ internal sealed partial class ServicioDeCuentas(
                 destino ?? cuenta.Email!,
                 asunto,
                 $"{titulo}: {codigo}\n\nVence en 15 minutos. Si no lo pediste tú, ignora este correo.",
+                PlantillaDeCorreo.Armar(titulo, ["Vence en 15 minutos. Si no lo pediste tú, ignora este correo."], codigo),
                 ct);
         }
 #pragma warning disable CA1031 // Un fallo del proveedor no debe decir al visitante si el correo existe: se registra y ya.

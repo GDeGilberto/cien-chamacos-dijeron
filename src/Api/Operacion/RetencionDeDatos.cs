@@ -101,6 +101,13 @@ internal sealed partial class RetencionDeDatos(
                     $"Hola. Llevas mucho tiempo sin entrar a Cien Chamacos Dijeron, así que tu cuenta se borrará el {fecha}.\n\n"
                     + "Si quieres conservarla, solo entra con tu correo y tu contraseña antes de esa fecha y no pasará nada.\n\n"
                     + "Si ya no la quieres, no tienes que hacer nada.",
+                    PlantillaDeCorreo.Armar(
+                        "Tu cuenta se va a borrar",
+                        [
+                            $"Llevas mucho tiempo sin entrar a Cien Chamacos Dijeron, así que tu cuenta se borrará el {fecha}.",
+                            "Si quieres conservarla, solo entra con tu correo y tu contraseña antes de esa fecha y no pasará nada.",
+                            "Si ya no la quieres, no tienes que hacer nada.",
+                        ]),
                     ct);
                 await using var db = await fabrica.CreateDbContextAsync(ct);
                 var ms = ahora.ToUnixTimeMilliseconds();

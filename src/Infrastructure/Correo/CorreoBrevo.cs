@@ -11,7 +11,10 @@ internal sealed class CorreoBrevo(IHttpClientFactory clientes, IOptions<Opciones
 
     public bool Disponible => !string.IsNullOrWhiteSpace(opciones.Value.BrevoApiKey) && !string.IsNullOrWhiteSpace(opciones.Value.CorreoRemitente);
 
-    public async Task EnviarAsync(string para, string asunto, string texto, CancellationToken ct)
+    public Task EnviarAsync(string para, string asunto, string texto, CancellationToken ct) =>
+        EnviarAsync(para, asunto, texto, null, ct);
+
+    public async Task EnviarAsync(string para, string asunto, string texto, string? html, CancellationToken ct)
     {
         if (!Disponible)
         {
@@ -19,16 +22,22 @@ internal sealed class CorreoBrevo(IHttpClientFactory clientes, IOptions<Opciones
         }
 
         var o = opciones.Value;
+        var cuerpo = new Dictionary<string, object>
+        {
+            ["sender"] = new { name = o.CorreoRemitenteNombre, email = o.CorreoRemitente },
+            ["to"] = new[] { new { email = para } },
+            ["subject"] = asunto,
+            ["textContent"] = texto,
+        };
+        if (!string.IsNullOrWhiteSpace(html))
+        {
+            cuerpo["htmlContent"] = html;
+        }
+
         using var cliente = clientes.CreateClient(NombreCliente);
         using var peticion = new HttpRequestMessage(HttpMethod.Post, o.BrevoUrl)
         {
-            Content = JsonContent.Create(new
-            {
-                sender = new { name = o.CorreoRemitenteNombre, email = o.CorreoRemitente },
-                to = new[] { new { email = para } },
-                subject = asunto,
-                textContent = texto,
-            }),
+            Content = JsonContent.Create(cuerpo),
         };
         peticion.Headers.Add("api-key", o.BrevoApiKey);
         using var respuesta = await cliente.SendAsync(peticion, ct);
