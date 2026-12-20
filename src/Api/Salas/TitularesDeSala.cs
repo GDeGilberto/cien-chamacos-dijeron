@@ -42,6 +42,8 @@ internal sealed class TitularesDeSala(
 
     private TimeSpan Gracia => TimeSpan.FromSeconds(Math.Max(0, opciones.Value.GraciaDeTitularSegundos));
 
+    private TimeSpan DuracionNoMolestar => TimeSpan.FromSeconds(Math.Max(1, opciones.Value.NoMolestarSegundos));
+
     private TimeSpan Plazo => TimeSpan.FromSeconds(Math.Max(1, opciones.Value.PlazoDeEntradaSegundos));
 
     /// <summary>Entra si el rol está libre o ya es de este mismo celular. Devuelve la conexión anterior de ese celular (para cortarla)
@@ -82,6 +84,11 @@ internal sealed class TitularesDeSala(
             if (puesto.ConexionId == conexionId || puesto.Instancia == instancia)
             {
                 var anterior = puesto.ConexionId == conexionId ? null : puesto.ConexionId;
+                if (puesto.ConexionId != conexionId)
+                {
+                    puesto.NoMolestarHasta = null; // R-SAL-16: otra conexión (recarga) empieza sin «No molestar», igual que su pantalla
+                }
+
                 puesto.ConexionId = conexionId;
                 puesto.Instancia = instancia;
                 puesto.Sesion = sesion ?? puesto.Sesion;
@@ -150,6 +157,7 @@ internal sealed class TitularesDeSala(
             }
 
             puesto.Desalojados.Remove(instancia);
+            puesto.NoMolestarHasta = null;
             MarcarDesplazada(rol, puesto.Sesion, sesion);
             puesto.ConexionId = conexionId;
             puesto.Instancia = instancia;
@@ -183,6 +191,22 @@ internal sealed class TitularesDeSala(
         lock (_candado)
         {
             return _puestos.TryGetValue((salaId, rol), out var puesto) && puesto.ConexionId == conexionId;
+        }
+    }
+
+    /// <summary>R-SAL-16: el titular activa o apaga el «No molestar» de su rol. Dura <c>NoMolestarSegundos</c> (10 min). <c>Ok == false</c>:
+    /// esta conexión ya no es la titular. <c>Hasta</c>: cuándo termina, o <c>null</c> si quedó apagado.</summary>
+    public (bool Ok, DateTimeOffset? Hasta) NoMolestar(string salaId, Rol rol, string conexionId, bool activo)
+    {
+        lock (_candado)
+        {
+            if (!_puestos.TryGetValue((salaId, rol), out var puesto) || puesto.ConexionId != conexionId)
+            {
+                return (false, null);
+            }
+
+            puesto.NoMolestarHasta = activo ? tiempo.GetUtcNow() + DuracionNoMolestar : null;
+            return (true, puesto.NoMolestarHasta);
         }
     }
 
@@ -227,6 +251,12 @@ internal sealed class TitularesDeSala(
             if (puesto.ConexionId is not { } actual || actual == conexionId)
             {
                 return ("Libre", null);
+            }
+
+            if (puesto.NoMolestarHasta is { } noMolestar && noMolestar > tiempo.GetUtcNow())
+            {
+                // R-SAL-16: el titular pidió no ser molestado; no se le avisa y quien pide ve cuándo puede volver a intentarlo.
+                return ("NoAtiende", noMolestar);
             }
 
             pendiente = new Pendiente(conexionId, instancia, tiempo.GetUtcNow() + Plazo, new CancellationTokenSource(), sesion);
@@ -312,6 +342,7 @@ internal sealed class TitularesDeSala(
                 if (puesto.ConexionId == conexionId)
                 {
                     puesto.ConexionId = null;
+                    puesto.NoMolestarHasta = null; // R-SAL-16: se reinicia si el titular sale
                     if (puesto.Pendiente is { } espera)
                     {
                         // Ya había alguien esperando: entra sin más espera y el lugar no se guarda.
@@ -406,6 +437,7 @@ internal sealed class TitularesDeSala(
                 puesto.Instancia = pendiente.Instancia;
                 puesto.Sesion = pendiente.Sesion;
                 puesto.ReservadoHasta = null;
+                puesto.NoMolestarHasta = null;
             }
         }
 
@@ -443,6 +475,9 @@ internal sealed class TitularesDeSala(
         public DateTimeOffset? ReservadoHasta { get; set; }
 
         public Pendiente? Pendiente { get; set; }
+
+        /// <summary>R-SAL-16: hasta cuándo el titular no quiere avisos de «alguien quiere entrar».</summary>
+        public DateTimeOffset? NoMolestarHasta { get; set; }
 
         /// <summary>Celulares que el organizador sacó al tomar el control; no vuelven a pedir entrar mientras él conserve el puesto.</summary>
         public HashSet<string> Desalojados { get; } = [];

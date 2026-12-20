@@ -6,6 +6,7 @@ import { Sesion } from '../../core/api-juego';
 import { TEXTOS } from '../../core/textos';
 import { BotonMantener } from '../../shared/ui/boton-mantener';
 import { BotonStaff } from '../../shared/ui/boton-staff';
+import { CuentaNoMolestar } from '../../shared/ui/cuenta-no-molestar';
 import { Dialogo } from '../../shared/ui/dialogo';
 import { AccionesStaff } from './acciones-staff';
 
@@ -14,7 +15,7 @@ type Vista = 'menu' | 'ajustar' | 'terminar';
 /** P-STF-20 Más acciones (hoja inferior), ajuste de marcador y P-STF-21 Terminar partida. */
 @Component({
   selector: 'app-hoja-acciones',
-  imports: [FormsModule, BotonStaff, BotonMantener, Dialogo, RouterLink],
+  imports: [FormsModule, BotonStaff, BotonMantener, CuentaNoMolestar, Dialogo, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './hoja-acciones.html',
   styleUrl: './hoja-acciones.scss',
@@ -54,6 +55,10 @@ export class HojaAcciones {
 
   protected cambiarVolumen(e: Event) {
     void this.a.ajustarAudio({ volumen: Number((e.target as HTMLInputElement).value) });
+  }
+
+  protected alternarNoMolestar() {
+    void this.a.alternarNoMolestar();
   }
 
   protected alternarManual() {

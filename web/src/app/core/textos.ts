@@ -176,6 +176,8 @@ export const TEXTOS = {
       contador: (s: number) => `ENTRA EN ${s} s`,
       no: 'NO PERMITIR',
       si: 'DEJAR ENTRAR',
+      /** R-SAL-16 (Figma 21 · I1): atajo para no recibir más avisos. */
+      noMolestar: 'No molestar 10 min',
     },
     espera: {
       titulo: (rol: string) => `ESPERANDO AL ${rol.toUpperCase()}`,
@@ -192,6 +194,11 @@ export const TEXTOS = {
       cuerpo: (rol: string) => `El ${rol} dijo que no. Puedes pedirlo otra vez en 1 min.`,
       otraVez: 'PEDIR OTRA VEZ',
       salir: 'SALIR',
+    },
+    /** R-SAL-16 (Figma 21 · I13): el titular activó «No molestar». */
+    noAtiende: {
+      titulo: 'AHORITA NO ATIENDE',
+      cuerpo: (rol: string) => `El ${rol} no puede atenderte en este momento. Puedes volver a pedirlo en 10 min.`,
     },
     cerrado: {
       titulo: 'YA INTENTASTE DOS VECES',
@@ -425,6 +432,11 @@ export const TEXTOS = {
     ajustarPuntos: 'Ajustar puntos',
     modoManual: 'Modo manual (sin relojes)',
     modoManualAyuda: 'Sin relojes ni avisos de tiempo: tú decides cada turno. El tablero no muestra reloj.',
+    /** R-SAL-16 (Figma 21 · I12): grupo «Avisos» de Más acciones y chip de la barra. */
+    avisosTitulo: 'Avisos',
+    noMolestar: 'No molestar 10 min',
+    noMolestarAyuda: 'Sin avisos de «alguien quiere entrar». Quedan',
+    noMolestarEtiqueta: 'NO MOLESTAR',
     sonidoTitulo: 'Sonido del tablero',
     sonidoSilencio: 'Silenciar todo el tablero',
     sonidoMusica: 'Música de fondo',

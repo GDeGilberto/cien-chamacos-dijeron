@@ -167,6 +167,24 @@ internal sealed partial class HubDeJuego(
         return new RespuestaDePedirEntrada(estado, vence, puedeTomar);
     }
 
+    /// <summary>R-SAL-16: el árbitro o el presentador activa o apaga «No molestar 10 min»: mientras dura, quien pide entrar a su rol
+    /// recibe <c>NoAtiende</c> y a él no se le avisa. El dueño de la cuenta y la administración siguen pudiendo tomar el control.</summary>
+    public RespuestaDeNoMolestar NoMolestar(Rol rol, bool activo)
+    {
+        if (rol is not (Rol.Staff or Rol.Presentador) || Context.User?.IsInRole(rol.ToString()) != true || Context.User.SalaDeJuego() is not { } salaId)
+        {
+            throw new HubException("NoPermitido: no puedes cambiar eso");
+        }
+
+        var (ok, hasta) = titulares.NoMolestar(salaId, rol, Context.ConnectionId, activo);
+        if (!ok)
+        {
+            throw new HubException($"NoPermitido: este celular ya no es el {(rol == Rol.Staff ? "árbitro" : "presentador")}");
+        }
+
+        return new RespuestaDeNoMolestar(hasta is not null, hasta);
+    }
+
     /// <summary>R-SAL-14: el dueño de la cuenta toma el árbitro o el presentador sin permiso del que lo tiene. El servidor vuelve a
     /// comprobar en cada llamada que la cuenta siga vigente y sea la anfitriona de esa sala (nada del cliente cuenta como prueba).
     /// <c>Tomado</c>: ya es el titular y debe llamar a <see cref="Unirse"/>. <c>NoEsDueno</c>: no puede (invitado con código, cuenta ajena…).</summary>
@@ -487,8 +505,11 @@ internal sealed partial class HubDeJuego(
 }
 
 /// <summary>Lo que contesta <c>PedirEntrada</c>: «Esperando» (con la hora en que vence), «Libre» (ya puede entrar), «Ocupado» (otro celular ya
-/// está esperando) o «Desalojado» (lo sacó el organizador). <c>PuedeTomar</c>: quien pregunta es el dueño de la sala y puede tomar el control.</summary>
+/// está esperando), «Desalojado» (lo sacó el organizador) o «NoAtiende» (el titular activó «No molestar»; <c>Vence</c> es cuándo termina). <c>PuedeTomar</c>: quien pregunta es el dueño de la sala y puede tomar el control.</summary>
 internal sealed record RespuestaDePedirEntrada(string Estado, DateTimeOffset? Vence, bool PuedeTomar = false);
+
+/// <summary>Lo que contesta <c>NoMolestar</c>: si quedó activo y hasta cuándo.</summary>
+internal sealed record RespuestaDeNoMolestar(bool Activo, DateTimeOffset? Hasta);
 
 /// <summary>Lo que contesta <c>TomarControl</c>: «Tomado» o «NoEsDueno».</summary>
 internal sealed record RespuestaDeTomarControl(string Estado);

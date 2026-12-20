@@ -21,6 +21,7 @@ import { FinRondaStaff } from './fin-ronda-staff';
 import { FinalStaff } from './final-staff';
 import { HojaAcciones } from './hoja-acciones';
 import { Invitar } from './invitar';
+import { CuentaNoMolestar } from '../../shared/ui/cuenta-no-molestar';
 import { MenuAdmin } from './menu-admin';
 import { PieStaff } from './pie-staff';
 import { RondaStaff } from './ronda-staff';
@@ -45,6 +46,7 @@ export type PantallaStaffId = 'cargando' | 'crear' | 'lista' | 'cara' | 'ronda' 
     PieStaff,
     Invitar,
     MenuAdmin,
+    CuentaNoMolestar,
     Salir,
     RouterLink,
     EstadoPantalla,

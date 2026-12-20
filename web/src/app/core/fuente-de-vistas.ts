@@ -18,7 +18,7 @@ export interface SolicitudDeEntrada {
 
 /** R-SAL-13: lo que contesta `PedirEntrada`. */
 export interface RespuestaDePedirEntrada {
-  estado: 'Esperando' | 'Libre' | 'Ocupado' | 'Desalojado';
+  estado: 'Esperando' | 'Libre' | 'Ocupado' | 'Desalojado' | 'NoAtiende';
   vence: string | null;
   /** R-SAL-14: quien pregunta es el dueño de la cuenta y puede tomar el control. Ausente en servidores anteriores. */
   puedeTomar?: boolean;
@@ -59,6 +59,8 @@ export interface FuenteDeVistas {
   informarSonido(activo: boolean): Promise<void>;
   /** R-SAL-13: este celular quiere el rol ocupado por otro. El resultado llega por `entradaResuelta`. */
   pedirEntrada(rol: 'Staff' | 'Presentador'): Promise<RespuestaDePedirEntrada>;
+  /** R-SAL-16: el titular activa o apaga «No molestar 10 min»; `hasta` es cuándo termina (hora del servidor) o null si quedó apagado. */
+  noMolestar(rol: 'Staff' | 'Presentador', activo: boolean): Promise<{ activo: boolean; hasta: string | null }>;
   /** R-SAL-13: el que ocupa el rol deja entrar (`true`) o no al que lo pidió. */
   responderEntrada(permitir: boolean): Promise<void>;
   /** R-SAL-13: el que esperaba se arrepintió. */

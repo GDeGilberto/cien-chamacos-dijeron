@@ -6,6 +6,9 @@
   @if (c?.modoManual) {
     <span class="etiqueta-manual c-rotulo">{{ t.manualEtiqueta }}</span>
   }
+  @if (a.noMolestarHastaMs(); as hasta) {
+    <span class="etiqueta-manual c-rotulo">{{ t.noMolestarEtiqueta }} · <app-cuenta-no-molestar [hastaMs]="hasta" /></span>
+  }
   <span class="espacio"></span>
   @if (c?.ronda; as r) {
     <app-pildora-ronda [ronda]="r" variante="celular" />
