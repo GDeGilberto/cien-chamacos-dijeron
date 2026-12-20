@@ -597,6 +597,12 @@ export const TEXTOS = {
     roban: (equipo: string) => `ROBAN ${equipo} · UNA SOLA OPORTUNIDAD`,
     pausaTitulo: 'PARTIDA EN PAUSA',
     pausaDetalle: 'Los relojes están detenidos. Espera a que el árbitro reanude. Puedes platicar con el público.',
+    /** R-SAL-16 (Figma 04 · L1/L2): «No molestar» del presentador. */
+    noMolestarBoton: 'No molestar',
+    avisosTitulo: 'AVISOS',
+    noMolestar: 'No molestar 10 min',
+    noMolestarAyuda: 'Mientras esté activo, quien pida entrar como presentador verá «Ahorita no atiende». Se apaga solo a los 10 min.',
+    noMolestarEtiqueta: 'NO MOLESTAR',
   },
   fases: {
     Preparando: '¡LA PARTIDA EMPIEZA!',

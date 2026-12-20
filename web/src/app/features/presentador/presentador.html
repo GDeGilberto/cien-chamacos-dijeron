@@ -9,6 +9,7 @@
       <app-pildora-ronda [ronda]="r" variante="presentador" />
     }
   }
+  <app-boton-no-molestar />
   <app-salir />
 </header>
 
@@ -90,6 +91,10 @@
   @if (v.siguiente; as s) {
     <p class="siguiente c-nota"><b>{{ t.siguiente }}:</b> {{ s }}</p>
   }
+}
+
+@if (conexion.noMolestarHastaMs(); as hasta) {
+  <p class="chip-no-molestar c-rotulo">{{ t.noMolestarEtiqueta }} · <app-cuenta-no-molestar [hastaMs]="hasta" /></p>
 }
 
 <app-entrada-de-celular />
