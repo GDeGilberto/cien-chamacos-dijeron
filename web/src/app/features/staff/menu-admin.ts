@@ -6,7 +6,7 @@ import { TEXTOS } from '../../core/textos';
 import { Dialogo } from '../../shared/ui/dialogo';
 
 /**
- * El botón «ADMIN» y el menú de administración (Figma 22 · J3). Solo aparece si la cuenta de esta sesión es admin o superadmin;
+ * El botón «ADMIN» y el menú de administración (Figma 22 · J3). «ADMIN» solo aparece si la cuenta de esta sesión es admin o superadmin; una cuenta sin rol ve «MI CUENTA» (Figma 22 · K4);
  * quien entró con el PIN o con un código de sala no pregunta nada. El servidor vuelve a comprobar el rol en cada llamada: esconder
  * el botón no protege nada, solo evita enseñar lo que no se puede usar.
  */
@@ -22,6 +22,16 @@ import { Dialogo } from '../../shared/ui/dialogo';
           <path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
         {{ t.boton }}
+      </button>
+    }
+
+    @if (soloCuenta()) {
+      <button type="button" class="pildora c-rotulo" (click)="ir('/cuenta/mi-cuenta')">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <circle cx="12" cy="7" r="4" stroke="currentColor" stroke-width="2" />
+        </svg>
+        {{ t.botonCuenta }}
       </button>
     }
 
@@ -72,10 +82,15 @@ export class MenuAdmin implements OnInit {
   protected readonly t = TEXTOS.admin;
   protected readonly esAdmin = signal(false);
   protected readonly abierto = signal(false);
+  /** Cuenta sin rol (Figma 22 · K4): en vez de «ADMIN», «MI CUENTA» abre su cuenta directo. */
+  protected readonly soloCuenta = signal(false);
 
   async ngOnInit(): Promise<void> {
     // Solo quien entró con su cuenta puede ser admin: con el PIN o un código de sala no hace falta ni preguntar.
-    if (this.sesion.dueno()) this.esAdmin.set(await this.api.accesoAdmin());
+    if (!this.sesion.dueno()) return;
+    if (await this.api.accesoAdmin()) return this.esAdmin.set(true);
+    // Sin rol, pero con cuenta: puede cambiar sus datos o eliminarla desde «Mi cuenta» (R-ADM-12, R-ADM-28).
+    this.soloCuenta.set((await this.api.yo()) !== null);
   }
 
   protected async ir(ruta: string) {
