@@ -440,6 +440,93 @@ public sealed partial class UsuariosAdminTests : IDisposable
         Assert.Equal("con partida en curso", (await db.Auditoria.SingleAsync()).Detalle);
     }
 
+    // ---- Eliminar mi cuenta (R-ADM-28) ----
+
+    [Fact]
+    public async Task Eliminar_mi_cuenta_borra_la_cuenta_cierra_la_sala_corta_las_conexiones_y_cierra_la_sesion_sin_dejar_auditoria()
+    {
+        var ana = await _fabrica.IniciarSesionDeAdminAsync(RolDeCuenta.Ninguno, "ana@correo.com");
+        await _fabrica.IniciarSesionDeAdminAsync(RolDeCuenta.Ninguno, "beto@correo.com");
+        var idAna = await IdAsync("ana@correo.com");
+        var idBeto = await IdAsync("beto@correo.com");
+        using var abrir = await EnviarAsync(HttpMethod.Post, "/api/cuentas/sala", ana);
+        abrir.EnsureSuccessStatusCode();
+        var salas = _fabrica.Services.GetRequiredService<IRepositorioDeSalas>();
+        var salaDeAna = (await salas.AbiertaDeAsync(idAna, CancellationToken.None))!.Id;
+        var conexiones = _fabrica.Services.GetRequiredService<ConexionesDeSala>();
+        var deAna = new ContextoFalso("c1", idAna);
+        var deBeto = new ContextoFalso("c2", idBeto);
+        conexiones.Registrar(deAna, salaDeAna, Rol.Staff);
+        conexiones.Registrar(deBeto, "otra-sala", Rol.Staff);
+
+        using var elimina = await EnviarAsync(HttpMethod.Delete, "/api/cuentas/yo", ana, new { contrasenaActual = Clave });
+
+        Assert.Equal(HttpStatusCode.NoContent, elimina.StatusCode);
+        Assert.Contains(elimina.Headers.GetValues("Set-Cookie"), c => c.StartsWith("cc_cuenta=;", StringComparison.Ordinal) || c.Contains("expires=Thu, 01 Jan 1970", StringComparison.Ordinal));
+        Assert.Null(await CuentaAsync(idAna));
+        Assert.True(deAna.Abortada);
+        Assert.False(deBeto.Abortada);
+        Assert.Null(await salas.AbiertaDeAsync(idAna, CancellationToken.None));
+        using var yo = await EnviarAsync(HttpMethod.Get, "/api/cuentas/yo", ana);
+        Assert.Equal(HttpStatusCode.Unauthorized, yo.StatusCode);
+        using var entrar = await EnviarAsync(HttpMethod.Post, "/api/cuentas/entrar", null, new { correo = "ana@correo.com", contrasena = Clave });
+        Assert.Equal(HttpStatusCode.Unauthorized, entrar.StatusCode);
+        Assert.NotNull(await CuentaAsync(idBeto));
+        Assert.Empty(await AuditoriaAsync());
+    }
+
+    [Fact]
+    public async Task Eliminar_mi_cuenta_con_la_contrasena_equivocada_no_borra_nada()
+    {
+        var ana = await _fabrica.IniciarSesionDeAdminAsync(RolDeCuenta.Ninguno, "ana@correo.com");
+        var idAna = await IdAsync("ana@correo.com");
+
+        using var mal = await EnviarAsync(HttpMethod.Delete, "/api/cuentas/yo", ana, new { contrasenaActual = "Otra12345" });
+        using var vacia = await EnviarAsync(HttpMethod.Delete, "/api/cuentas/yo", ana, new { contrasenaActual = "" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, mal.StatusCode);
+        Assert.Equal("contrasena", (await mal.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest, vacia.StatusCode);
+        Assert.NotNull(await CuentaAsync(idAna));
+    }
+
+    [Fact]
+    public async Task Eliminar_mi_cuenta_sin_sesion_da_401()
+    {
+        using var r = await EnviarAsync(HttpMethod.Delete, "/api/cuentas/yo", null, new { contrasenaActual = Clave });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, r.StatusCode);
+    }
+
+    [Fact]
+    public async Task El_superadmin_no_puede_eliminar_su_cuenta()
+    {
+        var yo = await _fabrica.IniciarSesionDeAdminAsync(RolDeCuenta.Superadmin, "gil@correo.com");
+        var id = await IdAsync("gil@correo.com");
+
+        using var r = await EnviarAsync(HttpMethod.Delete, "/api/cuentas/yo", yo, new { contrasenaActual = Clave });
+
+        Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
+        Assert.Equal("superadmin", (await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("error").GetString());
+        Assert.NotNull(await CuentaAsync(id));
+    }
+
+    [Fact]
+    public async Task Un_admin_que_elimina_su_cuenta_deja_auditoria_con_su_correo_y_si_tenia_partida_en_curso()
+    {
+        var luis = await _fabrica.IniciarSesionDeAdminAsync(RolDeCuenta.Admin, "luis@correo.com");
+        var id = await IdAsync("luis@correo.com");
+        await PonerSalaConPartidaAsync(id, nameof(Fase.Robo));
+
+        using var r = await EnviarAsync(HttpMethod.Delete, "/api/cuentas/yo", luis, new { contrasenaActual = Clave });
+
+        Assert.Equal(HttpStatusCode.NoContent, r.StatusCode);
+        Assert.Null(await CuentaAsync(id));
+        await using var db = await _fabrica.Services.GetRequiredService<IDbContextFactory<JuegoDbContext>>().CreateDbContextAsync();
+        var fila = await db.Auditoria.SingleAsync();
+        Assert.Equal(("eliminar-cuenta-propia", "luis@correo.com", "con partida en curso"), (fila.Accion, fila.Objetivo, fila.Detalle));
+    }
+
     // ---- Cambiar correo de otra cuenta ----
 
     [Fact]

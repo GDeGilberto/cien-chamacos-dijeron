@@ -18,6 +18,43 @@ internal static class EndpointsDeMiCuenta
         g.MapPost("/contrasena", ContrasenaAsync);
         g.MapPost("/correo", PedirCorreoAsync);
         g.MapPost("/correo/confirmar", ConfirmarCorreoAsync);
+        g.MapDelete("/", EliminarAsync);
+    }
+
+    /// <summary>R-ADM-28: quien tiene sesión elimina su propia cuenta con su contraseña (lo que prometen los términos). Se borra igual que cuando la
+    /// administración elimina una cuenta: se cierra su sala, se terminan sus partidas y se cortan sus conexiones. El superadmin no puede (R-ADM-27).</summary>
+    private static async Task<IResult> EliminarAsync([Microsoft.AspNetCore.Mvc.FromBody] SolicitudEliminarPropia s, HttpContext http, ServicioDeCuentas cuentas, ServicioDeUsuarios usuarios, ServicioDeAuditoria auditoria, LimitesDePin limites, CancellationToken ct)
+    {
+        if (await cuentas.PorIdAsync(http.User.FindFirstValue(EndpointsDeCuentas.ClaimCuenta) ?? "") is not { } cuenta)
+        {
+            return Results.Unauthorized();
+        }
+
+        if (cuenta.Rol == RolDeCuenta.Superadmin)
+        {
+            return ProteccionDelSuperadmin.Rechazo();
+        }
+
+        if (await ConfirmarConContrasena.ExigirAsync(http, cuenta, s.ContrasenaActual, cuentas, limites) is { } rechazo)
+        {
+            return rechazo;
+        }
+
+        var correo = cuenta.Email;
+        var rol = cuenta.Rol;
+        if (await usuarios.EliminarAsync(cuenta, ct) is not { } teniaPartida)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status500InternalServerError);
+        }
+
+        // Solo las cuentas de administración dejan rastro: de una cuenta normal no queda ni el correo.
+        if (rol != RolDeCuenta.Ninguno)
+        {
+            await auditoria.RegistrarAsync(null, "eliminar-cuenta-propia", correo, teniaPartida ? "con partida en curso" : null, ct);
+        }
+
+        await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        return Results.NoContent();
     }
 
     private static async Task<IResult> NombreAsync(SolicitudNombre s, HttpContext http, ServicioDeCuentas cuentas)
@@ -118,6 +155,8 @@ internal static class EndpointsDeMiCuenta
         await http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)));
     }
 }
+
+internal sealed record SolicitudEliminarPropia(string? ContrasenaActual);
 
 internal sealed record SolicitudNombre(string? Nombre);
 

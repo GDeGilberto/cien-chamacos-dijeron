@@ -88,6 +88,13 @@ internal sealed class ServicioDeUsuarios(
         return ResultadoDelRol.Fallo;
     }
 
+    /// <summary>Si la cuenta tiene una partida sin terminar en su sala (para avisarle antes de que se elimine a sí misma).</summary>
+    public async Task<bool> TienePartidaEnCursoAsync(string cuentaId, CancellationToken ct)
+    {
+        await using var consulta = await fabrica.CreateDbContextAsync(ct);
+        return (await ConPartidaEnCursoAsync(consulta, [cuentaId], ct)).Contains(cuentaId);
+    }
+
     /// <summary>Elimina la cuenta y, solo si se borró, limpia lo suyo: termina sus partidas en curso, cierra su sala abierta y corta sus
     /// conexiones (su cookie ya no vale porque la cuenta no existe). Si el borrado falla no se toca nada. Las partidas que jugó quedan en el
     /// historial. Devuelve si tenía una partida en curso, o null si no se pudo borrar.</summary>

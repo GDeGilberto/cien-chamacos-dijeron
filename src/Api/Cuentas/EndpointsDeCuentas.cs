@@ -149,10 +149,12 @@ internal static class EndpointsDeCuentas
         return await cuentas.RestablecerAsync(s.Correo, s.Codigo, s.Contrasena, ct) ? Results.NoContent() : Results.Unauthorized();
     }
 
-    private static async Task<IResult> YoAsync(HttpContext http, ServicioDeCuentas cuentas)
+    private static async Task<IResult> YoAsync(HttpContext http, ServicioDeCuentas cuentas, Administracion.ServicioDeUsuarios usuarios, CancellationToken ct)
     {
         var cuenta = await cuentas.PorIdAsync(http.User.FindFirstValue(ClaimCuenta) ?? "");
-        return cuenta is null ? Results.Unauthorized() : Results.Ok(new { nombre = cuenta.Nombre, correo = cuenta.Email, rol = cuenta.Rol.ToString().ToLowerInvariant() });
+        return cuenta is null
+            ? Results.Unauthorized()
+            : Results.Ok(new { nombre = cuenta.Nombre, correo = cuenta.Email, rol = cuenta.Rol.ToString().ToLowerInvariant(), partidaEnCurso = await usuarios.TienePartidaEnCursoAsync(cuenta.Id, ct) });
     }
 
     internal static async Task IniciarSesionAsync(HttpContext http, Cuenta cuenta)
