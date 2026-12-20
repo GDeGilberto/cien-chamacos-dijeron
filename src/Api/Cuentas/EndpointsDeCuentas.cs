@@ -3,6 +3,7 @@ using CienChamacos.Api.Sesion;
 using CienChamacos.Infrastructure.Persistencia;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.EntityFrameworkCore;
 
 namespace CienChamacos.Api.Cuentas;
 
@@ -156,6 +157,14 @@ internal static class EndpointsDeCuentas
 
     internal static async Task IniciarSesionAsync(HttpContext http, Cuenta cuenta)
     {
+        // R-DAT-02: entrar cuenta como actividad y cancela cualquier aviso de borrado por inactividad.
+        var ahora = http.RequestServices.GetRequiredService<TimeProvider>().GetUtcNow().ToUnixTimeMilliseconds();
+        await using (var db = await http.RequestServices.GetRequiredService<IDbContextFactory<JuegoDbContext>>().CreateDbContextAsync(http.RequestAborted))
+        {
+            await db.Users.Where(u => u.Id == cuenta.Id)
+                .ExecuteUpdateAsync(c => c.SetProperty(u => u.UltimoAccesoEpochMs, ahora).SetProperty(u => u.AvisoDeBorradoEpochMs, (long?)null), http.RequestAborted);
+        }
+
         var identidad = new ClaimsIdentity(
             [
                 new Claim(ClaimTypes.Role, RolCuenta),

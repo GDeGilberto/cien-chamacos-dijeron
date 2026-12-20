@@ -101,6 +101,9 @@ namespace CienChamacos.Infrastructure.Persistencia.Migraciones
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("INTEGER");
 
+                    b.Property<long?>("AvisoDeBorradoEpochMs")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("TEXT");
@@ -151,6 +154,9 @@ namespace CienChamacos.Infrastructure.Persistencia.Migraciones
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("TwoFactorEnabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("UltimoAccesoEpochMs")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("UserName")

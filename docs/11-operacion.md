@@ -290,6 +290,8 @@ Todo se puede poner en `deploy/.env` como variable de entorno (`Juego__Clave=val
 | `Juego__CorreoRemitente` | vacío | Correo remitente verificado en Brevo; `Juego__CorreoRemitenteNombre` es el nombre que se ve |
 | `Juego__MaxPartidasActivas` | 20 | Partidas sin terminar a la vez; al llegar, crear otra responde `429`. `0` = sin tope |
 | `Juego__CaducidadPartidaHoras` | 12 | Horas sin comandos para darla por abandonada (R-FIN-04). `0` = no caducan |
+| `Juego__RetencionPartidasDias` | 30 | Días sin actividad para borrar una partida de sala ya terminada, con su historial (R-DAT-01). `0` = no se borran |
+| `Juego__RetencionCuentasDias` / `Juego__AvisoDeBorradoCuentasDias` | 365 / 30 | Días sin entrar para borrar una cuenta sin rol de administración, y días de aviso por correo antes de borrarla (R-DAT-02). `0` en el primero = no se borran |
 | `Juego__MaxConexiones` / `Juego__MaxConexionesPorIp` | 500 / 40 | Conexiones al hub a la vez, en total y por IP. `0` = sin tope |
 | `Juego__LlamadasPorConexion` | 60 | Llamadas al hub por conexión cada 10 segundos. `0` = sin límite |
 | `Juego__TamanoMaximoDeMensaje` | 8192 | Bytes del mensaje más grande que el hub acepta de un cliente |
