@@ -172,7 +172,48 @@ public sealed partial class RetencionDeDatosTests : IAsyncLifetime, IDisposable
         Assert.True(cuenta.UltimoAccesoEpochMs > Dias(-1));
     }
 
+    // ---------- cuentas que nunca confirmaron ----------
+
+    [Fact]
+    public async Task Una_cuenta_que_nunca_confirmo_se_borra_a_las_48_horas_y_las_demas_no()
+    {
+        await SinConfirmarAsync("ana@correo.com");
+        await SinConfirmarAsync("beto@correo.com");
+        await CuentaAsync("carla@correo.com");
+        await FijarAsync("ana@correo.com", ultimoAcceso: Horas(-49), aviso: null);
+        await FijarAsync("beto@correo.com", ultimoAcceso: Horas(-47), aviso: null);   // aún tiene tiempo de confirmar
+        await FijarAsync("carla@correo.com", ultimoAcceso: Horas(-49), aviso: null);  // confirmada: no es de este borrado
+
+        await RevisarAsync();
+
+        await using var db = await Fabrica.CreateDbContextAsync();
+        Assert.False(await db.Users.AnyAsync(u => u.Email == "ana@correo.com"));
+        Assert.False(await db.CodigosDeCuenta.AnyAsync(c => !db.Users.Any(u => u.Id == c.CuentaId)));
+        Assert.True(await db.Users.AnyAsync(u => u.Email == "beto@correo.com"));
+        Assert.True(await db.Users.AnyAsync(u => u.Email == "carla@correo.com"));
+    }
+
+    [Fact]
+    public async Task Registrarse_otra_vez_sin_confirmar_reinicia_las_48_horas()
+    {
+        await SinConfirmarAsync("ana@correo.com");
+        await FijarAsync("ana@correo.com", ultimoAcceso: Horas(-49), aviso: null);
+
+        await SinConfirmarAsync("ana@correo.com");
+        await RevisarAsync();
+
+        Assert.True((await LeerAsync("ana@correo.com")).UltimoAccesoEpochMs > Horas(-1));
+    }
+
     // ---------- ayudas ----------
+
+    private static long Horas(int horas) => DateTimeOffset.UtcNow.AddHours(horas).ToUnixTimeMilliseconds();
+
+    private async Task SinConfirmarAsync(string correo)
+    {
+        using var c = _fabrica.CreateDefaultClient();
+        (await c.PostAsJsonAsync("/api/cuentas", new { terminos = ServicioDeCuentas.VersionDeTerminos, nombre = "Ana", correo, contrasena = Contrasena })).Dispose();
+    }
 
     private static long Dias(int dias) => DateTimeOffset.UtcNow.AddDays(dias).ToUnixTimeMilliseconds();
 

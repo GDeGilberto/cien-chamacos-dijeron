@@ -50,7 +50,7 @@ internal sealed partial class ServicioDeCuentas(
 
         if (cuenta is null)
         {
-            cuenta = new Cuenta { UserName = mail, Email = mail, Nombre = nombre };
+            cuenta = new Cuenta { UserName = mail, Email = mail, Nombre = nombre, UltimoAccesoEpochMs = tiempo.GetUtcNow().ToUnixTimeMilliseconds() };
             if (!(await usuarios.CreateAsync(cuenta, contrasena)).Succeeded)
             {
                 return false;
@@ -65,6 +65,7 @@ internal sealed partial class ServicioDeCuentas(
             }
 
             cuenta.Nombre = nombre;
+            cuenta.UltimoAccesoEpochMs = tiempo.GetUtcNow().ToUnixTimeMilliseconds(); // la ventana para confirmar (RetencionSinConfirmarHoras) vuelve a empezar
             if (!(await usuarios.RemovePasswordAsync(cuenta)).Succeeded || !(await usuarios.AddPasswordAsync(cuenta, contrasena)).Succeeded)
             {
                 return false;

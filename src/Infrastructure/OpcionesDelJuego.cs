@@ -87,6 +87,13 @@ public sealed class OpcionesDelJuego
     /// <summary>R-DAT-02: con cuántos días de anticipación se le avisa por correo a quien está por perder su cuenta.</summary>
     public int AvisoDeBorradoCuentasDias { get; set; } = 30;
 
+    /// <summary>Una cuenta que nunca confirmó su correo se borra a las tantas horas (así un registro falso no se queda para siempre). 0 apaga el borrado.</summary>
+    public int RetencionSinConfirmarHoras { get; set; } = 48;
+
+    /// <summary>Tope de correos de cuenta (registro, reenvío y «olvidé mi contraseña») por hora entre todos los visitantes: protege la cuota del proveedor de correo
+    /// (Brevo gratis: unos 300 al día) de quien registre direcciones distintas sin parar. 0 lo apaga.</summary>
+    public int CorreosMaxPorHora { get; set; } = 100;
+
     /// <summary>Gracia antes de la pausa automática si se cae el staff (R-PAU-04, D-12).</summary>
     public int GraciaStaffSegundos { get; set; } = 10;
 

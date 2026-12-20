@@ -76,7 +76,7 @@ internal sealed class LimitadorDePin(TimeProvider tiempo, int fallosPermitidos =
 /// Los dos límites del PIN (A3): por IP (5 fallos/minuto) y global por rol (M2: 30 fallos/10 minutos sumando todas
 /// las IP, para que quien tenga muchas direcciones no multiplique sus intentos contra un PIN de 4 dígitos).
 /// </summary>
-internal sealed class LimitesDePin(TimeProvider tiempo)
+internal sealed class LimitesDePin(TimeProvider tiempo, Microsoft.Extensions.Options.IOptions<CienChamacos.Infrastructure.OpcionesDelJuego> opciones)
 {
     public const int FallosPorRol = 30;
     public const int FallosPorCodigo = 10;
@@ -94,6 +94,9 @@ internal sealed class LimitesDePin(TimeProvider tiempo)
 
     /// <summary>Correos que mandan código: 3 cada 10 minutos por dirección, para no llenarle la bandeja a nadie.</summary>
     public LimitadorDePin PorCorreo { get; } = new(tiempo, 3, TimeSpan.FromMinutes(10));
+
+    /// <summary>Tope global de correos de cuenta por hora (<c>Juego:CorreosMaxPorHora</c>), sumando a todos los visitantes. Null si está apagado.</summary>
+    public LimitadorDePin? CorreosPorHora { get; } = opciones.Value.CorreosMaxPorHora > 0 ? new(tiempo, opciones.Value.CorreosMaxPorHora, TimeSpan.FromHours(1)) : null;
 
     /// <summary>Contraseñas de confirmación de las acciones sensibles de la cuenta (R-ADM-11): 5 intentos cada 10 minutos por cuenta que actúa.</summary>
     public LimitadorDePin PorConfirmacion { get; } = new(tiempo, 5, TimeSpan.FromMinutes(10));

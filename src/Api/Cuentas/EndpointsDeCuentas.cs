@@ -192,6 +192,12 @@ internal static class EndpointsDeCuentas
             return EndpointsDeSesion.Limitado(http, reintentarEn);
         }
 
+        // Tope global: quien pruebe muchas direcciones distintas no puede gastar la cuota del proveedor ni dejarlo mandando a direcciones falsas.
+        if (!string.IsNullOrWhiteSpace(correo) && limites.CorreosPorHora is { } global && global.IntentarConsumir("correos", out reintentarEn) is null)
+        {
+            return EndpointsDeSesion.Limitado(http, reintentarEn);
+        }
+
         return null;
     }
 }
