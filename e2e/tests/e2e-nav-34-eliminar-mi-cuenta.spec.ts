@@ -11,7 +11,9 @@ test.describe('E2E-NAV-34 Eliminar mi cuenta', () => {
   test('E2E_NAV_34_una_cuenta_normal_se_elimina_con_su_contrasena_y_vuelve_a_entrar_con_el_aviso', async ({ juego }) => {
     const ana = await crearCuenta(juego, 'Ana', 'ana@correo.com');
     const page = ana.page;
-    await page.goto('/cuenta/mi-cuenta');
+    // K4: una cuenta sin rol ve «MI CUENTA» en la cabecera (no «ADMIN») y la abre directo.
+    await expect(page.getByRole('button', { name: 'ADMIN' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'MI CUENTA' }).click();
 
     // K1: la zona está al fondo; una cuenta normal no tiene campo de rol.
     const modal = page.getByRole('dialog', { name: 'MI CUENTA' });

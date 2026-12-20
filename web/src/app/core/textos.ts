@@ -47,6 +47,8 @@ export const TEXTOS = {
   /** Menú de administración (Figma 22 · J3). */
   admin: {
     boton: 'ADMIN',
+    /** Figma 22 · K4: la misma pastilla para una cuenta sin rol. */
+    botonCuenta: 'MI CUENTA',
     titulo: 'ADMINISTRACIÓN',
     cerrar: 'CERRAR',
     pronto: 'PRONTO',
