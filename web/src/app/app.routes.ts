@@ -95,6 +95,11 @@ export const routes: Routes = [
     title: 'Entrar · Cien Chamacos Dijeron',
   },
   {
+    path: 'cuenta/mi-cuenta',
+    loadComponent: () => import('./features/cuentas/mi-cuenta').then((m) => m.PantallaMiCuenta),
+    title: 'Mi cuenta · Cien Chamacos Dijeron',
+  },
+  {
     path: 'cuenta/crear',
     loadComponent: () => import('./features/cuentas/crear').then((m) => m.PantallaCrearCuenta),
     title: 'Crear cuenta · Cien Chamacos Dijeron',

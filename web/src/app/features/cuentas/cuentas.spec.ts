@@ -18,10 +18,12 @@ const T = TEXTOS.cuentas;
 /** Una API de cuentas de mentiras que anota cada llamada y contesta lo que le digan. */
 function api(respuestas: Partial<Record<keyof ApiCuentas, ResultadoCuenta>> = {}, correo = true) {
   const llamadas: [string, ...unknown[]][] = [];
-  const contesta = (nombre: keyof ApiCuentas) => async (...args: unknown[]) => {
-    llamadas.push([nombre, ...args]);
-    return respuestas[nombre] ?? 'ok';
-  };
+  const contesta =
+    (nombre: keyof ApiCuentas) =>
+    async (...args: unknown[]) => {
+      llamadas.push([nombre, ...args]);
+      return respuestas[nombre] ?? 'ok';
+    };
   const falsa = {
     proveedores: async () => ({ correo, google: false }),
     registrar: contesta('registrar'),
@@ -35,8 +37,15 @@ function api(respuestas: Partial<Record<keyof ApiCuentas, ResultadoCuenta>> = {}
   return { falsa, llamadas };
 }
 
-async function montar<C>(pantalla: Type<C>, falsa: ApiCuentas, correoPrevio = '', temporalPrevia = '') {
-  TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: API_CUENTAS, useValue: falsa }] });
+async function montar<C>(
+  pantalla: Type<C>,
+  falsa: ApiCuentas,
+  correoPrevio = '',
+  temporalPrevia = '',
+) {
+  TestBed.configureTestingModule({
+    providers: [provideRouter([]), { provide: API_CUENTAS, useValue: falsa }],
+  });
   TestBed.inject(FlujoDeCuenta).correo = correoPrevio;
   TestBed.inject(FlujoDeCuenta).temporal = temporalPrevia;
   const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -51,7 +60,9 @@ async function montar<C>(pantalla: Type<C>, falsa: ApiCuentas, correoPrevio = ''
     campo.dispatchEvent(new Event('input'));
   };
   const tocar = async (texto: string | RegExp) => {
-    const boton = [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => (b.textContent ?? '').match(texto));
+    const boton = [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
+      (b.textContent ?? '').match(texto),
+    );
     boton!.click();
     f.detectChanges();
     await f.whenStable();
@@ -99,6 +110,27 @@ describe('Cuentas · entrar (A2 / G1)', () => {
     expect(flujo.temporal).toBe('Xk7Pq92Lm4Zr');
   });
 
+  it('K3: tras eliminar la cuenta sale el aviso «Cuenta eliminada» y se quita solo a los 4 segundos', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      history.replaceState({ aviso: 'cuentaEliminada' }, '');
+      const { el, f } = await montar(PantallaEntrarCuenta, api().falsa);
+      expect(el.querySelector('app-toast')?.textContent).toContain(T.entrar.cuentaEliminada);
+      await vi.advanceTimersByTimeAsync(4001);
+      f.detectChanges();
+      expect(el.querySelector('app-toast')).toBeNull();
+    } finally {
+      history.replaceState(null, '');
+      vi.useRealTimers();
+    }
+  });
+
+  it('sin ese estado no sale ningún aviso', async () => {
+    history.replaceState(null, '');
+    const { el } = await montar(PantallaEntrarCuenta, api().falsa);
+    expect(el.querySelector('app-toast')).toBeNull();
+  });
+
   it('con demasiados intentos lo dice', async () => {
     const { falsa } = api({ entrar: 'bloqueado' });
     const { el, escribir, tocar } = await montar(PantallaEntrarCuenta, falsa);
@@ -113,7 +145,10 @@ describe('Cuentas · entrar (A2 / G1)', () => {
     expect(sin.el.querySelector('.con-google')).toBeNull();
     TestBed.resetTestingModule();
     const con = api();
-    (con.falsa as { proveedores: ApiCuentas['proveedores'] }).proveedores = async () => ({ correo: true, google: true });
+    (con.falsa as { proveedores: ApiCuentas['proveedores'] }).proveedores = async () => ({
+      correo: true,
+      google: true,
+    });
     const { el } = await montar(PantallaEntrarCuenta, con.falsa);
     expect(el.querySelector('.con-google')?.textContent).toContain(T.entrar.google);
     expect(el.querySelector('.con-google img')?.getAttribute('src')).toContain('google.svg');
@@ -144,7 +179,13 @@ describe('Cuentas · crear (F1)', () => {
     escribir(2, 'Secreto123');
     marcar();
     await tocar(T.crear.boton);
-    expect(llamadas).toContainEqual(['registrar', 'Ana', 'ana@correo.com', 'Secreto123', VERSION_DE_TERMINOS]);
+    expect(llamadas).toContainEqual([
+      'registrar',
+      'Ana',
+      'ana@correo.com',
+      'Secreto123',
+      VERSION_DE_TERMINOS,
+    ]);
     expect(TestBed.inject(FlujoDeCuenta).correo).toBe('ana@correo.com');
     expect(navegar).toHaveBeenCalledWith(['/cuenta/confirmar']);
     expect(f.componentInstance).toBeTruthy();
@@ -164,7 +205,10 @@ describe('Cuentas · crear (F1)', () => {
   it('muestra qué le falta a la contraseña mientras se escribe y lo marca al cumplirlo', async () => {
     const { falsa, llamadas } = api();
     const { el, f, escribir, tocar } = await montar(PantallaCrearCuenta, falsa);
-    const renglones = () => [...el.querySelectorAll('app-reglas-contrasena li')].map((li) => li.classList.contains('cumple'));
+    const renglones = () =>
+      [...el.querySelectorAll('app-reglas-contrasena li')].map((li) =>
+        li.classList.contains('cumple'),
+      );
 
     expect(renglones()).toEqual([false, false, false]);
     escribir(2, 'secreto');
@@ -216,13 +260,17 @@ describe('Cuentas · crear (F1)', () => {
   it('los enlaces abren la hoja con el texto, sin marcar la casilla ni perder lo escrito, y al cerrarla vuelve el foco al enlace', async () => {
     const { el, escribir, tocar, f } = await montar(PantallaCrearCuenta, api().falsa);
     escribir(0, 'Ana');
-    const enlace = [...el.querySelectorAll<HTMLButtonElement>('.lnk')].find((b) => b.textContent === T.crear.terminos.terminos)!;
+    const enlace = [...el.querySelectorAll<HTMLButtonElement>('.lnk')].find(
+      (b) => b.textContent === T.crear.terminos.terminos,
+    )!;
     enlace.focus();
     enlace.click();
     f.detectChanges();
     await f.whenStable();
     f.detectChanges();
-    expect(el.querySelector('[role=dialog]')?.textContent).toContain(T.crear.terminos.tituloTerminos);
+    expect(el.querySelector('[role=dialog]')?.textContent).toContain(
+      T.crear.terminos.tituloTerminos,
+    );
     expect(el.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(false);
     await tocar(T.crear.terminos.entendido);
     expect(el.querySelector('[role=dialog]')).toBeNull();
@@ -267,7 +315,11 @@ describe('Cuentas · confirmar (F2)', () => {
 
   it('muestra el correo, deja solo números y con 6 confirma y entra', async () => {
     const { falsa, llamadas } = api();
-    const { el, escribir, tocar, navegar } = await montar(PantallaConfirmarCuenta, falsa, 'ana@correo.com');
+    const { el, escribir, tocar, navegar } = await montar(
+      PantallaConfirmarCuenta,
+      falsa,
+      'ana@correo.com',
+    );
     expect(el.textContent).toContain('ana@correo.com');
     escribir(0, '48a2-01 7999');
     expect(el.querySelector<HTMLInputElement>('input')!.value).toBe('482017');
@@ -283,13 +335,21 @@ describe('Cuentas · confirmar (F2)', () => {
     await Promise.resolve();
     expect(llamadas).toEqual([]);
     escribir(0, '482017');
-    await vi.waitFor(() => expect(llamadas).toContainEqual(['confirmar', 'ana@correo.com', '482017']));
-    await vi.waitFor(() => expect(navegar).toHaveBeenCalledWith(['/organizar'], { replaceUrl: true }));
+    await vi.waitFor(() =>
+      expect(llamadas).toContainEqual(['confirmar', 'ana@correo.com', '482017']),
+    );
+    await vi.waitFor(() =>
+      expect(navegar).toHaveBeenCalledWith(['/organizar'], { replaceUrl: true }),
+    );
   });
 
   it('un código malo avisa', async () => {
     const { falsa } = api({ confirmar: 'incorrecto' });
-    const { el, escribir, tocar, navegar } = await montar(PantallaConfirmarCuenta, falsa, 'ana@correo.com');
+    const { el, escribir, tocar, navegar } = await montar(
+      PantallaConfirmarCuenta,
+      falsa,
+      'ana@correo.com',
+    );
     escribir(0, '111111');
     await tocar(T.confirmar.boton);
     expect(el.querySelector('[role=alert]')?.textContent).toContain(T.confirmar.incorrecto);
@@ -318,7 +378,11 @@ describe('Cuentas · recuperar (G2) y nueva contraseña (G3)', () => {
 
   it('con una contraseña nueva guarda y entra con ella', async () => {
     const { falsa, llamadas } = api();
-    const { escribir, tocar, navegar } = await montar(PantallaNuevaContrasena, falsa, 'ana@correo.com');
+    const { escribir, tocar, navegar } = await montar(
+      PantallaNuevaContrasena,
+      falsa,
+      'ana@correo.com',
+    );
     escribir(0, '730529');
     escribir(1, 'NuevaClave1');
     await tocar(T.nueva.boton);
@@ -341,7 +405,11 @@ describe('Cuentas · recuperar (G2) y nueva contraseña (G3)', () => {
 
   it('si guardó pero no pudo abrir la sesión, manda a entrar', async () => {
     const { falsa } = api({ entrar: 'error' });
-    const { escribir, tocar, navegar } = await montar(PantallaNuevaContrasena, falsa, 'ana@correo.com');
+    const { escribir, tocar, navegar } = await montar(
+      PantallaNuevaContrasena,
+      falsa,
+      'ana@correo.com',
+    );
     escribir(0, '730529');
     escribir(1, 'NuevaClave1');
     await tocar(T.nueva.boton);
@@ -358,7 +426,9 @@ describe('Cuentas · recuperar (G2) y nueva contraseña (G3)', () => {
 describe('Cuentas · /organizar (abre la sala y sigue al árbitro)', () => {
   async function abrir(resultado: ResultadoCuenta) {
     const entrarComoDueno = vi.fn(async () => resultado);
-    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: Sesion, useValue: { entrarComoDueno } }] });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: Sesion, useValue: { entrarComoDueno } }],
+    });
     const navegarUrl = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const f = TestBed.createComponent(PantallaCuentaLista);
@@ -370,7 +440,10 @@ describe('Cuentas · /organizar (abre la sala y sigue al árbitro)', () => {
 
   it('con la cuenta vigente abre la sala y lleva a las pantallas del árbitro', async () => {
     const { navegarUrl } = await abrir('ok');
-    expect(navegarUrl).toHaveBeenCalledWith('/staff', { replaceUrl: true, onSameUrlNavigation: 'reload' });
+    expect(navegarUrl).toHaveBeenCalledWith('/staff', {
+      replaceUrl: true,
+      onSameUrlNavigation: 'reload',
+    });
   });
 
   it('si la sesión de la cuenta ya no vale, vuelve a entrar', async () => {
@@ -382,7 +455,10 @@ describe('Cuentas · /organizar (abre la sala y sigue al árbitro)', () => {
   it('si no hay respuesta avisa y deja intentar otra vez', async () => {
     const { el, tocarReintento } = await abrir('error').then((r) => ({
       ...r,
-      tocarReintento: () => [...r.el.querySelectorAll('button')].find((b) => b.textContent?.includes(T.lista.reintentar)),
+      tocarReintento: () =>
+        [...r.el.querySelectorAll('button')].find((b) =>
+          b.textContent?.includes(T.lista.reintentar),
+        ),
     }));
     expect(el.querySelector('[role=alert]')?.textContent).toContain(T.sinRespuesta);
     expect(tocarReintento()).toBeTruthy();
@@ -394,7 +470,12 @@ describe('Cuentas · cambiar la contraseña temporal (Figma 22 · J2, R-ADM-02)'
 
   it('guarda la contraseña propia con la temporal que acertó y sigue a /organizar', async () => {
     const { falsa, llamadas } = api();
-    const { escribir, tocar, navegar } = await montar(PantallaCambiarTemporal, falsa, 'dueno@correo.com', TEMPORAL);
+    const { escribir, tocar, navegar } = await montar(
+      PantallaCambiarTemporal,
+      falsa,
+      'dueno@correo.com',
+      TEMPORAL,
+    );
     escribir(0, 'MiClave2027');
     escribir(1, 'MiClave2027');
     await tocar(T.temporal.boton);
@@ -405,7 +486,12 @@ describe('Cuentas · cambiar la contraseña temporal (Figma 22 · J2, R-ADM-02)'
 
   it('si las dos contraseñas no son iguales avisa y no llama al servidor', async () => {
     const { falsa, llamadas } = api();
-    const { el, escribir, tocar } = await montar(PantallaCambiarTemporal, falsa, 'dueno@correo.com', TEMPORAL);
+    const { el, escribir, tocar } = await montar(
+      PantallaCambiarTemporal,
+      falsa,
+      'dueno@correo.com',
+      TEMPORAL,
+    );
     escribir(0, 'MiClave2027');
     escribir(1, 'MiClave2028');
     await tocar(T.temporal.boton);
@@ -415,7 +501,12 @@ describe('Cuentas · cambiar la contraseña temporal (Figma 22 · J2, R-ADM-02)'
 
   it('una contraseña que no cumple o que es la temporal no se manda', async () => {
     const { falsa, llamadas } = api();
-    const { el, escribir, tocar } = await montar(PantallaCambiarTemporal, falsa, 'dueno@correo.com', TEMPORAL);
+    const { el, escribir, tocar } = await montar(
+      PantallaCambiarTemporal,
+      falsa,
+      'dueno@correo.com',
+      TEMPORAL,
+    );
     escribir(0, 'corta');
     escribir(1, 'corta');
     await tocar(T.temporal.boton);
@@ -428,7 +519,12 @@ describe('Cuentas · cambiar la contraseña temporal (Figma 22 · J2, R-ADM-02)'
 
   it('si el servidor no la acepta (venció) lo dice y no entra', async () => {
     const { falsa } = api({ cambiarTemporal: 'invalido' });
-    const { el, escribir, tocar, navegar } = await montar(PantallaCambiarTemporal, falsa, 'dueno@correo.com', TEMPORAL);
+    const { el, escribir, tocar, navegar } = await montar(
+      PantallaCambiarTemporal,
+      falsa,
+      'dueno@correo.com',
+      TEMPORAL,
+    );
     escribir(0, 'MiClave2027');
     escribir(1, 'MiClave2027');
     await tocar(T.temporal.boton);
@@ -442,7 +538,12 @@ describe('Cuentas · cambiar la contraseña temporal (Figma 22 · J2, R-ADM-02)'
   });
 
   it('SALIR olvida la temporal y vuelve a la portada', async () => {
-    const { tocar, navegar } = await montar(PantallaCambiarTemporal, api().falsa, 'dueno@correo.com', TEMPORAL);
+    const { tocar, navegar } = await montar(
+      PantallaCambiarTemporal,
+      api().falsa,
+      'dueno@correo.com',
+      TEMPORAL,
+    );
     await tocar(T.temporal.salir);
     expect(navegar).toHaveBeenCalledWith(['/'], { replaceUrl: true });
     expect(TestBed.inject(FlujoDeCuenta).temporal).toBe('');

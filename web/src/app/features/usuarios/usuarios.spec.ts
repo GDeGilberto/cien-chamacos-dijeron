@@ -1,24 +1,62 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { API_CUENTAS, ApiCuentas } from '../../core/api-cuentas';
-import { API_USUARIOS, ApiUsuarios, PaginaDeUsuarios, ResultadoAdmin, UsuarioAdmin } from '../../core/api-usuarios';
+import { Sesion } from '../../core/api-juego';
+import { AVISO_CUENTA_ELIMINADA } from '../../core/cuenta-eliminada';
+import {
+  API_USUARIOS,
+  ApiUsuarios,
+  PaginaDeUsuarios,
+  ResultadoAdmin,
+  UsuarioAdmin,
+} from '../../core/api-usuarios';
 import { TEXTOS } from '../../core/textos';
 import { PantallaUsuarios } from './usuarios';
 
 const T = TEXTOS.admin;
 
 const GENTE: UsuarioAdmin[] = [
-  { id: 'g', nombre: 'Gilberto', correo: 'tu@correo.com', rol: 'superadmin', esYo: true, partidaEnCurso: false },
-  { id: 'a', nombre: 'Ana', correo: 'ana@correo.com', rol: 'admin', esYo: false, partidaEnCurso: false },
-  { id: 'l', nombre: 'Luis', correo: 'luis@correo.com', rol: 'ninguno', esYo: false, partidaEnCurso: true },
-  { id: 's', nombre: 'Dueño', correo: 'dueno@correo.com', rol: 'superadmin', esYo: false, partidaEnCurso: false },
+  {
+    id: 'g',
+    nombre: 'Gilberto',
+    correo: 'tu@correo.com',
+    rol: 'superadmin',
+    esYo: true,
+    partidaEnCurso: false,
+  },
+  {
+    id: 'a',
+    nombre: 'Ana',
+    correo: 'ana@correo.com',
+    rol: 'admin',
+    esYo: false,
+    partidaEnCurso: false,
+  },
+  {
+    id: 'l',
+    nombre: 'Luis',
+    correo: 'luis@correo.com',
+    rol: 'ninguno',
+    esYo: false,
+    partidaEnCurso: true,
+  },
+  {
+    id: 's',
+    nombre: 'Dueño',
+    correo: 'dueno@correo.com',
+    rol: 'superadmin',
+    esYo: false,
+    partidaEnCurso: false,
+  },
 ];
 
 function fakeApi(sobre: Partial<ApiUsuarios> = {}) {
   const api = {
     listar: vi.fn(async (buscar: string): Promise<PaginaDeUsuarios | 'sinPermiso' | null> => {
       const q = buscar.trim().toLowerCase();
-      const usuarios = GENTE.filter((u) => !q || u.nombre.toLowerCase().includes(q) || u.correo.includes(q));
+      const usuarios = GENTE.filter(
+        (u) => !q || u.nombre.toLowerCase().includes(q) || u.correo.includes(q),
+      );
       return { usuarios, total: usuarios.length, pagina: 1 };
     }),
     cambiarNombre: vi.fn(async (): Promise<ResultadoAdmin> => 'ok'),
@@ -32,12 +70,27 @@ function fakeApi(sobre: Partial<ApiUsuarios> = {}) {
   return api;
 }
 
-async function montar(api: ReturnType<typeof fakeApi>, miCuenta = false) {
+async function montar(
+  api: ReturnType<typeof fakeApi>,
+  miCuenta = false,
+  rolYo: 'admin' | 'superadmin' = 'superadmin',
+) {
   TestBed.configureTestingModule({
     providers: [
       provideRouter([]),
       { provide: API_USUARIOS, useValue: api as unknown as ApiUsuarios },
-      { provide: API_CUENTAS, useValue: { yo: async () => ({ nombre: 'Gilberto', correo: 'tu@correo.com', rol: 'superadmin' }) } as unknown as ApiCuentas },
+      {
+        provide: API_CUENTAS,
+        useValue: {
+          yo: async () => ({
+            nombre: 'Gilberto',
+            correo: 'tu@correo.com',
+            rol: rolYo,
+            partidaEnCurso: true,
+          }),
+        } as unknown as ApiCuentas,
+      },
+      { provide: Sesion, useValue: { olvidarTodo: vi.fn() } },
       { provide: ActivatedRoute, useValue: { snapshot: { data: { miCuenta } } } },
     ],
   });
@@ -56,7 +109,9 @@ async function montar(api: ReturnType<typeof fakeApi>, miCuenta = false) {
   // Con un modal abierto solo cuentan sus botones (la lista de atrás también tiene chips «ADMIN»).
   const boton = (texto: string | RegExp) => {
     const dentro = el.querySelector('[role=dialog], [role=alertdialog]') ?? el;
-    return [...dentro.querySelectorAll<HTMLButtonElement>('button')].find((b) => (b.textContent ?? '').match(texto))!;
+    return [...dentro.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
+      (b.textContent ?? '').match(texto),
+    )!;
   };
   const escribir = async (selector: string, valor: string) => {
     const i = el.querySelector<HTMLInputElement>(selector)!;
@@ -68,7 +123,9 @@ async function montar(api: ReturnType<typeof fakeApi>, miCuenta = false) {
 }
 
 describe('PantallaUsuarios (Figma 22 · J4)', () => {
-  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] }));
+  beforeEach(() =>
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] }),
+  );
   afterEach(() => vi.useRealTimers());
 
   it('cargando: mientras llega la lista dice que carga', async () => {
@@ -92,7 +149,9 @@ describe('PantallaUsuarios (Figma 22 · J4)', () => {
 
   it('error: avisa y deja reintentar', async () => {
     let falla = true;
-    const api = fakeApi({ listar: async () => (falla ? null : { usuarios: GENTE, total: 4, pagina: 1 }) });
+    const api = fakeApi({
+      listar: async () => (falla ? null : { usuarios: GENTE, total: 4, pagina: 1 }),
+    });
     const { el, boton, asentar } = await montar(api);
     expect(el.querySelector('[role=alert]')!.textContent).toContain(T.lista.error);
     falla = false;
@@ -107,7 +166,9 @@ describe('PantallaUsuarios (Figma 22 · J4)', () => {
   });
 
   it('vacío sin búsqueda: dice que todavía no hay cuentas', async () => {
-    const { el } = await montar(fakeApi({ listar: async () => ({ usuarios: [], total: 0, pagina: 1 }) }));
+    const { el } = await montar(
+      fakeApi({ listar: async () => ({ usuarios: [], total: 0, pagina: 1 }) }),
+    );
     expect(el.querySelector('[data-testid=sin-cuentas]')).toBeTruthy();
   });
 
@@ -119,8 +180,12 @@ describe('PantallaUsuarios (Figma 22 · J4)', () => {
     await vi.advanceTimersByTimeAsync(400);
     await asentar();
     expect(api.listar).toHaveBeenLastCalledWith('zzz', 1);
-    expect(el.querySelector('[data-testid=sin-resultados]')!.textContent).toContain(T.lista.sinResultadosDetalle('zzz'));
-    expect(el.querySelector('[data-testid=resumen]')!.textContent).toContain(T.lista.resumenFiltrado(0, 4));
+    expect(el.querySelector('[data-testid=sin-resultados]')!.textContent).toContain(
+      T.lista.sinResultadosDetalle('zzz'),
+    );
+    expect(el.querySelector('[data-testid=resumen]')!.textContent).toContain(
+      T.lista.resumenFiltrado(0, 4),
+    );
     boton(T.lista.limpiar).click();
     await asentar();
     expect(el.querySelectorAll('.fila').length).toBe(4);
@@ -197,7 +262,13 @@ describe('PantallaUsuarios (Figma 22 · J4)', () => {
   });
 
   it('un código malo se avisa y un correo en uso también', async () => {
-    const api = fakeApi({ pedirCorreo: vi.fn<() => Promise<ResultadoAdmin>>().mockResolvedValueOnce('enUso').mockResolvedValue('ok'), confirmarCorreo: async () => 'codigo' });
+    const api = fakeApi({
+      pedirCorreo: vi
+        .fn<() => Promise<ResultadoAdmin>>()
+        .mockResolvedValueOnce('enUso')
+        .mockResolvedValue('ok'),
+      confirmarCorreo: async () => 'codigo',
+    });
     const { el, boton, asentar, escribir } = await montar(api);
     el.querySelectorAll<HTMLButtonElement>('.fila')[2].click();
     await asentar();
@@ -223,7 +294,9 @@ describe('PantallaUsuarios (Figma 22 · J4)', () => {
     await asentar();
     boton(T.modal.eliminar).click();
     await asentar();
-    expect(el.querySelector('[role=alertdialog]')!.textContent).toContain(T.eliminarCuenta.titulo('Luis'));
+    expect(el.querySelector('[role=alertdialog]')!.textContent).toContain(
+      T.eliminarCuenta.titulo('Luis'),
+    );
     expect(el.querySelector('[data-testid=partida-en-curso]')).toBeTruthy();
     boton(T.eliminarCuenta.eliminar).click();
     await asentar();
@@ -268,5 +341,30 @@ describe('PantallaUsuarios (Figma 22 · J4)', () => {
     await asentar();
     expect(el.querySelector('[role=alert]')!.textContent).toContain(T.modal.sinCambios);
     expect(api.cambiarNombre).not.toHaveBeenCalled();
+  });
+  it('Mi cuenta de un admin: «Eliminar mi cuenta» avisa de la partida, pide la contraseña, la manda y vuelve a /entrar con el aviso (K1, K2, K3)', async () => {
+    const api = fakeApi();
+    const { el, asentar, boton, escribir, navegar } = await montar(api, true, 'admin');
+    boton(T.modal.eliminarMia).click();
+    await asentar();
+    expect(el.querySelector('[role=alertdialog]')!.textContent).toContain(
+      T.eliminarCuenta.propia.titulo,
+    );
+    expect(el.querySelector('[data-testid=partida-en-curso]')!.textContent).toContain(
+      T.eliminarCuenta.propia.enPartida,
+    );
+    await escribir('app-confirmar-eliminar input', 'Clave12345');
+    boton(T.eliminarCuenta.propia.eliminar).click();
+    await asentar();
+    expect(api.eliminar).toHaveBeenCalledWith(null, 'Clave12345');
+    expect(navegar).toHaveBeenCalledWith('/entrar', {
+      replaceUrl: true,
+      state: { aviso: AVISO_CUENTA_ELIMINADA },
+    });
+  });
+
+  it('el superadmin no ve «Eliminar mi cuenta» en Mi cuenta (R-ADM-27)', async () => {
+    const { el } = await montar(fakeApi(), true, 'superadmin');
+    expect(el.querySelector('[role=dialog]')!.textContent).not.toContain(T.modal.eliminarMia);
   });
 });

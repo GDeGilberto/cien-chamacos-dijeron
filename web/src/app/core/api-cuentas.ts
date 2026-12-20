@@ -18,6 +18,8 @@ export interface DatosDeCuenta {
   nombre: string;
   correo: string;
   rol: RolDeCuenta;
+  /** R-ADM-28: tiene una partida sin terminar en su sala; la confirmación de «Eliminar mi cuenta» lo avisa. */
+  partidaEnCurso: boolean;
 }
 
 /** REST de las cuentas con correo (docs/06-contratos.md, `/api/cuentas`; Figma 17 · A2, F1, F2, G1 a G3). */
@@ -102,7 +104,7 @@ export class ApiCuentasHttp implements ApiCuentas {
       if (!r.ok) return null;
       const d = (await r.json()) as Partial<DatosDeCuenta>;
       const rol = d.rol === 'admin' || d.rol === 'superadmin' ? d.rol : 'ninguno';
-      return { nombre: d.nombre ?? '', correo: d.correo ?? '', rol };
+      return { nombre: d.nombre ?? '', correo: d.correo ?? '', rol, partidaEnCurso: d.partidaEnCurso === true };
     } catch {
       return null;
     }

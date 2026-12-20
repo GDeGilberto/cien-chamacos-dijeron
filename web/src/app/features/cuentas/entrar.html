@@ -1,3 +1,6 @@
+@if (cuentaEliminada()) {
+  <app-toast [texto]="t.entrar.cuentaEliminada" etiquetaCerrar="Cerrar aviso" (cerrar)="cuentaEliminada.set(false)" />
+}
 <main>
   <a class="c-cuerpo volver" routerLink="/" queryParamsHandling="preserve">{{ volver }}</a>
   <app-avatar [estado]="error() ? 'ay' : 'feliz'" [tamano]="110" />

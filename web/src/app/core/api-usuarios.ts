@@ -48,8 +48,8 @@ export interface ApiUsuarios {
   cambiarNombre(objetivo: Objetivo, nombre: string): Promise<ResultadoAdmin>;
   /** `PUT /api/admin/usuarios/{id}/rol`. */
   ponerRol(id: string, rol: RolAsignable, contrasenaActual: string): Promise<ResultadoAdmin>;
-  /** `DELETE /api/admin/usuarios/{id}`. */
-  eliminar(id: string, contrasenaActual: string): Promise<ResultadoAdmin>;
+  /** `DELETE /api/admin/usuarios/{id}` o, con `null`, `DELETE /api/cuentas/yo` (eliminar la cuenta propia, R-ADM-28). */
+  eliminar(objetivo: Objetivo, contrasenaActual: string): Promise<ResultadoAdmin>;
   /** `POST …/correo`: manda el código de 6 números al correo nuevo. */
   pedirCorreo(objetivo: Objetivo, contrasenaActual: string, correoNuevo: string): Promise<ResultadoAdmin>;
   /** `POST …/correo/confirmar`. */
@@ -88,8 +88,8 @@ export class ApiUsuariosHttp implements ApiUsuarios {
     return this.enviar('PUT', `/api/admin/usuarios/${encodeURIComponent(id)}/rol`, { rol, contrasenaActual });
   }
 
-  eliminar(id: string, contrasenaActual: string) {
-    return this.enviar('DELETE', `/api/admin/usuarios/${encodeURIComponent(id)}`, { contrasenaActual });
+  eliminar(objetivo: Objetivo, contrasenaActual: string) {
+    return this.enviar('DELETE', this.base(objetivo), { contrasenaActual });
   }
 
   pedirCorreo(objetivo: Objetivo, contrasenaActual: string, correoNuevo: string) {
