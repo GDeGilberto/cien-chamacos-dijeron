@@ -6,6 +6,8 @@ import { PROVEEDORES_CONEXION } from '../../core/proveedores';
 import { SeguidorDePartida } from '../../core/seguidor-de-partida';
 import { TEXTOS } from '../../core/textos';
 import { vigilarPermiso } from '../../core/vigilar-permiso';
+import { BotonNoMolestar } from './boton-no-molestar';
+import { CuentaNoMolestar } from '../../shared/ui/cuenta-no-molestar';
 import { Aviso } from '../../shared/ui/aviso';
 import { Casilla } from '../../shared/ui/casilla';
 import { etiquetaDeCiclo, Intentos } from '../../shared/ui/intentos';
@@ -22,7 +24,7 @@ import { EntradaDeCelular } from '../../shared/ui/entrada-de-celular';
  */
 @Component({
   selector: 'app-presentador',
-  imports: [EntradaDeCelular, Aviso, Casilla, ContadorX, Intentos, Marcador, PildoraRonda, Reloj, Salir],
+  imports: [EntradaDeCelular, Aviso, BotonNoMolestar, CuentaNoMolestar, Casilla, ContadorX, Intentos, Marcador, PildoraRonda, Reloj, Salir],
   providers: [PROVEEDORES_CONEXION, SeguidorDePartida],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { 'data-theme': 'presentador' },

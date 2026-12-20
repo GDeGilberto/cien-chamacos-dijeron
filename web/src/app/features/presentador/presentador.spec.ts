@@ -15,8 +15,8 @@ describe('PantallaPresentador', () => {
       expect(el.textContent).toContain(t.diEsto);
       expect(el.textContent).toContain(v.guion);
       expect(el.textContent).toContain(t.responden('LOS TAMALEROS'));
-      // Solo lectura: no hay botones de comandos (solo las pestañas y «Salir»).
-      const botones = [...el.querySelectorAll('button')].filter((b) => b.getAttribute('role') !== 'tab' && !b.closest('app-salir'));
+      // Solo lectura: no hay botones de comandos (solo las pestañas, «No molestar» y «Salir»).
+      const botones = [...el.querySelectorAll('button')].filter((b) => b.getAttribute('role') !== 'tab' && !b.closest('app-salir') && !b.closest('app-boton-no-molestar'));
       expect(botones).toHaveLength(0);
     } finally {
       sim.cerrar();
@@ -44,6 +44,34 @@ describe('PantallaPresentador', () => {
       f.detectChanges();
       expect(lista.getAttribute('aria-selected')).toBe('true');
       expect(el.querySelectorAll('app-casilla').length).toBe(6);
+    } finally {
+      sim.cerrar();
+    }
+  });
+
+  it('«No molestar» se activa desde la campana de la cabecera y muestra el chip (R-SAL-16)', async () => {
+    const sim = simuladorEn(ESCENAS['ronda']);
+    try {
+      const { f, el } = await montarPantalla(PantallaPresentador, sim);
+      expect(el.querySelector('.chip-no-molestar')).toBeNull();
+      el.querySelector<HTMLButtonElement>('app-boton-no-molestar .campana')!.click();
+      f.detectChanges();
+      const interruptor = () => el.querySelector<HTMLButtonElement>('[role="dialog"] [role="switch"]')!;
+      expect(interruptor().getAttribute('aria-checked')).toBe('false');
+
+      interruptor().click();
+      await vi.waitFor(() => {
+        f.detectChanges();
+        expect(interruptor().getAttribute('aria-checked')).toBe('true');
+      });
+      expect(el.querySelector('.chip-no-molestar')!.textContent).toContain(t.noMolestarEtiqueta);
+      expect(el.querySelector('.chip-no-molestar')!.textContent).toMatch(/\d:\d\d/);
+
+      interruptor().click();
+      await vi.waitFor(() => {
+        f.detectChanges();
+        expect(el.querySelector('.chip-no-molestar')).toBeNull();
+      });
     } finally {
       sim.cerrar();
     }

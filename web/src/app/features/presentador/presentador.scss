@@ -128,3 +128,13 @@
   background: #fff;
   color: var(--text-primary);
 }
+
+.chip-no-molestar {
+  align-self: stretch;
+  margin: 0;
+  padding: 4px 14px;
+  border: 2px solid var(--border-default);
+  border-radius: 999px;
+  background: var(--color-cream-50);
+  color: var(--text-primary);
+}
