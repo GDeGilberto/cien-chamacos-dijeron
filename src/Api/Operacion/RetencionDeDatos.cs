@@ -31,6 +31,7 @@ internal sealed partial class RetencionDeDatos(
     public async Task RevisarAsync(CancellationToken ct)
     {
         await BorrarPartidasAsync(ct);
+        await BorrarSinConfirmarAsync(ct);
         await RevisarCuentasAsync(ct);
     }
 
@@ -46,6 +47,50 @@ internal sealed partial class RetencionDeDatos(
         if (borradas > 0)
         {
             LogPartidasBorradas(logger, borradas, dias);
+        }
+    }
+
+    /// <summary>Borra las cuentas que nunca confirmaron su correo y llevan <c>Juego:RetencionSinConfirmarHoras</c> (48) desde que se registraron:
+    /// sin esto, cada registro falso o abandonado se quedaría para siempre. No tienen partidas, sala ni rol.</summary>
+    private async Task BorrarSinConfirmarAsync(CancellationToken ct)
+    {
+        var horas = opciones.Value.RetencionSinConfirmarHoras;
+        if (horas <= 0)
+        {
+            return;
+        }
+
+        var ahora = tiempo.GetUtcNow();
+        var ahoraMs = ahora.ToUnixTimeMilliseconds();
+        var limite = (ahora - TimeSpan.FromHours(horas)).ToUnixTimeMilliseconds();
+        List<string> ids;
+        await using (var db = await fabrica.CreateDbContextAsync(ct))
+        {
+            // Las cuentas anteriores a esta regla no traen fecha: cuentan desde hoy.
+            await db.Users.Where(u => u.Rol == RolDeCuenta.Ninguno && !u.EmailConfirmed && u.UltimoAccesoEpochMs == null)
+                .ExecuteUpdateAsync(c => c.SetProperty(u => u.UltimoAccesoEpochMs, ahoraMs), ct);
+            ids = await db.Users.AsNoTracking()
+                .Where(u => u.Rol == RolDeCuenta.Ninguno && !u.EmailConfirmed && u.UltimoAccesoEpochMs < limite)
+                .Select(u => u.Id)
+                .Take(500)
+                .ToListAsync(ct);
+        }
+
+        var borradas = 0;
+        foreach (var id in ids)
+        {
+            await using var ambito = ambitos.CreateAsyncScope();
+            var usuarios = ambito.ServiceProvider.GetRequiredService<UserManager<Cuenta>>();
+            if (await usuarios.FindByIdAsync(id) is { EmailConfirmed: false } cuenta
+                && await ambito.ServiceProvider.GetRequiredService<ServicioDeUsuarios>().EliminarAsync(cuenta, ct) is not null)
+            {
+                borradas++;
+            }
+        }
+
+        if (borradas > 0)
+        {
+            LogSinConfirmarBorradas(logger, borradas, horas);
         }
     }
 
@@ -176,6 +221,9 @@ internal sealed partial class RetencionDeDatos(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Retención: {Cuantas} partidas terminadas borradas (más de {Dias} días sin actividad)")]
     private static partial void LogPartidasBorradas(ILogger logger, int cuantas, int dias);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Retención: {Cuantas} cuentas sin confirmar borradas (más de {Horas} horas)")]
+    private static partial void LogSinConfirmarBorradas(ILogger logger, int cuantas, int horas);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Retención: aviso de borrado enviado a una cuenta")]
     private static partial void LogAvisada(ILogger logger);

@@ -292,6 +292,8 @@ Todo se puede poner en `deploy/.env` como variable de entorno (`Juego__Clave=val
 | `Juego__CaducidadPartidaHoras` | 12 | Horas sin comandos para darla por abandonada (R-FIN-04). `0` = no caducan |
 | `Juego__RetencionPartidasDias` | 30 | Días sin actividad para borrar una partida de sala ya terminada, con su historial (R-DAT-01). `0` = no se borran |
 | `Juego__RetencionCuentasDias` / `Juego__AvisoDeBorradoCuentasDias` | 365 / 30 | Días sin entrar para borrar una cuenta sin rol de administración, y días de aviso por correo antes de borrarla (R-DAT-02). `0` en el primero = no se borran |
+| `Juego__RetencionSinConfirmarHoras` | 48 | Horas que se guarda una cuenta que nunca confirmó su correo antes de borrarla (registros falsos o abandonados). Volver a registrarse reinicia el plazo. `0` = no se borran |
+| `Juego__CorreosMaxPorHora` | 100 | Tope de correos de cuenta (registro, reenvío y «olvidé mi contraseña») por hora entre todos los visitantes, para no gastar la cuota del proveedor (Brevo gratis: ~300 al día) si alguien prueba direcciones distintas sin parar. Pasado el tope responde 429 con `Retry-After`. `0` = sin tope |
 | `Juego__MaxConexiones` / `Juego__MaxConexionesPorIp` | 500 / 40 | Conexiones al hub a la vez, en total y por IP. `0` = sin tope |
 | `Juego__LlamadasPorConexion` | 60 | Llamadas al hub por conexión cada 10 segundos. `0` = sin límite |
 | `Juego__TamanoMaximoDeMensaje` | 8192 | Bytes del mensaje más grande que el hub acepta de un cliente |
