@@ -5,7 +5,7 @@ import { CuentaNoMolestar } from '../../shared/ui/cuenta-no-molestar';
 import { Dialogo } from '../../shared/ui/dialogo';
 
 /**
- * R-SAL-16 (Figma 04 · L1/L2): botón de campana tachada en la cabecera del presentador que abre la hoja «Avisos»
+ * R-SAL-16 (Figma 22 · L1, L2, L2b): botón de campana tachada en la cabecera del presentador que abre la hoja «Avisos»
  * con el interruptor «No molestar 10 min». El presentador no tiene «Más acciones»; esta hoja es su único ajuste.
  */
 @Component({
